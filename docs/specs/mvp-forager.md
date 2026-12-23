@@ -53,7 +53,8 @@ haul too → fill the food store before dusk.
 | F2 | seed cluster | 55 | 14 |
 | F3 | dead beetle, on top of the fallen branch | 80 | 20 |
 
-- Sun moves from afternoon to dusk over the 600 s. Colour temperature and shadow length follow it; the remaining
+- Sun moves from afternoon to dusk over the 600 s: elevation falls linearly from 35° to 3°, colour temperature from
+  5200 K to 2600 K. Colour temperature and shadow length follow it; the remaining
   time can be read from the light as well as from the HUD.
 
 ## 4. Player ant
@@ -74,7 +75,9 @@ haul too → fill the food store before dusk.
 
 ### 4.2 Gait
 - Six legs, alternating tripod gait. Feet are planted by two-bone IK on the real surface; stance feet do not slide more
-  than 0.05 units. Step rate scales with speed. Antennae sweep continuously and point at food within 5 units.
+  than 0.05 units. Step rate scales with speed. Antennae
+  sweep continuously (never still for more than 0.5 s) and point at the nearest non-empty food source within 5 units.
+  While the second hint (§6) is active they point at F1 instead, at any distance.
 
 ### 4.3 Energy
 - Starts at 100, clamped to 0–100. Drains 0.15/s idle (also biting and falling), 0.25/s walking, 0.6/s sprinting.
@@ -101,7 +104,9 @@ haul too → fill the food store before dusk.
 - **Scent field:** one `food` field on a 200 × 200 grid (1-unit cells), values clamped to 0–1.
   - Deposit: on entering a cell, and every 0.5 s while staying in it. Player +0.6, returning nestmate +0.15.
   - Per tick, dt = 1/30 s, after deposits: `c += 0.02 · dt · (sum of 4 neighbours − 4c)`, then `c *= 0.5^(dt/60)`. Edges are
-    zero-flux. Values below 0.001 become 0.
+    zero-flux. Values below 1e-6 become 0 (housekeeping only). One player pass stays followable for about 60 s (diagonal)
+    to 85 s (straight).
+  - Reading: sensors and thresholds use bilinear interpolation between cell centres, except where a cell is named.
 - **Way home:** a static flow field, computed once at load, gives each free cell its walking distance to the nest around
   obstacles (`homeDist`) and the direction home. Nestmates always know it.
 - **States.** At start 10 are searching, spread evenly on a circle of radius 8, and 30 are idle.
@@ -109,8 +114,8 @@ haul too → fill the food store before dusk.
 | State | Behaviour | Leaves to |
 |---|---|---|
 | idle | Invisible in the nest | following, by recruitment |
-| searching | Random walk: heading changes by a normal random step, 40° deviation per second. Turns home at `homeDist` 25 | following when `food` ≥ 0.05 at any sensor |
-| following | Sensors 1.2 units ahead at −40°, 0°, +40°; turns to the strongest, ties go straight. On entry faces the neighbouring cell with scent and the largest `homeDist` | biting within 1.5 of a non-empty ground source; returning (no scent) within 1.5 of an empty one; lost after all sensors < 0.05 for 5 s |
+| searching | Random walk: each tick the heading changes by a normal random angle, mean 0, standard deviation 40° × √(1/30) ≈ 7.3°. Turns home at `homeDist` 25 | following when `food` ≥ 0.05 at any sensor |
+| following | Sensors 1.2 units ahead at −40°, 0°, +40°; turns to the strongest, ties go straight. On entry faces, among the 8 neighbouring cells with `food` ≥ 0.05, the one with the largest `homeDist` (ties: lowest cell index); if none, directly away from home on the flow field | biting within 1.5 of a non-empty ground source; returning (no scent) within 1.5 of an empty one; lost after all sensors < 0.05 for 5 s |
 | lost | Walks home until `homeDist` ≤ 25 | searching at that point; following if a sensor finds scent after 2 s |
 | biting | Stands for 2 s, then takes 1 unit | returning with food; returning without scent if the source is empty by then |
 | returning | Follows the way home, laying scent only when carrying | at `homeDist` ≤ 4 delivers if carrying, then rests |
@@ -170,8 +175,9 @@ haul too → fill the food store before dusk.
 
 ## 8. Run summary (no remote analytics)
 
-When a run ends, one record is added to localStorage `ant.runs` (last 20 kept). The first record ever is also stored in
-`ant.firstRun` and never replaced. Restart during a run records `abandoned`; closing the page records nothing.
+When a run ends, one record is added to localStorage `ant.runs` (last 20 kept). When the very first run starts,
+`ant.firstRun` is written with result `abandoned`; it is updated at the first player delivery and at the end of that run,
+and never by a later run. Restart during a run records `abandoned`; closing the page adds nothing to `ant.runs`.
 
 | Field | Meaning |
 |---|---|
@@ -184,7 +190,7 @@ When a run ends, one record is added to localStorage `ant.runs` (last 20 kept). 
 
 **Frame-rate definition:** samples are the times between consecutive frames while playing, without the first 5 s of the
 run and the first second after each pause. `avgFps` = samples ÷ their total time. `low1Fps` = 1 ÷ the mean of the slowest
-1% of samples. Nothing leaves the machine.
+1% of samples, rounded up to a whole number (301 samples → 4). Nothing leaves the machine.
 
 **Benchmark:** seed 1, High, render size exactly 2560×1440, all 40 nestmates out on trails to F1 and F2, a scripted 60 s
 camera flight nest → F1 → F2 → F3, after a 5 s warm-up, on the M4 Pro.
@@ -213,12 +219,12 @@ Vite, TypeScript (strict), three.js, three-mesh-bvh for surface queries, Vitest,
 | A1 | Win, both losses, precedence and reasons on shared ticks, tick order, backlog drop at 5 fps, pause (§2) | unit `run.test.ts` |
 | A2 | Energy rates, clamp, zone refill replacing drain, last-tick rescue, sprint lock (§4.3) | unit `energy.test.ts` |
 | A3 | Bite, cancel, one-piece limit, drop, pick-up choice, delivery in the zone, last-unit rule (§4.4, §5) | unit `food.test.ts` |
-| A4 | Deposit, half-life, diffusion conserving total before decay, edges, raised-surface mapping (§4.5, §5) | unit `scent.test.ts` |
-| A5 | Every nestmate transition and recruitment; without a trail no nestmate delivers in 600 s; speeds; steering round obstacles and each other (§5) | unit `nestmates.test.ts` |
-| A6 | Player walks F1 → nest along the way home at 3.5 units/s laying scent, once; at least 5 nestmate deliveries within 180 s of arriving, for seeds 1–20. Also with a trail that bends round an obstacle | unit `colony.test.ts` |
+| A4 | Deposit, half-life, diffusion conserving total before decay, an isolated deposit keeping 50% ± 1% of its total after 60 s, straight and diagonal trail lifetimes, interpolation, edges, raised-surface mapping (§4.5, §5) | unit `scent.test.ts` |
+| A5 | Every nestmate transition and recruitment; heading spread of the random walk; trail entry on a diagonal trail and with no candidate cell; without a trail no nestmate delivers in 600 s; speeds; steering round obstacles and each other (§5) | unit `nestmates.test.ts` |
+| A6 | Player walks F1 → nest along the way home at 3.5 units/s laying scent, once; at least 5 nestmate deliveries within 180 s of arriving, for seeds 1–20. The same from F2, and with a trail that bends round an obstacle | unit `colony.test.ts` |
 | A7 | Speeds, diagonals, sprint; floor → wall → underside → outer edge fixtures; falling, recovery, border clamp (§4.1) | unit `locomotion.test.ts` |
 | A8 | Defaults, per-field validation, failed writes, run cap of 20, first-run record (§6, §8) | unit `storage.test.ts` |
-| A9 | Stance feet slide ≤ 0.05 units (§4.2) | unit `gait.test.ts` |
+| A9 | Stance feet slide ≤ 0.05 units; tripod order; step rate rises with speed; antennae keep moving, track food within 5 units, and track F1 during the hint (§4.2) | unit `gait.test.ts` |
 | A10 | Title → play → bite F1 → deliver; store shows 1 / 30; prompt appears in range | E2E `forage.spec.ts` |
 | A11 | Pause on Esc, lost pointer lock and hidden tab; time stops; keys cleared; bite cancelled; lock refused; resume; restart | E2E `pause.spec.ts` |
 | A12 | Won and Lost screens with reasons, and the run record written | E2E `result.spec.ts` |
@@ -232,7 +238,8 @@ Vite, TypeScript (strict), three.js, three-mesh-bvh for surface queries, Vitest,
 | A20 | Camera zoom limits and never inside geometry; F-release ends scent vision | E2E `camera.spec.ts` |
 | A21 | Same seed and inputs give the same state hash after 18,000 ticks | unit `determinism.test.ts` |
 | A22 | The production bundle contains no `__ant` hook | unit `bundle.test.ts` |
-| A23 | Frame-rate formulas and sample exclusions (§8) | unit `fps.test.ts` |
+| A24 | Sun elevation and colour temperature at 0, 300 and 600 s, falling throughout (§3) | unit `daylight.test.ts` |
+| A23 | Frame-rate formulas sample exclusions, rounding at 301 samples (§8) | unit `fps.test.ts` |
 
 ## 11. Not in the MVP
 
@@ -261,10 +268,11 @@ worlds, saving mid-run, gamepad, mobile, other browsers, online features.
 
 ## 15. Definition of Done
 
-All A1–A23 pass, coverage gate met, no open review blockers, `ASSETS.md` complete, owner has played a full run.
+All A1–A24 pass, coverage gate met, no open review blockers, `ASSETS.md` complete, owner has played a full run.
 
 ## Review log
 
 | Phase | Round | Reviewer | Blockers / should / nits | Result | Link |
 |---|---|---|---|---|---|
 | spec | 1 | codex | 6 / 7 / 0 | blocked, all answered | [r1](reviews/mvp-forager/spec-r1.md) |
+| spec | 2 | codex | 1 / 5 / 0 | blocked, all answered | [r2](reviews/mvp-forager/spec-r2.md) |
