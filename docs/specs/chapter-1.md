@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Status | Reviewed three times; the answers to round 3 are not reviewed again. Waits for the owner |
-| Workflow phase | spec-review (see ~/.claude/skills/feature) |
+| Status | Approved by the owner (2026-12-23). Reviewed three times; the answers to round 3 are not reviewed again |
+| Workflow phase | implementation, slice 0 (see ~/.claude/skills/feature) |
 | Platform | Desktop Chrome with WebGPU, keyboard and mouse |
 | Language | English |
 | Builds on | [colony.md](colony.md) and [mvp-forager.md](mvp-forager.md); replaces steps 3 and 4 of colony.md. Characters and lines: [../story/chapter-1.md](../story/chapter-1.md) |
