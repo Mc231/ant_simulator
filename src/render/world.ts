@@ -3,7 +3,7 @@ import { HALF, LAYOUT, type FoodKind, type SourceDef } from '../sim/config';
 import type { Source } from '../sim/food';
 import { Nest } from '../sim/nest';
 import { makeStem, type Stem } from '../sim/stems';
-import { norm, vec } from '../sim/vec';
+import { norm, vec, type Vec3 } from '../sim/vec';
 import { Field } from './field';
 import { createNest } from './nest';
 import { noise2 } from './noise';
@@ -30,6 +30,8 @@ export interface GameWorld {
   showFood(sources: readonly Source[]): void;
   /** Brings ground and litter along with the ant. */
   update(x: number, z: number, atOnce?: boolean): void;
+  /** Tells where the picture is taken from, so that what cannot be seen from there is not drawn. */
+  look(eye: Vec3): void;
 }
 
 /** The hand-made forest floor of the game: nest, food, stones and branch where the rules expect them. */
@@ -40,7 +42,7 @@ export async function createWorld(): Promise<GameWorld> {
   group.add(terrain.mesh);
   let y0 = 0;
   for (let i = 0; i < 16; i++) y0 += terrain.height(1.2 * Math.cos((i / 16) * TAU), 1.2 * Math.sin((i / 16) * TAU)) / 16;
-  const nest = new Nest(y0), way = nest.tunnels[0], { group: below, showStore } = createNest(nest, terrain.height, terrain.maps, kit);
+  const nest = new Nest(y0), way = nest.tunnels[0], { group: below, showStore, fromAbove } = createNest(nest, terrain.height, terrain.maps, kit);
   terrain.open(way.points[1], way.points[5], way.radius[3] - 0.03);
   const put = (geometry: THREE.BufferGeometry, material: THREE.Material | THREE.Material[], climb: boolean) => {
     const o = new THREE.Mesh(geometry, material);
@@ -213,5 +215,6 @@ export async function createWorld(): Promise<GameWorld> {
     // A few cells per frame, one kind at a time, so that walking never stutters.
     for (let i = 0; i < fields.length; i++) if (fields[(turn + i) % fields.length].update(x, z, 3)) { turn = (turn + i + 1) % fields.length; break; }
   };
-  return { group, below, showStore, nest, terrain, solids, stems, blades, heightOf, showFood, update };
+  const look = (eye: Vec3) => { fromAbove(eye.y > terrain.height(eye.x, eye.z)); };
+  return { group, below, showStore, nest, terrain, solids, stems, blades, heightOf, showFood, update, look };
 }

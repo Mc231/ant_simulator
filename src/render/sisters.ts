@@ -5,6 +5,7 @@ import type { Nestmate } from '../sim/nestmates';
 import { add, cross, lerp, norm, scale, vec, type Vec3 } from '../sim/vec';
 import { createAnt } from './ant';
 import type { Surface } from './ground';
+import { Crowd } from './crowd';
 import { simplified } from './scenery';
 import { KINDS } from '../sim/store';
 import { carried } from './sets';
@@ -23,24 +24,22 @@ export interface Sisters {
 
 interface Walker { gait: Gait; from: Vec3; to: Vec3; headFrom: number; headTo: number; up: Vec3; seen: number }
 
-/** All nestmates, posed one after the other with a single jointed ant and drawn as instances of its parts. */
+/** All nestmates, posed one after the other with a single jointed ant, whose parts are then drawn for all of them together. */
 export async function createSisters(ground: Surface, ants: readonly Nestmate[], soft: (x: number, z: number) => number): Promise<Sisters> {
   const puppet = await createAnt(ground), group = new THREE.Group(), parts: THREE.Mesh[] = [];
   puppet.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) parts.push(m); });
   const triangles = (m: THREE.Mesh) => (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3;
   // The fine hairs only show on ants right in front of the eyes.
   const isHair = (m: THREE.Mesh) => (m.material as THREE.MeshPhysicalMaterial).color.r > 0.2 && (m.material as THREE.MeshPhysicalMaterial).color.r < 0.3;
-  const levels = DETAIL.map((budget, level) => {
-    const used = parts.filter((m) => !isHair(m)), all = used.reduce((n, m) => n + triangles(m), 0);
-    return used.map((m) => {
-      const want = Math.max(level ? 60 : 200, Math.round((triangles(m) / all) * budget)), g = m.geometry.index && triangles(m) > want ? simplified(m.geometry, want) : m.geometry;
-      const im = new THREE.InstancedMesh(g, m.material, ants.length);
-      im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 0;
-      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      group.add(im);
-      return { im, part: m };
-    });
-  });
+  const used = parts.filter((m) => !isHair(m)), all = used.reduce((n, m) => n + triangles(m), 0);
+  const crowd = new Crowd(used.map((m) => ({
+    material: m.material as THREE.NodeMaterial,
+    shapes: DETAIL.map((budget, level) => {
+      const want = Math.max(level ? 60 : 200, Math.round((triangles(m) / all) * budget));
+      return m.geometry.index && triangles(m) > want ? simplified(m.geometry, want) : m.geometry;
+    }),
+  })), ants.length);
+  group.add(...crowd.meshes);
   const food = KINDS.map((kind) => {
     const { geometry: g, material } = carried(kind), im = new THREE.InstancedMesh(simplified(g.index ? g : indexed(g), 1500), material, ants.length);
     im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 0;
@@ -67,14 +66,20 @@ export async function createSisters(ground: Surface, ants: readonly Nestmate[], 
     });
   };
 
+  const fill = (im: THREE.InstancedMesh, count: number) => {
+    im.count = count;
+    if (!count) return;
+    im.instanceMatrix.addUpdateRange(0, count * 16);
+    im.instanceMatrix.needsUpdate = true;
+  };
+
   const draw = (dt: number, alpha: number, eye: Vec3, time: number) => {
-    const n = [0, 0];
     const pieces = [0, 0, 0];
-    const show = (a: Nestmate, w: Walker, far: number) => {
+    crowd.begin();
+    const show = (i: number, a: Nestmate, w: Walker, far: number) => {
       puppet.root.scale.setScalar(0.1 * w.seen);
       puppet.root.updateMatrixWorld(true);
-      const level = far < NEAR ? 0 : 1, k = n[level]++;
-      for (const { im, part } of levels[level]) im.setMatrixAt(k, part.matrixWorld);
+      crowd.show(i, far < NEAR ? 0 : 1, (l) => used[l].matrixWorld);
       if (a.carrying) { const kind = KINDS.indexOf(a.carrying); food[kind].setMatrixAt(pieces[kind]++, held.multiplyMatrices(head.matrixWorld, grip)); }
       puppet.root.scale.setScalar(0.1);
     };
@@ -96,15 +101,15 @@ export async function createSisters(ground: Surface, ants: readonly Nestmate[], 
         frame.position = add(frame.position, w.up, -0.05 * k);
         const across = cross(heading, up), feet = Object.fromEntries(LEGS.map((l) => { const h = puppet.home[l], c = 1 - 0.55 * k; return [l, add(add(add(frame.position, across, h.x * c), up, h.y * (1 - 0.3 * k)), heading, h.z * c)]; })) as typeof w.gait.feet;
         puppet.drive({ time: 0, frame, feet });
-        show(a, w, far);
+        show(i, a, w, far);
         return;
       }
       const s = a.source, feel = s && a.state === 'biting' ? vec(s.x, soft(s.x, s.z) + 0.3, s.z) : undefined;
       puppet.drive({ time: time + i * 1.7, frame, feet: w.gait.feet, feel, bite: a.state === 'biting' || (a.state === 'helping' && a.struck > 18) });
-      show(a, w, far);
+      show(i, a, w, far);
     });
-    levels.forEach((l, i) => { for (const { im } of l) { im.count = n[i]; im.instanceMatrix.needsUpdate = true; } });
-    food.forEach((im, i) => { im.count = pieces[i]; im.instanceMatrix.needsUpdate = true; });
+    crowd.end();
+    food.forEach((im, i) => { fill(im, pieces[i]); });
   };
   return { group, tick, draw };
 }

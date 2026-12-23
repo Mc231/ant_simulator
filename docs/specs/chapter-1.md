@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Status | Approved by the owner (2026-12-23). Reviewed three times; the answers to round 3 are not reviewed again |
-| Workflow phase | implementation, slice 0 (see ~/.claude/skills/feature) |
+| Workflow phase | implementation, slice 1 (see ~/.claude/skills/feature) |
 | Platform | Desktop Chrome with WebGPU, keyboard and mouse |
 | Language | English |
 | Builds on | [colony.md](colony.md) and [mvp-forager.md](mvp-forager.md); replaces steps 3 and 4 of colony.md. Characters and lines: [../story/chapter-1.md](../story/chapter-1.md) |
@@ -205,6 +205,7 @@ Order of a tick, new parts in bold: input → **talk** → alarm → movement �
 Each slice is tested, committed and playable.
 
 0. **Speed:** find what costs the forest its frame rate; aim for ≥ 60 fps on High at 2560×1440. If that is impossible without a visible loss, the owner decides with both pictures at hand.
+   *As built (2026-12-23):* median per frame at the mound 11.5 ms (before 16.1 to 17.2), trail 10.8, store 9.7, queen's room 10.4; running 141 fps on average, 1% low 46. No quality setting was lowered. How: `docs/architecture.md`, "How the forest stays fast".
 1. **The nest lives:** queen, Tilly, brood, caretakers, growth. *Pictures for the owner.*
 2. **Saving** and the start screen in plain form.
 3. **Talking and quests:** Old Bark, M1, S2.

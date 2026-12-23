@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { rng } from './noise';
+import { Hull, Parts } from './parts';
 
 const GONE = new THREE.Matrix4().makeScale(0, 0, 0);
 
@@ -15,9 +16,11 @@ export interface FieldKind {
 /**
  * Litter around the ant. Every cell of the world has its own fixed content, but only the cells near the ant exist;
  * a cell that drops out on one side gives its place in memory to the one that comes in on the other.
+ * Only the cells in view are drawn, and only the changed ones are sent to the graphics card.
  */
 export class Field {
   readonly meshes: THREE.InstancedMesh[];
+  private readonly parts: Parts[];
   private readonly holds: string[];
 
   constructor(private readonly kind: FieldKind, private readonly seed: number) {
@@ -27,10 +30,10 @@ export class Field {
       const m = new THREE.InstancedMesh(geometry, material, n * kind.count);
       m.castShadow = kind.shadow !== false;
       m.receiveShadow = true;
-      m.frustumCulled = false;
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       return m;
     });
+    const starts = Array.from({ length: n + 1 }, (_, i) => i * kind.count);
+    this.parts = this.meshes.map((m) => new Parts(m, starts, 'instances', kind.across));
   }
 
   /** Content of a cell, per mesh; always the same for the same cell. */
@@ -51,7 +54,12 @@ export class Field {
     missing.sort((a, b) => a[0] - b[0]);
     for (const [, i, j, slot] of missing.slice(0, budget)) {
       this.holds[slot] = `${i},${j}`;
-      this.pieces(i, j).forEach((list, k) => { list.forEach((p, c) => { this.meshes[k].setMatrixAt(slot * count + c, p ?? GONE); }); });
+      this.pieces(i, j).forEach((list, k) => {
+        const m = this.meshes[k], hull = new Hull();
+        list.forEach((p, c) => { m.setMatrixAt(slot * count + c, p ?? GONE); if (p) hull.add(p, m.geometry.boundingSphere!); });
+        hull.write(this.parts[k].spheres, slot);
+        m.instanceMatrix.addUpdateRange(slot * count * 16, count * 16);
+      });
     }
     for (const m of this.meshes) m.instanceMatrix.needsUpdate = true;
     return Math.min(budget, missing.length);

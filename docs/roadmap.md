@@ -6,13 +6,12 @@ The one list of everything we build, plan or might build. Order = priority. How 
 
 | Id | What | State | Spec |
 |---|---|---|---|
-| F-01 | Forest runs faster, no stutter | being built | [chapter-1](specs/chapter-1.md) §11, slice 0 |
+| F-02 | The nest lives: queen, nurse, eggs, young; the colony grows | being built | [chapter-1](specs/chapter-1.md) §3, slice 1 |
 
 ## Next: chapter 1, "The Hungry Queen" (approved)
 
 | Id | What | You get | Spec |
 |---|---|---|---|
-| F-02 | The nest lives: queen, nurse, eggs, young; the colony grows | Pictures to look at | chapter-1 §3 |
 | F-03 | Saving and the main menu in a simple form: Continue, New colony, Settings, keys | Close the game and go on later | chapter-1 §9 |
 | F-04 | Talking and quests: Old Bark, "A Hungry Queen", "The High View" | First quests | chapter-1 §5 |
 | F-05 | Digging: "Room to Grow" | A second nursery | chapter-1 §4 |
@@ -27,6 +26,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 |---|---|
 | Automatic camera | `T` switches it, `A` `D` steer |
 | Darkness in the nest, how hard ticks are | Play a while, say what is too much |
+| Smoothness | Set the screen to 60 Hz first (System Settings, Displays); it was at 30 Hz, which limits every program |
 | Vision | Read [vision](vision.md), correct what is wrong |
 
 ## Later (wanted, no approved spec yet)
@@ -71,6 +71,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | Mini map | 2026-12-23 |
 | Ticks, biting, acid, calling for help | 2026-12-23 |
 | Automatic camera | 2026-12-23 |
+| F-01 Forest runs faster: a frame costs 11.5 instead of 17 ms, running gives 141 instead of 93 pictures a second (without the limit of the screen) | 2026-12-23 |
 
 ## How to use it
 

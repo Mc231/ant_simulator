@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu';
-import { float, instanceIndex, hash, mix, mx_noise_float, positionLocal, texture, uv, vec3 } from 'three/tsl';
+import { float, hash, mix, mx_noise_float, positionLocal, texture, uv, vec3 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptSimplifier } from 'meshoptimizer';
+import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import type { Ground } from './ground';
 import { micro } from './micro';
 import { noise2, rng } from './noise';
+import { pieceIndex } from './parts';
 import { flake, strand } from './shapes';
 import { keepsViewClear, loadTexture, reliefNormal, type N } from './tsl-util';
 
@@ -36,7 +37,17 @@ function translucent(src: THREE.MeshStandardMaterial | null, tint: N, strength: 
 /** A lighter copy of a scan that keeps its texture coordinates. */
 export function simplified(geo: THREE.BufferGeometry, triangles: number): THREE.BufferGeometry {
   const [index] = MeshoptSimplifier.simplify(new Uint32Array(geo.index!.array), new Float32Array(geo.attributes.position.array), 3, triangles * 3, 0.2);
-  const g = geo.clone();
+  return packed(geo, index);
+}
+
+/** The same triangles in an order that suits the graphics card, without the corners that none of them uses. */
+export function packed(geo: THREE.BufferGeometry, triangles: Uint32Array = new Uint32Array(geo.index!.array)): THREE.BufferGeometry {
+  const index = triangles.slice(), [remap, count] = MeshoptEncoder.reorderMesh(index, true, false), g = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(geo.attributes)) {
+    const b = new THREE.BufferAttribute(new Float32Array(count * a.itemSize), a.itemSize);
+    remap.forEach((to, from) => { if (to < count) for (let c = 0; c < a.itemSize; c++) b.setComponent(to, c, a.getComponent(from, c)); });
+    g.setAttribute(name, b);
+  }
   g.setIndex(new THREE.BufferAttribute(index, 1));
   return g;
 }
@@ -54,7 +65,7 @@ export const BLADE = { width: 0.016, thick: 0.0016, bend: 0.42, taper: (t: numbe
 
 /** Materials and shapes of everything that lies or grows on the forest floor. */
 export async function sceneryKit() {
-  await MeshoptSimplifier.ready;
+  await Promise.all([MeshoptSimplifier.ready, MeshoptEncoder.ready]);
   const [stone, branches, moss, bark, weed] = await Promise.all(['stone_01', 'dry_branches_medium_01', 'moss_01', 'bark_debris_01', 'weed_plant_02'].map(load));
   const cutout = async (id: string) => { const t = await loadTexture(`/assets/models/${id}/textures/alpha.png`); t.flipY = false; return t; };
   const [mossCut, weedCut] = await Promise.all([cutout('moss_01'), cutout('weed_plant_02')]);
@@ -63,28 +74,28 @@ export async function sceneryKit() {
   const chipMat = new THREE.MeshStandardNodeMaterial({ normalMap: src.normalMap, roughnessMap: src.roughnessMap, aoMap: src.aoMap });
   const rock: N = texture(src.map!), grey: N = rock.rgb.dot(vec3(0.3, 0.55, 0.15));
   // Pull the red desert stone towards the greys and browns of the soil.
-  chipMat.colorNode = mix(rock.rgb, vec3(grey).mul(vec3(1.02, 0.95, 0.84)), 0.82).mul(mix(float(0.55), float(1.25), hash(instanceIndex as N)));
+  chipMat.colorNode = mix(rock.rgb, vec3(grey).mul(vec3(1.02, 0.95, 0.84)), 0.82).mul(mix(float(0.55), float(1.25), hash(pieceIndex)));
   const bigMat = new THREE.MeshStandardNodeMaterial({ normalMap: src.normalMap, roughnessMap: src.roughnessMap, aoMap: src.aoMap });
   bigMat.colorNode = mix(rock.rgb, vec3(grey).mul(vec3(1.0, 0.97, 0.88)), 0.85).mul(0.9);
   const crumbMat = new THREE.MeshStandardNodeMaterial({ normalMap: src.normalMap, roughness: 0.95 });
-  crumbMat.colorNode = vec3(grey).mul(mix(vec3(0.55, 0.40, 0.27), vec3(1.05, 0.93, 0.74), hash((instanceIndex as N).add(7)))).mul(0.8);
+  crumbMat.colorNode = vec3(grey).mul(mix(vec3(0.55, 0.40, 0.27), vec3(1.05, 0.93, 0.74), hash(pieceIndex.add(7)))).mul(0.8);
   const flakeMat = translucent(null, vec3(0.32, 0.13, 0.03), 0.5, false), fp: N = positionLocal;
   const side: N = fp.x.mul(17).add(fp.z.abs().mul(-15)).add(micro(fp, 5).g.mul(1.6)).sin().abs().oneMinus().pow(9);
   const vein: N = fp.z.abs().mul(-55).exp().max(side.mul(0.45));
-  flakeMat.colorNode = mix(mix(vec3(0.050, 0.027, 0.015), vec3(0.150, 0.082, 0.038), hash((instanceIndex as N).add(31))), vec3(0.022, 0.013, 0.008), micro(fp, 9).g.mul(micro(fp, 26).g).mul(2.6).clamp(0, 1)).mul(vein.mul(0.45).add(0.9));
+  flakeMat.colorNode = mix(mix(vec3(0.050, 0.027, 0.015), vec3(0.150, 0.082, 0.038), hash(pieceIndex.add(31))), vec3(0.022, 0.013, 0.008), micro(fp, 9).g.mul(micro(fp, 26).g).mul(2.6).clamp(0, 1)).mul(vein.mul(0.45).add(0.9));
   flakeMat.normalNode = reliefNormal(vein.mul(0.004).add(micro(fp, 30).g.mul(0.008)).add(micro(fp, 60).b.mul(0.004)));
   flakeMat.roughness = 0.72;
   const mossSrc = (meshNamed(moss, 'moss_01_a_LOD0').material as THREE.MeshStandardMaterial);
   const mossMat = translucent(mossSrc, vec3(0.30, 0.42, 0.05), 2.2);
   mossMat.alphaMap = mossCut; mossMat.alphaTest = 0.45;
-  const kinds = 'abcdefgh'.split('').map((c) => meshNamed(moss, `moss_01_${c}_LOD0`).geometry);
+  const kinds = 'abcdefgh'.split('').map((c) => packed(meshNamed(moss, `moss_01_${c}_LOD0`).geometry));
   const needle = strand(0.0072, 0.0042, 0.10, 8, 24, (t) => Math.min(1, 8 * t + 0.55) * Math.min(1, (1 - t) * 7 + 0.08));
   const needleMat = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.48 });
-  const tone: N = hash(instanceIndex as N);
+  const tone: N = hash(pieceIndex);
   const streak: N = mx_noise_float((positionLocal as N).mul(vec3(220, 9, 220)));
   needleMat.colorNode = mix(mix(vec3(0.115, 0.042, 0.014), vec3(0.30, 0.135, 0.040), tone), vec3(0.07, 0.035, 0.018), (uv() as N).y.oneMinus().pow(14).mul(0.9)).mul(streak.mul(0.35).add(1));
   const blade = strand(BLADE.width, BLADE.thick, BLADE.bend, 10, 22, BLADE.taper);
-  const gTone: N = hash((instanceIndex as N).add(91));
+  const gTone: N = hash(pieceIndex.add(91));
   const rib: N = (uv() as N).x.mul(6.283 * 14).sin().mul(0.5).add(0.5);
   const grassCol: N = mix(vec3(0.075, 0.155, 0.020), vec3(0.17, 0.22, 0.045), gTone).mul(rib.mul(0.22).add(0.86));
   const grassMat = translucent(null, grassCol.mul(1.7), 1.7);
@@ -94,7 +105,7 @@ export async function sceneryKit() {
   const weedA = meshNamed(weed, 'weed_plant_02_a_LOD0');
   const weedMat = translucent(weedA.material as THREE.MeshStandardMaterial, vec3(0.30, 0.38, 0.06), 1.5);
   weedMat.alphaMap = weedCut; weedMat.alphaTest = 0.5;
-  const weedOf = (id: string) => meshNamed(weed, `weed_plant_02_${id}_LOD0`).geometry;
+  const weedOf = (id: string) => packed(meshNamed(weed, `weed_plant_02_${id}_LOD0`).geometry);
   return { branches, bark, st, chipMat, bigMat, crumbMat, flakeMat, mossMat, kinds, needle, needleMat, blade, grassMat, weedMat, weedOf };
 }
 

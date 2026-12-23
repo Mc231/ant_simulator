@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Surface } from './ground';
 import { micro } from './micro';
 import { rng } from './noise';
+import { pieceIndex, split } from './parts';
 import { strand } from './shapes';
 import { reliefNormal, type N } from './tsl-util';
 
@@ -140,7 +141,7 @@ export function thatch(s: Surface, x: number, z: number, rim = 0.62): THREE.Inst
   // Dry needles are grooved along their length and flaking.
   const grain: N = (positionGeometry as N).mul(vec3(45, 0.12, 45));
   m.normalNode = reliefNormal(micro(grain, 9).g.mul(0.006).add(micro(grain, 21).r.mul(0.002)));
-  const tone: N = hash(instanceIndex as N), age: N = hash((instanceIndex as N).add(50));
+  const tone: N = hash(pieceIndex), age: N = hash(pieceIndex.add(50));
   m.colorNode = mix(mix(vec3(0.045, 0.022, 0.012), vec3(0.20, 0.092, 0.034), tone), vec3(0.17, 0.145, 0.115), age.pow(4)).mul(sstep(0.0, 0.10, (uv() as N).y).mul(0.65).add(0.35)).mul(micro((positionGeometry as N).mul(vec3(6, 0.6, 6)), 9).g.mul(0.7).add(0.65));
   const r = rng(21), ms: THREE.Matrix4[] = [];
   for (let i = 0; i < 4600; i++) {
@@ -152,7 +153,8 @@ export function thatch(s: Surface, x: number, z: number, rim = 0.62): THREE.Inst
     ms.push(new THREE.Matrix4().compose(o, new THREE.Quaternion().setFromUnitVectors(UP, dir).multiply(new THREE.Quaternion().setFromAxisAngle(UP, r() * 6.283)), new THREE.Vector3(0.55 + r() ** 2 * 1.3, L, 0.7 + r() * 0.8)));
   }
   const im = new THREE.InstancedMesh(g, m, ms.length); ms.forEach((q, i) => im.setMatrixAt(i, q));
-  im.castShadow = im.receiveShadow = true; im.frustumCulled = false;
+  im.castShadow = im.receiveShadow = true;
+  split(im, 1);
   return im;
 }
 

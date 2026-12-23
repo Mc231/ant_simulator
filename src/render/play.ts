@@ -181,12 +181,13 @@ export async function startGame(params: URLSearchParams): Promise<void> {
     stage.underground(dark, subject.copy(view.position as THREE.Vector3).addScaledVector(view.up as THREE.Vector3, 0.32).addScaledVector(view.forward as THREE.Vector3, -0.25));
     world.group.visible = !inside || away < 6; world.below.visible = inside || away < 12; sisters.group.visible = ticks.group.visible = world.group.visible;
     world.update(frame.position.x, frame.position.z);
+    world.look(view.position);
     stage.camera.position.copy(view.position as THREE.Vector3);
     stage.camera.up.copy(view.up as THREE.Vector3);
     stage.camera.lookAt(view.target.x, view.target.y, view.target.z);
     if (Math.abs(stage.camera.fov - view.fov) > 0.01) { stage.camera.fov = view.fov; stage.camera.updateProjectionMatrix(); }
     stage.render(subject.copy(frame.position as THREE.Vector3), first);
-    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__ant = { run, walk, view, gait, world, ground, go: (x: number, z: number, y?: number) => { walk.place(vec(x, (y ?? ground.terrain(x, z)) + STANCE, z), walk.heading); last = next = now(); world.update(x, z, true); } };
+    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__ant = { stage, run, walk, view, gait, world, ground, go: (x: number, z: number, y?: number) => { walk.place(vec(x, (y ?? ground.terrain(x, z)) + STANCE, z), walk.heading); last = next = now(); world.update(x, z, true); } };
     document.documentElement.dataset.frames = String(++frames);
     if (frames === 4) warmed();
   });

@@ -4,12 +4,21 @@ import type { FoodKind } from '../sim/config';
 import { KINDS, PILE } from '../sim/store';
 import type { Nest } from '../sim/nest';
 import { nestShape } from '../sim/nest-mesh';
+import { add, vec, type Vec3 } from '../sim/vec';
 import type { groundMaps } from './ground';
 import { micro } from './micro';
 import { rng } from './noise';
+import { carve, split, type Parts } from './parts';
 import { simplified, type sceneryKit } from './scenery';
 import { carried } from './sets';
 import { reliefNormal, type N } from './tsl-util';
+
+export interface NestView {
+  group: THREE.Group;
+  showStore(units: readonly FoodKind[]): void;
+  /** Whether the eye is above ground. From there only what lies in sight of the entrance is drawn. */
+  fromAbove(above: boolean): void;
+}
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -29,7 +38,7 @@ function earth(maps: Awaited<ReturnType<typeof groundMaps>>): THREE.MeshStandard
 }
 
 /** The labyrinth below the mound, with stones, roots and needles stuck in its walls. */
-export function createNest(nest: Nest, soil: (x: number, z: number) => number, maps: Awaited<ReturnType<typeof groundMaps>>, kit: Awaited<ReturnType<typeof sceneryKit>>): { group: THREE.Group; showStore(units: readonly FoodKind[]): void } {
+export function createNest(nest: Nest, soil: (x: number, z: number) => number, maps: Awaited<ReturnType<typeof groundMaps>>, kit: Awaited<ReturnType<typeof sceneryKit>>): NestView {
   const shape = nestShape(nest, soil), g = new THREE.BufferGeometry(), group = new THREE.Group();
   g.setAttribute('position', new THREE.BufferAttribute(shape.position, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(shape.normal, 3));
@@ -37,6 +46,7 @@ export function createNest(nest: Nest, soil: (x: number, z: number) => number, m
   const walls = new THREE.Mesh(g, earth(maps));
   walls.castShadow = walls.receiveShadow = true;
   group.add(walls);
+  const parts: Parts[] = [carve(walls, 2)];
 
   const rand = rng(77), count = shape.position.length / 3, spot = () => {
     for (;;) {
@@ -49,7 +59,8 @@ export function createNest(nest: Nest, soil: (x: number, z: number) => number, m
     for (let i = 0; i < amount; i++) { const s = spot(), m = place(s.p, s.n); if (m) list.push(m); }
     const im = new THREE.InstancedMesh(geometry, material, list.length);
     list.forEach((m, i) => im.setMatrixAt(i, m));
-    im.castShadow = im.receiveShadow = true; im.frustumCulled = false;
+    im.castShadow = im.receiveShadow = true;
+    parts.push(split(im, 2));
     group.add(im);
   };
   const turn = () => new THREE.Quaternion().setFromEuler(new THREE.Euler(rand() * 6, rand() * 6, rand() * 6));
@@ -80,7 +91,9 @@ export function createNest(nest: Nest, soil: (x: number, z: number) => number, m
     while (nest.distance({ x, y, z }) < 0) y -= 0.02;
     return new THREE.Matrix4().compose(new THREE.Vector3(x, y + 0.10 + layer * 0.17, z), turn(), new THREE.Vector3(1, 1, 1));
   });
-  const heaps = KINDS.map((k) => { const { geometry, material } = carried(k), im = new THREE.InstancedMesh(geometry, material, PILE); im.count = 0; im.castShadow = im.receiveShadow = true; im.frustumCulled = false; group.add(im); return im; });
+  const heapSphere = new THREE.Sphere().setFromPoints(places.map((m) => new THREE.Vector3().setFromMatrixPosition(m)));
+  heapSphere.radius += 0.3;
+  const heaps = KINDS.map((k) => { const { geometry, material } = carried(k), im = new THREE.InstancedMesh(geometry, material, PILE); im.count = 0; im.castShadow = im.receiveShadow = true; im.boundingSphere = heapSphere; group.add(im); return im; });
   let shown = '';
   const showStore = (units: readonly FoodKind[]) => {
     const now = units.join();
@@ -90,5 +103,36 @@ export function createNest(nest: Nest, soil: (x: number, z: number) => number, m
     units.forEach((u, i) => { const im = heaps[KINDS.indexOf(u)]; im.setMatrixAt(im.count++, places[i]); });
     for (const im of heaps) im.instanceMatrix.needsUpdate = true;
   };
-  return { group, showStore };
+
+  const lit = inSight(nest, soil);
+  // The margin covers what lies between the sampled lines of sight.
+  const hiddenAt = (x: number, y: number, z: number, r: number) => !lit.some((p) => Math.hypot(p.x - x, p.y - y, p.z - z) < r + 1.4);
+  const buried = parts.map(({ spheres: s }) => Uint8Array.from({ length: s.length / 4 }, (_, i) => (hiddenAt(s[i * 4], s[i * 4 + 1], s[i * 4 + 2], s[i * 4 + 3]) ? 1 : 0)));
+  const heapsBuried = hiddenAt(heapSphere.center.x, heapSphere.center.y, heapSphere.center.z, heapSphere.radius);
+  const fromAbove = (above: boolean) => {
+    parts.forEach((p, i) => { p.hidden = above ? buried[i] : null; });
+    for (const im of heaps) im.visible = !(above && heapsBuried);
+  };
+  return { group, showStore, fromAbove };
+}
+
+/** Points on the walls and in the air of the nest that can be seen through the entrance from anywhere above ground. */
+function inSight(nest: Nest, soil: (x: number, z: number) => number): Vec3[] {
+  const seen = new Map<string, Vec3>(), RAYS = 400, REACH = 14;
+  for (let z = -1.2; z <= 1.2; z += 0.3) for (let x = -1.2; x <= 1.2; x += 0.3) {
+    const from = vec(x, soil(x, z), z);
+    if (nest.distance(from) > 0.1) continue;
+    for (let i = 0; i < RAYS; i++) {
+      // Evenly spread over the lower half of the directions.
+      const y = -(i + 0.5) / RAYS, r = Math.sqrt(1 - y * y), a = i * 2.39996, d = vec(r * Math.cos(a), y, r * Math.sin(a));
+      for (let t = 0; t < REACH;) {
+        const p = add(from, d, t), wall = nest.distance(p);
+        // One point per small cube is enough.
+        seen.set(`${Math.round(p.x * 3)},${Math.round(p.y * 3)},${Math.round(p.z * 3)}`, p);
+        if (wall > 0.1) break;
+        t += Math.max(0.25, -wall * 0.8);
+      }
+    }
+  }
+  return [...seen.values()];
 }

@@ -3,14 +3,19 @@ import { attribute, Fn, ivec2, mix, normalLocal, positionGeometry, positionPrevi
 import type { Vec3 } from '../sim/vec';
 import { groundMaps, groundMaterial, heightMap, LEAF_TILE, sample, SOIL_TILE, type Ground, type HeightMap } from './ground';
 import { noise2, smoothstep } from './noise';
+import { Parts } from './parts';
 import type { N } from './tsl-util';
 
 /** Finest grid spacing, quads across each ring, number of rings. Every ring is twice as coarse as the one inside it. */
 const FINE = 0.04, QUADS = 224, RINGS = 6;
+/** Each ring is cut into square blocks of this many quads; only blocks in view are drawn. */
+const BLOCK = 28;
 /** The rings move in steps that fit the coarsest grid, so no vertex ever slides over the ground. */
 const SNAP = FINE * 2 ** RINGS;
 /** Large shapes and the soil/litter mix are stored on a coarse grid that also covers the view beyond the border. */
 const STEP = 0.5, REACH = 160, SIDE = (2 * REACH) / STEP + 1;
+/** Lowest and highest ground are kept per tile of this many units. */
+const TILE = 4, TILES = (2 * REACH) / TILE;
 
 export interface Terrain extends Ground {
   /** Moves the detailed ground along with the ant. */
@@ -84,7 +89,9 @@ export async function createTerrain(flat: [number, number, number][]): Promise<T
     return where;
   })();
 
-  const pos: number[] = [], uvs: number[] = [], seams: number[] = [], index: number[] = [];
+  const pos: number[] = [], uvs: number[] = [], seams: number[] = [], index: number[] = [], starts: number[] = [];
+  /** Middle and half width of every block, relative to the centre of the rings. */
+  const blocks: { x: number; z: number; half: number }[] = [];
   for (let ring = 0; ring < RINGS; ring++) {
     const s = FINE * 2 ** ring, w = QUADS + 1, base = pos.length / 3, q = QUADS / 4;
     for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
@@ -92,11 +99,18 @@ export async function createTerrain(flat: [number, number, number][]): Promise<T
       pos.push(x, 0, z); uvs.push(x, -z);
       const edgeZ = j === 0 || j === QUADS, edgeX = i === 0 || i === QUADS, last = ring === RINGS - 1;
       seams.push(!last && edgeZ && i % 2 ? 1 : 0, !last && edgeX && j % 2 ? 1 : 0, s);
-      if (i === QUADS || j === QUADS || (ring > 0 && i >= q && i < 3 * q && j >= q && j < 3 * q)) continue;
-      const a = base + j * w + i, b = a + w;
-      index.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+    for (let bj = 0; bj < QUADS; bj += BLOCK) for (let bi = 0; bi < QUADS; bi += BLOCK) {
+      if (ring > 0 && bi >= q && bi < 3 * q && bj >= q && bj < 3 * q) continue;
+      starts.push(index.length);
+      blocks.push({ x: (bi + BLOCK / 2 - QUADS / 2) * s, z: (bj + BLOCK / 2 - QUADS / 2) * s, half: (BLOCK / 2) * s });
+      for (let j = bj; j < bj + BLOCK; j++) for (let i = bi; i < bi + BLOCK; i++) {
+        const a = base + j * w + i, b = a + w;
+        index.push(a, b, a + 1, b, b + 1, a + 1);
+      }
     }
   }
+  starts.push(index.length);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
@@ -105,13 +119,51 @@ export async function createTerrain(flat: [number, number, number][]): Promise<T
   g.setIndex(index);
   const mesh = new THREE.Mesh(g, material);
   mesh.castShadow = mesh.receiveShadow = true;
-  mesh.frustumCulled = false;
-  const follow = (x: number, z: number) => { centre.value.set(Math.round(x / SNAP) * SNAP, Math.round(z / SNAP) * SNAP); };
+  const parts = new Parts(mesh, starts, 'indices', QUADS / BLOCK);
+  parts.hidden = new Uint8Array(blocks.length);
+  /** Blocks that the entrance cuts through. Only they are drawn with a hole, because leaving out pixels makes the graphics card slower. */
+  let cut: { parts: Parts; x: number; z: number; r: number } | undefined;
+
+  // Lowest and highest ground per tile, with the relief of the scans (at most 0.525 either way) on top.
+  const low = new Float32Array(TILES * TILES).fill(Infinity), high = new Float32Array(TILES * TILES).fill(-Infinity), PER = TILE / STEP;
+  for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) {
+    const h = coarse[(j * SIDE + i) * 4];
+    // Points on a border count for the tiles on both sides.
+    for (const v of new Set([Math.floor((j - 1) / PER), Math.floor(j / PER)])) for (const u of new Set([Math.floor((i - 1) / PER), Math.floor(i / PER)])) {
+      if (u < 0 || v < 0 || u >= TILES || v >= TILES) continue;
+      const t = v * TILES + u;
+      low[t] = Math.min(low[t], h - 0.53); high[t] = Math.max(high[t], h + 0.53 + (Math.hypot(i * STEP - REACH, j * STEP - REACH) < 12 ? 0.9 : 0));
+    }
+  }
+  const tile = (v: number) => Math.min(TILES - 1, Math.max(0, Math.floor((v + REACH) / TILE)));
+  /** The vertices are moved by the graphics card, so the spheres round the blocks are moved here. */
+  const bound = () => {
+    const { x: cx, y: cz } = centre.value;
+    blocks.forEach(({ x, z, half }, k) => {
+      const mx = cx + x, mz = cz + z;
+      let lo = Infinity, hi = -Infinity;
+      for (let v = tile(mz - half); v <= tile(mz + half); v++) for (let u = tile(mx - half); u <= tile(mx + half); u++) { lo = Math.min(lo, low[v * TILES + u]); hi = Math.max(hi, high[v * TILES + u]); }
+      parts.spheres.set([mx, (lo + hi) / 2, mz, Math.hypot(half, half, (hi - lo) / 2)], k * 4);
+      if (cut) { const away = Math.max(Math.abs(cut.x - mx), Math.abs(cut.z - mz)) > half + cut.r; parts.hidden![k] = away ? 0 : 1; cut.parts.hidden![k] = away ? 1 : 0; }
+    });
+    cut?.parts.spheres.set(parts.spheres);
+  };
+  bound();
+  const follow = (x: number, z: number) => {
+    const { x: ox, y: oz } = centre.value;
+    centre.value.set(Math.round(x / SNAP) * SNAP, Math.round(z / SNAP) * SNAP);
+    if (centre.value.x !== ox || centre.value.y !== oz) bound();
+  };
   const open = (a: Vec3, b: Vec3, r: number) => {
     // Leave out what lies inside the upper end of the entrance tunnel, a slanting tube from a to b.
     const p: N = positionWorld, t: N = p.y.sub(a.y).div(b.y - a.y), c: N = mix(vec2(a.x, a.z), vec2(b.x, b.z), t);
-    material.maskNode = p.xz.sub(c).length().greaterThan(r).or(t.greaterThan(1.2)) as N;
-    material.needsUpdate = true;
+    const holed = material.clone(), rim = new THREE.Mesh(mesh.geometry, holed), reach = Math.hypot(b.x - a.x, b.z - a.z) * 1.2 + r;
+    holed.maskNode = p.xz.sub(c).length().greaterThan(r).or(t.greaterThan(1.2)) as N;
+    rim.castShadow = rim.receiveShadow = true;
+    cut = { parts: new Parts(rim, starts, 'indices', QUADS / BLOCK), x: a.x, z: a.z, r: reach };
+    cut.parts.hidden = new Uint8Array(blocks.length);
+    mesh.add(rim);
+    bound();
   };
   return { mesh, maps, height, normal, leafiness, follow, open };
 }

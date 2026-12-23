@@ -29,7 +29,7 @@ export async function createTicks(all: () => readonly Tick[]): Promise<TickView>
   skin.roughnessNode = broad.g.sub(0.5).mul(0.2).add(0.42).add(fine.r.mul(0.08));
   skin.specularIntensity = 0.8;
   const hair = new THREE.MeshPhysicalNodeMaterial({ color: new THREE.Color(0.32, 0.24, 0.15), roughness: 0.5 });
-  model.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.material = (m.material as THREE.Material).name === 'hair' ? hair : skin; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } });
+  model.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.material = (m.material as THREE.Material).name === 'hair' ? hair : skin; m.castShadow = m.receiveShadow = true; } });
 
   const make = (t: Tick): Body => {
     const root = new THREE.Group(), copy = model.clone(true), legs: Leg[] = [];

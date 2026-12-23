@@ -76,7 +76,6 @@ export async function createAnt(ground: Surface, pose: AntPose = { x: 0, z: 0, y
     if (m.isMesh) {
       m.material = mats![(m.material as THREE.Material).name] ?? mats!.cuticle;
       m.castShadow = m.receiveShadow = true;
-      m.frustumCulled = false;
     }
   });
   const part = (n: string) => { const o = parts.get(n); if (!o) throw new Error(`Ant part missing: ${n}`); return o; };

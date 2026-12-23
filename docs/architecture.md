@@ -34,6 +34,15 @@ A shell's frame: collect input → run as many steps as time has passed (`FixedC
 
 Legs (`Gait` works out where the feet stand), camera (`FollowCamera` works out where it is), daylight, map, hints: the core supplies numbers, the shell draws them.
 
+## How the forest stays fast
+
+- `render/parts.ts`: large meshes (ground, litter, thatch, nest) are cut into parts with a sphere round each, and every pass, shadows included, draws only the parts its camera can see. All draw commands share one buffer. Colours that differ per piece use `pieceIndex`, never `instanceIndex`.
+- `render/nest.ts`: from above ground only what lies in sight of the entrance is drawn of the nest. This is worked out once at load; when the shape of the nest changes near the entrance, it must be worked out again.
+- `render/crowd.ts`: all nestmates are a few meshes with one upload per frame, however many limbs they have.
+- `render/stage.ts`: at most 4 frames wait for the graphics card.
+- Never give an attribute `DynamicDrawUsage`: three.js then sends it again in every pass.
+- Measure with `?gpu`, and with Chrome's `--disable-frame-rate-limit --disable-gpu-vsync`; otherwise the screen's own rate is measured.
+
 ## Known gaps
 
 These are in the shell today but belong to the core. Each is moved when the code next to it is changed, not in one big rebuild.

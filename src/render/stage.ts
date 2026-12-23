@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { builtinAOContext, cameraProjectionMatrixInverse, cameraWorldMatrix, getViewPosition, lights, mix, mrt, normalView, pass, perspectiveDepthToViewZ, renderOutput, screenUV, smoothstep, texture, time, uniform, vec3, velocity, vec4 } from 'three/tsl';
+import { builtinAOContext, cameraProjectionMatrixInverse, cameraWorldMatrix, Fn, getViewPosition, If, lights, mix, mrt, normalView, pass, perspectiveDepthToViewZ, renderOutput, screenUV, smoothstep, texture, time, uniform, vec3, velocity, vec4 } from 'three/tsl';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -14,6 +14,9 @@ function sunColor(kelvin: number): THREE.Color {
   const t = kelvin / 100, c = (v: number) => Math.min(255, Math.max(0, v)) / 255;
   return new THREE.Color().setRGB(1, c(99.47 * Math.log(t) - 161.12), c(138.52 * Math.log(t - 10) - 305.04), THREE.SRGBColorSpace);
 }
+
+/** Most frames that may wait for the graphics card at a time. */
+const QUEUE = 4;
 
 export interface Stage {
   renderer: THREE.WebGPURenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera;
@@ -98,13 +101,21 @@ export async function createStage(params: URLSearchParams, scene: THREE.Scene, f
     picture = vec4(mix(vec3(grey), lens.rgb, 0.12).mul(vec3(0.42, 0.50, 0.58)).add(g.mul(0.55).mul(covered)), 1);
   }
   if (smell) {
-    const amount: N = smell.strength, world: N = (cameraWorldMatrix as N).mul(vec4((getViewPosition as N)(screenUV, (depth.sample(screenUV) as N).r, cameraProjectionMatrixInverse), 1)).xyz;
-    const spot: N = world.xz.div(smell.half * 2).add(0.5), at: N = texture(smell.map, spot), c: N = at.r.mul(spot.sub(0.5).abs().x.max(spot.sub(0.5).abs().y).lessThan(0.5).select(1, 0));
-    const mist: N = micro(world, 2.2).g.mul(micro(world.add(vec3(0, time.mul(0.12), 0)), 6).g).mul(2.6).add(0.15), low: N = (smoothstep(0.15, 1.1, world.y.sub(at.g)) as N).oneMinus(), level: N = (smoothstep(0.015, 0.45, c) as N).mul(mist).mul(low);
-    const far: N = perspectiveDepthToViewZ(depth.sample(screenUV).r, near, far0) as N;
-    const glow: N = mix(vec3(1.0, 0.36, 0.05), vec3(1.0, 0.72, 0.25), c).mul(level).mul(far.negate().lessThan(200).select(1, 0));
-    const grey: N = picture.rgb.dot(vec3(0.2126, 0.7152, 0.0722));
-    picture = vec4(mix(picture.rgb, mix(vec3(grey), picture.rgb, 0.12).mul(vec3(0.42, 0.50, 0.58)).add(glow.mul(0.75)), amount), 1);
+    const amount: N = smell.strength, plain: N = picture;
+    picture = (Fn as N)(() => {
+      const shown: N = plain.toVar();
+      // Nothing of this is worked out while the ant is not smelling.
+      If(amount.greaterThan(0.002), () => {
+        const world: N = (cameraWorldMatrix as N).mul(vec4((getViewPosition as N)(screenUV, (depth.sample(screenUV) as N).r, cameraProjectionMatrixInverse), 1)).xyz;
+        const spot: N = world.xz.div(smell.half * 2).add(0.5), at: N = texture(smell.map, spot), c: N = at.r.mul(spot.sub(0.5).abs().x.max(spot.sub(0.5).abs().y).lessThan(0.5).select(1, 0));
+        const mist: N = micro(world, 2.2).g.mul(micro(world.add(vec3(0, time.mul(0.12), 0)), 6).g).mul(2.6).add(0.15), low: N = (smoothstep(0.15, 1.1, world.y.sub(at.g)) as N).oneMinus(), level: N = (smoothstep(0.015, 0.45, c) as N).mul(mist).mul(low);
+        const far: N = perspectiveDepthToViewZ(depth.sample(screenUV).r, near, far0) as N;
+        const glow: N = mix(vec3(1.0, 0.36, 0.05), vec3(1.0, 0.72, 0.25), c).mul(level).mul(far.negate().lessThan(200).select(1, 0));
+        const grey: N = shown.rgb.dot(vec3(0.2126, 0.7152, 0.0722));
+        shown.assign(vec4(mix(shown.rgb, mix(vec3(grey), shown.rgb, 0.12).mul(vec3(0.42, 0.50, 0.58)).add(glow.mul(0.75)), amount), 1));
+      });
+      return shown;
+    })();
   }
   pipeline.outputColorTransform = false;
   pipeline.outputNode = renderOutput(picture.add(bloom(picture, 0.16, 0.6, 1.0) as N)) as N;
@@ -138,11 +149,16 @@ export async function createStage(params: URLSearchParams, scene: THREE.Scene, f
   const loop = (frame: () => void) => {
     // True cost per frame: one frame in flight at a time, timed until the graphics card has finished it.
     const device = (renderer.backend as unknown as { device: GPUDevice }).device, ms: number[] = [], measure = params.has('gpu');
-    let busy = false, n = 0;
+    let busy = false, n = 0, queued = 0;
     void renderer.setAnimationLoop(() => {
-      if (busy) return;
+      // Without this limit frames pile up on a screen that is faster than the graphics card, until one has to wait for all of them.
+      if (busy || queued >= QUEUE) return;
+      queued++;
       const t0 = performance.now();
       frame();
+      // Deleting the result starts the next measurement.
+      if (measure && ms.length >= 200 && !document.documentElement.dataset.gpu) { ms.length = 0; n = 60; }
+      void device.queue.onSubmittedWorkDone().then(() => { queued--; });
       if (!measure || ++n <= 90 || ms.length >= 200) return;
       const cpu = performance.now() - t0;
       busy = true;
