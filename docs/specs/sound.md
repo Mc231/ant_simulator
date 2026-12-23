@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft for review |
-| Workflow phase | spec-review (see ~/.claude/skills/feature) |
+| Status | Approved in advance by the owner. Reviewed three times; the answers to round 3 are not reviewed again |
+| Workflow phase | spec-approved (see ~/.claude/skills/feature) |
 | Platform | Desktop Chrome; the parts are chosen so that phones can follow |
 | Roadmap | F-10, built after F-06 and before the spider (F-07) |
 | Builds on | [colony.md](colony.md), [chapter-1.md](chapter-1.md); replaces the line "Sound" in §7 of [mvp-forager.md](mvp-forager.md) and its criterion A18 |
@@ -38,13 +38,13 @@ All sounds are **made by code** at run time from noise, oscillators and filters.
 | `nest` | Low hum of many ants with a soft rustle; grows with the number of ants from 0.4 (1 ant) to 1 (40 or more) | 0 outside, 1 in the nest |
 | `scent` | Faint shimmer while `F` is held | follows how strongly scent is shown |
 
-Between outside and nest both cross over with depth: `inside` = 0 at the entrance to 1 at 3 units below the soil. Effects heard in the nest go through a low-pass at 2.5 kHz and a short room echo in the same measure.
+Between outside and nest both cross over with depth: `deep` = 0 at the entrance to 1 at 3 units below the soil. Effects heard in the nest go through a low-pass at 2.5 kHz and a short room echo in the same measure.
 
 ### 4.2 Effects
 
 | Id | When | Sound |
 |---|---|---|
-| `step` | A foot of the player touches down, at most 14 per second | Tiny tick, by ground: `soil` dull, `wood` (branch, stone, bark) hard, `grass` soft |
+| `step` | Feet of the player touch down; those of one drawn frame together are one sound; at most 18 per second | Tiny tick, by ground: `soil` dull, `wood` (branch, stone, bark) hard, `grass` soft |
 | `bite`, `pickup`, `drop`, `eat` | events of the session | Crunch; light tap; soft thud; three small crunches |
 | `deliver`, `nestmate-deliver` | events | Warm two-note signal; the same at a quarter of the level, at most one per 2 s |
 | `spray`, `strike`, `clank` | events | Hiss; wet crack; hard click |
@@ -83,18 +83,19 @@ Between outside and nest both cross over with depth: `inside` = 0 at the entranc
 - **Three gains one after the other:** channel (`effects`, `beds`, `music`) → place and state (table below) → master. Master = (`volume` / 100)², or 0 when muted. Music channel = 0.33 × (`music` / 100)². Effects and beds have no slider of their own.
   Master 0: the output is exactly silent and no channel starts anything. `music` 0: only the music is silent, effects and beds go on.
 - **Settings:** `volume` (exists, default 70), `music` (new, default 60), `muted` (new, true or false, default false). `music` is checked like `volume` today: a number from 0 to 100, everything else becomes the default. All other fields are checked and kept as they are; the version does not change. Blocked storage: the values hold for the visit.
-- **`M`** changes `muted` once per press (no repeat), in play and on every page except while a text field has the focus. Message for 2 s "Sound off" / "Sound on" (test id `sound-message`), also in the polite live region.
-- The main menu gets two sliders, **Volume** and **Music** (test ids `volume`, `music`), native range inputs with a label and the value, steps of 5 with the arrow keys, and a box **Mute** (`muted`). Changes are heard at once and stored.
+- **`M`** (`KeyM`) changes `muted` once per press: no repeat, not with Cmd, Ctrl or Alt held (Cmd+M hides the window on a Mac), not while a text field has the focus. It works in play and is the one key of the game that also works on every page. It stands in the list of keys on the start screen. Message for 2 s "Sound off" / "Sound on" (test id `sound-message`), also in the polite live region.
+- The page **Settings** (`start-settings`), reached from the main menu, gets two sliders, **Volume** and **Music** (test ids `volume`, `music`), native range inputs with a label and the value, steps of 5; on a slider with the focus the arrow keys change the value and do not move the focus; and a box **Mute** (`muted`). Changes are heard at once and stored.
 
 | State | effects | beds | music | How |
 |---|---|---|---|---|
 | playing | 1 | 1 | 1 | 0.5 s |
-| dying | 0.2 | 0.2 | 0.2 | over 1 s; `die` itself is started before and not lowered; back over 1 s at `takeover` |
-| colony has died out | 0 | 0.3 | 0 | over 2 s, after `ended` has sounded in full; a new colony begins with *playing* |
+| dying | 0.2 | 0.2 | 0.2 | over 1 s; back over 1 s at `takeover` |
+| colony has died out | 0 | 0.3 | 0 | over 2 s, beginning 3 s after the event `ended`; a new colony begins with *playing* |
 | page open | 0 | 0.3 | 1 | 0.2 s; running effects end, protected ones too; none is made up for later |
 | no colony yet (first menu) | 0 | `forest` 0.3 | 1, `calm` | from the first key or click |
 | tab hidden | 0 | 0 | 0 | 0.2 s, then the sound system is suspended |
 
+  `die`, `takeover` and `ended` go past the effects gain of *dying* and *died out* and sound at full level; page, hidden tab, volume and mute hold for them too. `ended` lasts 3 s.
   When several apply, the lowest value of each column counts. Mute and volume come on top.
 - **Life of the sound system** (`engine.state`):
 
@@ -119,14 +120,16 @@ Between outside and nest both cross over with depth: `inside` = 0 at the entranc
 | `src/audio/engine.ts` | shell | Web Audio: volumes, limiter, filter and echo of the nest, voices |
 | `src/audio/sounds.ts` | shell | One recipe per id |
 | `src/sim/gait.ts` | rules, tested | `touched`: feet that touched down in the last `update`, see below |
+| `src/sim/locomotion.ts`, `src/render/surface.ts` | rules, shell | `Hit.solid`; `plant` returns `{ at, ground }` |
 | `src/render/play.ts` | shell | Builds the snapshot, calls `cues` and passes the result to the engine |
 
 - `src/audio` counts as a shell like `src/render`; the lint rule for `src/sim` and `src/game` forbids it too. `docs/architecture.md` gets a row.
+- `cues.scene` needs no session: before the first colony a `cues` without one is made for it. **Seeds:** `cues` takes the seed of the session; the music takes one drawn by the shell at each visit, so that no two visits sound the same, and a fixed one in tests.
 - **Snapshot** for `cues.step`: player (position, health, `inside`, depth, dying, ended), direction of the view and its right side, number of ants, strength of the shown scent, nestmates and enemies (index, state, position), and `events`. `cues` only reads. The game must be the same with and without sound.
-- **Events with a place:** `session.events` stays a list of words, since the shell and tests use it. Beside it comes `session.heard: { id: GameEvent, at?: Vec3, who?: string }[]`, filled in the same places: `tick-dead` with the tick's position, `nestmate-deliver` and `deliver` with the store's, `soil` with the place of the load, `talk` with the character. Without `at` it sounds in the middle.
+- **Events with a place:** `session.events` stays a list of words, since the shell and tests use it. Beside it comes `session.heard: { id: GameEvent, at?: Vec3, who?: string }[]`, filled in the same places: `tick-dead` with the tick's position, `nestmate-deliver` with the store's (so it is heard in and near the store only), `soil` with the place of the load, `talk` with the character. Without `at`, as for the player's own `deliver`, it sounds in the middle at full level.
 - **Signals of chapter 1:** `quest-new` when a quest changes from `closed` to `open`, `quest-done` when it becomes `done`; both at most once per step. `talk` when a line appears, call-outs too. `born` at every birth, at most one per second. `soil` when the player gets a load, and at every dumping by player or helper.
 - **Steps of the player:** `Gait.update` runs once per drawn frame and moves the feet; there `touched: { leg, at, ground }[]` is filled anew in each call with the feet that ended their swing in it. After a fall, a takeover, or being placed elsewhere no foot counts as touched in that call. `Plant` returns `{ at, ground }`; `ground` is `grass` on a blade, `wood` when the hit of `World.ray` has `solid: true` (new, optional), else `soil`.
-  The limit of 14 per second is measured with the sum of `dt`: a step is left out when less than 1/14 s has passed since the last one that sounded. `cues.feet` has a random row of its own, so the number of frames changes no other cue.
+  All touches of one call make one `step`, with the ground that most of them have (ties: the first). Limit, with remainder: in every call `wait = max(wait − dt, −1/18)`; it sounds when `wait ≤ 0`, then `wait += 1/18`. Three feet land together every 72 ms when walking, so every landing is heard at an even pace. `cues.feet` has a random row of its own, so the number of frames changes no other cue. A group of feet that `Gait` skips because a frame was too long does not count as touched.
 - **Two clocks:** effects, beds and moods follow the simulation step. Music follows the clock of the sound system, given in as a plain number `t`, because it goes on while a page is open. Every 0.1 s and at most 0.3 s ahead the engine asks for the tones up to `t`. While suspended this clock stands still, so nothing is made up for; after a gap of more than 1 s the music goes on from the present tone. A change to `danger` drops tones that were asked for but have not begun.
 - Noise buffers are made once (2 s, mono) and shared. No `AudioWorklet`.
 - Last in the chain is a limiter, then a hard bound; the peak of the output never exceeds −1 dBFS.
@@ -137,14 +140,14 @@ Between outside and nest both cross over with depth: `inside` = 0 at the entranc
 |---|---|---|
 | S1 | Every `GameEvent`, the four signals of chapter 1 included, has a cue or stands in a written list of silent ones; quest changes, births at most one per second | unit `cues.test.ts` |
 | S2 | Rate limits, distance, pan left and right, variation in range, heart below 30; `tick-near` and `ant-near`: states, repeating, number, ties, ending | unit `cues.test.ts` |
-| S3 | Beds: outside, entrance, 3 deep, number of ants, scent. State table of §5, two states at once | unit `cues.test.ts` |
+| S3 | Beds: outside, entrance, 3 deep, number of ants, scent. State table of §5, two states at once; `die`, `takeover` and `ended` at full level, start of the last fade | unit `cues.test.ts` |
 | S4 | Moods: each cause, food is none, start in a rest, end after 5 s | unit `cues.test.ts` |
 | S5 | Music: same seed same tones, however `until` is cut into calls; lengths of playing and rest; only tones of the scale; in 20 minutes no two playing parts have the same first 16 tones; standing clock, gap, dropping tones; danger in a playing part, in a rest and while muted: afterwards the same plan as without it | unit `music.test.ts` |
-| S6 | Same game with and without `cues`: equal hash after 60 s of inputs. `feet` at 20, 60 and 144 frames per second: each given touch sounds once, unless it falls under the limit; `ground` is passed on. `scene` with the simulation standing still: page opened during an effect, closed again, no effect made up for | unit `cues.test.ts` |
-| S7 | Feet: every touch once at 20, 60 and 144 frames per second and with several steps in a frame; ground of each kind; none after falling and placing | unit `gait.test.ts` |
+| S6 | Same game with and without `cues`: equal hash after 60 s of inputs. `feet` at 20, 60 and 144 frames per second: touches of one call are one sound; `ground` of the most; with the real `Gait` at 60 and 144 frames per second and the speeds 3.5, 5 and 9: every landing sounds, no gap is longer than 1.5 times the time between two landings (plus one frame). `scene` with the simulation standing still: page opened during an effect, closed again, no effect made up for | unit `cues.test.ts` |
+| S7 | Feet: every foot that ended its swing is given once at 20, 60 and 144 frames per second and with several steps in a frame; ground of each kind; none after falling and placing | unit `gait.test.ts` |
 | S8 | Voices: every row of the table in §4.2, also 19 + 5, 20 + 4 and 0 + 24, louder and quieter newcomers, replacing during a replacement, never above 24. Settings: defaults, old data, wrong types, other fields untouched, blocked storage. `heard` names the right places with two deaths in one step | unit `voices.test.ts`, `storage.test.ts`, `session.test.ts` |
 | S9 | Each effect rendered with `OfflineAudioContext`: not silent, no broken numbers, ends within 3 s; each bed 10 s: not silent; 24 voices with beds and music: peak at most −1 dBFS; the four cases of volume and music 0 or not, and muted: silent exactly where §5 says | E2E `audio.spec.ts` |
-| S10 | Real keys: silent before, sound after the first key, and in a second run after a click; `M` held down changes once; `M` and the arrow keys on the sliders in the menu, stored after reload; page open; hidden and back; suspended from outside and woken by a key; no Web Audio; texts and live region; first menu before a colony exists; New colony and Continue: one engine, no old effects. **Benchmark:** seed 1, High, 2560×1440, automatic camera, player placed at (3, −6), 30 ants out by the test hook, one tick at (6, −9) held in `waiting` by the hook, energy and health kept full; keys `W`, `Shift` and `D` held for 25 s, of which the last 20 are measured. Page loaded anew for each run, order: sound, muted, muted, sound. Script time of `cues`, `voices` and engine together. Sound nodes: after that `Esc`, 4 s of waiting, count; the same once more: the second count is not higher than the first | E2E `audio.spec.ts` |
+| S10 | Real keys: silent before, sound after the first key, and in a second run after a click; `M` held down changes once, Cmd+M changes nothing; `M` and the arrow keys on the sliders in Settings, stored after reload; page open; hidden and back; suspended from outside and woken by a key; no Web Audio; texts and live region; first menu before a colony exists; New colony and Continue: one engine, no old effects. **Benchmark:** seed 1, High, 2560×1440, automatic camera, player placed at (3, −6), 30 ants out by the test hook, one tick at (6, −9) held in `waiting` by the hook, energy and health kept full; keys `W`, `Shift` and `D` held for 25 s, of which the last 20 are measured. Page loaded anew for each run, order: sound, muted, muted, sound. Script time of `cues`, `voices` and engine together. Sound nodes: the engine tells how many are alive per channel. After the run `Esc`, 4 s of waiting, count; then 20 s more of play, `Esc`, 4 s, count: effects 0 both times, beds equal, music never above 40 | E2E `audio.spec.ts` |
 
 Coverage at least 90% per file in `src/game`. New E2E tests run twice. How it *sounds* cannot be judged by a test: a mix of 30 s from each place is saved for the owner under "to test" in the roadmap.
 
@@ -163,3 +166,4 @@ Coverage at least 90% per file in `src/game`. New E2E tests run twice. How it *s
 |---|---|---|---|---|---|
 | spec | 1 | codex | 4 / 9 / 0 | blocked, all answered | [r1](reviews/sound/spec-r1.md) |
 | spec | 2 | codex | 3 / 4 / 0 | blocked, all answered | [r2](reviews/sound/spec-r2.md) |
+| spec | 3 | subagent (Codex reached its limit) | 1 / 4 / 3 | blocked; none disputed, all answered | [r3](reviews/sound/spec-r3.md) |

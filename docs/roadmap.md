@@ -17,7 +17,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | F-04 | Talking and quests: Old Bark, "A Hungry Queen", "The High View" | First quests | chapter-1 §5 |
 | F-05 | Digging: "Room to Grow" | A second nursery | chapter-1 §4 |
 | F-06 | "Meat for the Young", Nettle as companion | Playable up to here | chapter-1 §5, §6 |
-| F-10 | Sound and music: steps, wind, nest, fights | The forest can be heard | [sound](specs/sound.md), in review |
+| F-10 | Sound and music: steps, wind, nest, fights | The forest can be heard | [sound](specs/sound.md) |
 | F-07 | Longshadow, the spider; end of the chapter | Pictures first, then the fight | chapter-1 §7, §8 |
 | F-08 | Designed screens, among them the main menu (I-07), tests with real keys, code review, play-test | Chapter 1 finished | chapter-1 §11, §12 |
 
