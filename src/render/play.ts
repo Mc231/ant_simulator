@@ -61,6 +61,7 @@ export async function startGame(params: URLSearchParams): Promise<void> {
   let last = now(), next = last;
   const gait = new Gait(ant.home, next, (at, f) => (walk.stem ? walk.foothold(walk.stem, at) : ground.plant(at, f))), loose = new Map<number, THREE.Mesh>();
   const pieces = { fruit: carried('fruit'), seed: carried('seed'), meat: carried('meat') };
+  stage.lit(world.below, ant.root, ...Object.values(pieces));
 
   // Plain read-out until the designed one is built.
   const text = (css: string) => { const p = document.createElement('p'); p.style.cssText = `position:fixed;margin:0;color:#f6f1e4;font:16px/1.4 "Avenir Next",system-ui,sans-serif;text-shadow:0 1px 3px #000,0 0 12px #000;pointer-events:none;${css}`; document.body.append(p); return p; };
@@ -72,7 +73,7 @@ export async function startGame(params: URLSearchParams): Promise<void> {
   const showLoose = () => {
     const there = new Set(run.food.loose.map((l) => l.id));
     for (const [id, m] of loose) if (!there.has(id)) { scene.remove(m); loose.delete(id); }
-    for (const l of run.food.loose) if (!loose.has(l.id)) { const m = carried(l.kind); m.position.set(l.x, l.y - 0.06, l.z); scene.add(m); loose.set(l.id, m); }
+    for (const l of run.food.loose) if (!loose.has(l.id)) { const m = carried(l.kind); stage.lit(m); m.position.set(l.x, l.y - 0.06, l.z); scene.add(m); loose.set(l.id, m); }
   };
 
   const sisters = await createSisters(world.terrain, run.colony.ants, ground.terrain);

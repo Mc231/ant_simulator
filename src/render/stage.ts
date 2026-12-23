@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { builtinAOContext, cameraProjectionMatrixInverse, cameraWorldMatrix, getViewPosition, mix, mrt, normalView, pass, perspectiveDepthToViewZ, renderOutput, screenUV, smoothstep, texture, time, uniform, vec3, velocity, vec4 } from 'three/tsl';
+import { builtinAOContext, cameraProjectionMatrixInverse, cameraWorldMatrix, getViewPosition, lights, mix, mrt, normalView, pass, perspectiveDepthToViewZ, renderOutput, screenUV, smoothstep, texture, time, uniform, vec3, velocity, vec4 } from 'three/tsl';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -23,6 +23,8 @@ export interface Stage {
   daylight(elevation: number, kelvin: number, progress: number): void;
   /** 0 in the open, 1 deep in the nest: no daylight, only a dim glow round the ant's head. */
   underground(k: number, head: THREE.Vector3): void;
+  /** Things that the light in the nest falls on. */
+  lit(...objects: THREE.Object3D[]): void;
   /** Call when the scene is complete; the returned function ends the warm-up after a few frames. */
   warm(): () => void;
   /** Runs the frames. With `?gpu` in the address it also measures their true cost. */
@@ -152,9 +154,12 @@ export async function createStage(params: URLSearchParams, scene: THREE.Scene, f
       });
     });
   };
-  // Always present, so that no material has to be rebuilt when the ant goes in.
+  // These two shine only on what `lit` names: on every blade of grass they would cost a third of the frame.
   const glow = new THREE.PointLight(0xffe0bd, 0, 8, 1.0), hole = new THREE.PointLight(0xcfe0ff, 0, 7, 1.6);
-  scene.add(glow, hole);
+  const nestLights = lights([sun, glow, hole]) as N;
+  const lit = (...objects: THREE.Object3D[]) => {
+    for (const o of objects) o.traverse((c) => { const m = (c as THREE.Mesh).material as THREE.NodeMaterial | undefined; if (m) { m.lightsNode = nestLights; m.needsUpdate = true; } });
+  };
   let deep = 0, day1 = { sun: sun.intensity, env: scene.environmentIntensity, exposure: renderer.toneMappingExposure };
   const light = () => {
     const open = 1 - deep;
@@ -162,7 +167,7 @@ export async function createStage(params: URLSearchParams, scene: THREE.Scene, f
     renderer.toneMappingExposure = day1.exposure * (1 + 0.5 * deep);
     glow.intensity = 3.4 * deep; hole.intensity = 5 * deep;
   };
-  const underground = (k: number, head: THREE.Vector3) => { deep = k; glow.position.copy(head); light(); };
+  const underground = (k: number, head: THREE.Vector3) => { deep = k; glow.position.copy(head); glow.updateMatrixWorld(); light(); };
   const daylight = (elevation: number, kelvin: number, progress: number) => {
     const e = THREE.MathUtils.degToRad(elevation);
     offset.set(Math.sin(az) * Math.cos(e), Math.sin(e), Math.cos(az) * Math.cos(e)).multiplyScalar(60);
@@ -170,5 +175,5 @@ export async function createStage(params: URLSearchParams, scene: THREE.Scene, f
     day1 = { sun: 9 - 3.5 * progress, env: 0.6 - 0.16 * progress, exposure: 1 + 0.75 * Math.max(0, progress - 0.4) };
     light();
   };
-  return { renderer, scene, camera, render, daylight, underground, warm, loop };
+  return { renderer, scene, camera, render, daylight, underground, lit, warm, loop };
 }

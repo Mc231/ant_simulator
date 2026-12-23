@@ -53,10 +53,10 @@ export function createNest(nest: Nest, soil: (x: number, z: number) => number, m
     group.add(im);
   };
   const turn = () => new THREE.Quaternion().setFromEuler(new THREE.Euler(rand() * 6, rand() * 6, rand() * 6));
-  strew(simplified(kit.st.geometry, 110), kit.crumbMat, 9000, (p, n) => { const s = 0.12 + 0.6 * rand() ** 4; return new THREE.Matrix4().compose(p.addScaledVector(n, 0.004 * s), turn(), new THREE.Vector3(s, s * (0.8 + rand() * 0.7), s)); });
-  strew(simplified(kit.st.geometry, 350), kit.chipMat, 1500, (p, n) => { const s = 0.8 + 4.2 * rand() ** 3; return new THREE.Matrix4().compose(p.addScaledVector(n, -0.004 * s), turn(), new THREE.Vector3(s, s, s)); });
+  strew(simplified(kit.st.geometry, 110), kit.crumbMat.clone(), 9000, (p, n) => { const s = 0.12 + 0.6 * rand() ** 4; return new THREE.Matrix4().compose(p.addScaledVector(n, 0.004 * s), turn(), new THREE.Vector3(s, s * (0.8 + rand() * 0.7), s)); });
+  strew(simplified(kit.st.geometry, 350), kit.chipMat.clone(), 1500, (p, n) => { const s = 0.8 + 4.2 * rand() ** 3; return new THREE.Matrix4().compose(p.addScaledVector(n, -0.004 * s), turn(), new THREE.Vector3(s, s, s)); });
   // Pine needles pressed into the walls, nearly flat against them.
-  strew(kit.needle, kit.needleMat, 900, (p, n) => {
+  strew(kit.needle, kit.needleMat.clone(), 900, (p, n) => {
     const side = new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).cross(n).normalize(), L = 0.5 + rand() * 1.1;
     const far = p.clone().addScaledVector(side, L), d = nest.distance(far);
     // Leave out what would stand free across a bend.
