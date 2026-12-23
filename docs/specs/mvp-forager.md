@@ -276,3 +276,4 @@ All A1–A24 pass, coverage gate met, no open review blockers, `ASSETS.md` compl
 |---|---|---|---|---|---|
 | spec | 1 | codex | 6 / 7 / 0 | blocked, all answered | [r1](reviews/mvp-forager/spec-r1.md) |
 | spec | 2 | codex | 1 / 5 / 0 | blocked, all answered | [r2](reviews/mvp-forager/spec-r2.md) |
+| spec | 3 | codex | 0 / 0 / 0 | pass, waiting for owner approval | [r3](reviews/mvp-forager/spec-r3.md) |
