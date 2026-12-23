@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft |
-| Workflow phase | spec-review (see ~/.claude/skills/feature) |
+| Status | Spec approved by the owner, 2026-12-23 |
+| Workflow phase | design (see ~/.claude/skills/feature) |
 | Platform | Desktop Chrome with WebGPU, keyboard and mouse |
 | Language | English |
 
@@ -276,4 +276,4 @@ All A1–A24 pass, coverage gate met, no open review blockers, `ASSETS.md` compl
 |---|---|---|---|---|---|
 | spec | 1 | codex | 6 / 7 / 0 | blocked, all answered | [r1](reviews/mvp-forager/spec-r1.md) |
 | spec | 2 | codex | 1 / 5 / 0 | blocked, all answered | [r2](reviews/mvp-forager/spec-r2.md) |
-| spec | 3 | codex | 0 / 0 / 0 | pass, waiting for owner approval | [r3](reviews/mvp-forager/spec-r3.md) |
+| spec | 3 | codex | 0 / 0 / 0 | pass; owner approved 2026-12-23 | [r3](reviews/mvp-forager/spec-r3.md) |
