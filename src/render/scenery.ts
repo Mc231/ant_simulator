@@ -1,0 +1,163 @@
+import * as THREE from 'three/webgpu';
+import { float, instanceIndex, hash, mix, mx_noise_float, positionLocal, texture, uv, vec3 } from 'three/tsl';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import type { Ground } from './ground';
+import { noise2, rng } from './noise';
+import { reliefNormal, type N } from './tsl-util';
+
+const UP = new THREE.Vector3(0, 1, 0);
+const load = (id: string) => new GLTFLoader().loadAsync(`/assets/models/${id}/${id}.gltf`).then((g) => g.scene);
+
+function meshNamed(root: THREE.Object3D, name: string): THREE.Mesh {
+  let hit: THREE.Mesh | undefined;
+  root.traverse((o) => { if ((o as THREE.Mesh).isMesh && (o.name === name || o.parent?.name === name)) hit ??= o as THREE.Mesh; });
+  if (!hit) throw new Error(`Model part not found: ${name}`);
+  return hit;
+}
+
+/** Leaves and moss glow when the sun is behind them. */
+function translucent(src: THREE.MeshStandardMaterial | null, tint: N, strength: number): THREE.MeshSSSNodeMaterial {
+  const m = new THREE.MeshSSSNodeMaterial();
+  if (src) { m.map = src.map; m.normalMap = src.normalMap; m.roughnessMap = src.roughnessMap; m.aoMap = src.aoMap; m.metalness = 0; }
+  m.side = THREE.DoubleSide;
+  m.thicknessColorNode = tint;
+  m.thicknessDistortionNode = float(0.25) as N;
+  m.thicknessAmbientNode = float(0.04) as N;
+  m.thicknessAttenuationNode = float(1) as N;
+  m.thicknessPowerNode = float(3) as N;
+  m.thicknessScaleNode = float(strength) as N;
+  return m;
+}
+
+function scatter(geo: THREE.BufferGeometry, mat: THREE.Material, mats: THREE.Matrix4[]): THREE.InstancedMesh {
+  const im = new THREE.InstancedMesh(geo, mat, mats.length);
+  mats.forEach((m, i) => im.setMatrixAt(i, m));
+  im.castShadow = im.receiveShadow = true;
+  im.frustumCulled = false;
+  return im;
+}
+
+/** A bent, tapering tube or blade along +Y, one unit long. */
+function strand(width: number, thick: number, bend: number, sides: number, rows: number, taper: (t: number) => number): THREE.BufferGeometry {
+  const v: number[] = [], t: number[] = [], ix: number[] = [];
+  for (let r = 0; r <= rows; r++) for (let s = 0; s <= sides; s++) {
+    const u = r / rows, a = (s / sides) * Math.PI * 2, w = Math.max(taper(u), 0.02);
+    v.push(Math.cos(a) * width * w, u - bend * bend * u * u * 0.4, Math.sin(a) * thick * w + bend * u * u);
+    t.push(s / sides, u);
+    if (r < rows && s < sides) { const i = r * (sides + 1) + s, j = i + sides + 1; ix.push(i, j, i + 1, j, j + 1, i + 1); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2));
+  g.setIndex(ix);
+  g.computeVertexNormals();
+  return g;
+}
+
+export async function createScenery(ground: Ground): Promise<THREE.Group> {
+  const group = new THREE.Group();
+  const [stone, branches, moss, bark, weed] = await Promise.all(['stone_01', 'dry_branches_medium_01', 'moss_01', 'bark_debris_01', 'weed_plant_02'].map(load));
+  const rand = rng(11);
+  const at = (x: number, z: number, sink: number, s: number | THREE.Vector3, q: THREE.Quaternion) =>
+    new THREE.Matrix4().compose(new THREE.Vector3(x, ground.height(x, z) - sink, z), q, typeof s === 'number' ? new THREE.Vector3(s, s, s) : s);
+  const lie = (x: number, z: number, yaw: number, amount = 1) =>
+    new THREE.Quaternion().setFromUnitVectors(UP, UP.clone().lerp(ground.normal(x, z), amount).normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(UP, yaw));
+  const put = (src: THREE.Mesh, m: THREE.Matrix4) => {
+    const o = new THREE.Mesh(src.geometry, src.material);
+    o.applyMatrix4(m); o.castShadow = o.receiveShadow = true; group.add(o);
+  };
+
+  // Large pieces, placed by hand around the ant at the origin.
+  const euler = (x: number, y: number, z: number) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
+  const st = meshNamed(stone, 'stone_01');
+  put(st, at(-7.5, -8, 0.6, 62, euler(0, 0.7, 0)));
+  put(st, at(11, -13, 0.8, 85, euler(0.1, 2.6, 0.1)));
+  put(meshNamed(branches, 'dry_branches_medium_01_b'), at(1, -17, -0.8, 48, euler(0.03, 1.25, 0)));
+  put(meshNamed(branches, 'dry_branches_medium_01_c'), at(-3.6, 2.6, -0.12, 9, euler(0, 0.9, 0.05)));
+  put(meshNamed(bark, 'bark_debris_01_b'), at(6.2, -3.6, 0.1, 13, euler(0, 0.5, 0.1)));
+  put(meshNamed(bark, 'bark_debris_01_d'), at(-13, 3, 0.1, 24, euler(0, 1.9, 0)));
+
+  // Stone chips from the same scan.
+  const chips: THREE.Matrix4[] = [];
+  for (let i = 0; i < 700; i++) {
+    const r = 1.1 + 34 * rand() ** 1.6, a = rand() * 6.283, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const s = 0.8 + 4.5 * rand() ** 5;
+    chips.push(at(x, z, s * 0.006, new THREE.Vector3(s, s * (0.7 + rand() * 0.8), s * (0.7 + rand() * 0.6)), euler(rand() * 6, rand() * 6, rand() * 6)));
+  }
+  const src = st.material as THREE.MeshStandardMaterial;
+  const chipMat = new THREE.MeshStandardNodeMaterial({ normalMap: src.normalMap, roughnessMap: src.roughnessMap, aoMap: src.aoMap });
+  const rock: N = texture(src.map!), grey: N = rock.rgb.dot(vec3(0.3, 0.55, 0.15));
+  // Pull the red desert stone towards the greys and browns of the soil.
+  chipMat.colorNode = mix(rock.rgb, vec3(grey).mul(vec3(1.02, 0.95, 0.84)), 0.82).mul(mix(float(0.55), float(1.25), hash(instanceIndex as N)));
+  const bigMat = new THREE.MeshStandardNodeMaterial({ normalMap: src.normalMap, roughnessMap: src.roughnessMap, aoMap: src.aoMap });
+  bigMat.colorNode = mix(rock.rgb, vec3(grey).mul(vec3(1.0, 0.97, 0.88)), 0.85).mul(0.9);
+  for (const o of group.children) if ((o as THREE.Mesh).geometry === st.geometry) (o as THREE.Mesh).material = bigMat;
+  group.add(scatter(st.geometry, chipMat, chips.slice(0, 420)));
+
+  // Moss cushions.
+  const mossSrc = (meshNamed(moss, 'moss_01_a_LOD0').material as THREE.MeshStandardMaterial);
+  const mossMat = translucent(mossSrc, vec3(0.30, 0.42, 0.05), 2.2);
+  mossMat.alphaTest = 0.45;
+  const kinds = 'abcdefgh'.split('').map((c) => meshNamed(moss, `moss_01_${c}_LOD0`).geometry);
+  const beds: [number, number, number, number][] = [[-5.2, -5.2, 3.6, 260], [8.5, -8.5, 4.6, 260], [-9.5, 5.5, 4, 120], [2.5, -15, 6, 260], [-16, -14, 8, 260], [20, -20, 9, 260], [0, -32, 15, 380], [-6.2, 4.6, 3.4, 260], [-3.2, 9.5, 4.2, 220], [-13, 12, 7, 300]];
+  const mossAt = kinds.map((): THREE.Matrix4[] => []);
+  for (const [cx, cz, rad, count] of beds) for (let i = 0; i < count; i++) {
+    const r = rad * Math.sqrt(rand()), a = rand() * 6.283, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+    if (noise2(x * 0.7, z * 0.7) < 0.3 || Math.hypot(x, z) < 1.8) continue;
+    const s = (60 + rand() * 50) * (1 - 0.45 * (r / rad) ** 2);
+    mossAt[i % kinds.length].push(at(x, z, 0.15, s, lie(x, z, rand() * 6.283, 0.6)));
+  }
+  kinds.forEach((g, i) => group.add(scatter(g, mossMat, mossAt[i])));
+
+  // Fallen pine needles: the building material of a wood-ant nest.
+  const needle = strand(0.0072, 0.0042, 0.10, 8, 24, (t) => Math.min(1, 8 * t + 0.55) * Math.min(1, (1 - t) * 7 + 0.08));
+  const needleMat = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.48 });
+  const tone: N = hash(instanceIndex as N);
+  const streak: N = mx_noise_float((positionLocal as N).mul(vec3(220, 9, 220)));
+  needleMat.colorNode = mix(mix(vec3(0.115, 0.042, 0.014), vec3(0.30, 0.135, 0.040), tone), vec3(0.07, 0.035, 0.018), (uv() as N).y.oneMinus().pow(14).mul(0.9)).mul(streak.mul(0.35).add(1));
+  const needles: THREE.Matrix4[] = [];
+  for (let i = 0; i < 620; i++) {
+    const r = 2.2 + 38 * rand() ** 1.25, a = rand() * 6.283, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const yaw = rand() * 6.283, L = 2.2 + rand() * 2.8;
+    // Rest the needle on the ground at both ends.
+    const d = new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw));
+    const p0 = new THREE.Vector3(x, ground.height(x, z), z), p1 = p0.clone().addScaledVector(d, L);
+    p1.y = ground.height(p1.x, p1.z);
+    let lift = 0;
+    for (let t = 0.1; t < 1; t += 0.1) lift = Math.max(lift, ground.height(x + d.x * L * t, z + d.z * L * t) - (p0.y + (p1.y - p0.y) * t));
+    p0.y += Math.min(lift, 0.5) * rand() + 0.03;
+    if (Math.hypot(x + d.x * L * 0.5, z + d.z * L * 0.5) < 1.9 || Math.hypot(p1.x, p1.z) < 1.5) continue;
+    const dir = p1.sub(p0).normalize();
+    const q = new THREE.Quaternion().setFromUnitVectors(UP, dir).multiply(new THREE.Quaternion().setFromAxisAngle(UP, rand() * 6.283));
+    needles.push(new THREE.Matrix4().compose(p0, q, new THREE.Vector3(L * 0.75 + 0.8, L, L)));
+  }
+  group.add(scatter(needle, needleMat, needles));
+
+  // Grass blades.
+  const blade = strand(0.016, 0.0016, 0.42, 10, 22, (t) => Math.min(1, 0.45 + t * 2.2) * (1 - t) ** 0.55);
+  const gTone: N = hash((instanceIndex as N).add(91));
+  const vein: N = (uv() as N).x.mul(6.283 * 14).sin().mul(0.5).add(0.5);
+  const grassCol: N = mix(vec3(0.075, 0.155, 0.020), vec3(0.17, 0.22, 0.045), gTone).mul(vein.mul(0.22).add(0.86));
+  const grassMat = translucent(null, grassCol.mul(2.6), 2.6);
+  grassMat.colorNode = mix(vec3(0.24, 0.23, 0.10), grassCol, (uv() as N).y.mul(5).clamp(0, 1));
+  grassMat.roughness = 0.42;
+  grassMat.normalNode = reliefNormal(vein.mul(0.0035));
+  const blades: THREE.Matrix4[] = [];
+  const tufts: [number, number, number][] = [[-3.1, -7.4, 14], [6.6, -7, 16], [-9, -1.5, 14], [12, -4, 14], [-12, -11, 22], [3, -21, 26], [17, -13, 24], [-22, -20, 30], [24, -30, 34], [-6, -34, 34], [-6.5, 7.5, 18], [-10, 7, 20], [-4, 14, 24], [-16, 16, 34], [-12, 20, 34], [-22, 14, 30]];
+  for (const [cx, cz, count] of tufts) for (let i = 0; i < count; i++) {
+    const x = cx + (rand() - 0.5) * 2.6, z = cz + (rand() - 0.5) * 2.6, h = 6 + rand() * 11;
+    blades.push(at(x, z, 0.2, new THREE.Vector3(h * 1.4, h, h * (0.5 + rand())), euler((rand() - 0.5) * 0.4, rand() * 6.283, (rand() - 0.5) * 0.4)));
+  }
+  group.add(scatter(blade, grassMat, blades));
+
+  // Low plants in the soft background.
+  const weedA = meshNamed(weed, 'weed_plant_02_a_LOD0');
+  const weedMat = translucent(weedA.material as THREE.MeshStandardMaterial, vec3(0.32, 0.42, 0.06), 2.4);
+  weedMat.alphaTest = 0.5;
+  const spots: [string, number, number, number, number][] = [['a', -14, -17, 70, 0.4], ['b', 14, -23, 80, 2.1], ['c', -2, -26, 75, 4], ['d', 15, 2, 45, 1], ['e', -17, -3, 50, 3], ['a', -13, 14, 60, 2], ['c', -7, 18, 60, 5]];
+  for (const [id, x, z, s, yaw] of spots) {
+    const o = new THREE.Mesh(meshNamed(weed, `weed_plant_02_${id}_LOD0`).geometry, weedMat);
+    o.applyMatrix4(at(x, z, 0, s, euler(0, yaw, 0))); o.castShadow = o.receiveShadow = true; group.add(o);
+  }
+  return group;
+}

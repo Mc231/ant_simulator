@@ -1,0 +1,5 @@
+{
+  "textures": { "forest_ground_04": "4k", "mud_forest": "4k", "brown_mud_leaves_01": "2k" },
+  "models": { "stone_01": "2k", "dry_branches_medium_01": "2k", "moss_01": "4k", "bark_debris_01": "2k", "weed_plant_02": "2k" },
+  "hdris": { "forest_slope": "2k" }
+}

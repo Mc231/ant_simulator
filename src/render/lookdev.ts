@@ -1,0 +1,109 @@
+import * as THREE from 'three/webgpu';
+import { builtinAOContext, float, mrt, normalView, pass, perspectiveDepthToViewZ, renderOutput, screenUV, uniform, velocity, vec4 } from 'three/tsl';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { ao } from 'three/addons/tsl/display/GTAONode.js';
+import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { traa } from 'three/addons/tsl/display/TRAANode.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { createAnt } from './ant';
+import { createGround } from './ground';
+import { lensBlur } from './lens';
+import { createScenery } from './scenery';
+import type { N } from './tsl-util';
+
+/** Camera position relative to the ant, look-at offset, field of view. */
+const VIEWS: Record<string, [number[], number[], number]> = {
+  hero: [[1.25, 0.42, -1.62], [0.02, 0.05, -0.12], 26],
+  side: [[2.9, 0.4, 0.05], [0, 0.0, 0.02], 26],
+  face: [[0.42, 0.16, -1.05], [0.02, 0.03, -0.2], 26],
+  game: [[0.5, 1.35, 3.3], [0, 0.1, -0.4], 35],
+  low: [[-1.7, 0.14, -1.9], [0, 0.05, 0], 30],
+};
+
+export async function startLookdev(params: URLSearchParams): Promise<void> {
+  if (!navigator.gpu || !(await navigator.gpu.requestAdapter())) throw new Error('This game needs WebGPU. Please use a current desktop version of Chrome.');
+  const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: 'high-performance' });
+  const cap = () => Math.min(devicePixelRatio, 2560 / innerWidth, 1440 / innerHeight);
+  renderer.setPixelRatio(cap());
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = Number(params.get('ev') ?? 1.0);
+  document.body.append(renderer.domElement);
+  await renderer.init();
+
+  const scene = new THREE.Scene();
+  const [ground, env] = await Promise.all([createGround(), new HDRLoader().loadAsync('/assets/hdris/forest_slope.hdr')]);
+  const [scenery, ant] = await Promise.all([createScenery(ground), createAnt(ground)]);
+  env.mapping = THREE.EquirectangularReflectionMapping;
+  scene.environment = scene.background = env;
+  scene.backgroundBlurriness = 0.12;
+  scene.environmentIntensity = Number(params.get('env') ?? 0.6);
+  scene.environmentRotation.y = scene.backgroundRotation.y = Number(params.get('rot') ?? 0);
+  scene.add(ground.mesh, scenery, ant.root);
+
+  // Afternoon sun through the canopy, from behind and to the left of the hero view.
+  const sun = new THREE.DirectionalLight(new THREE.Color(1.0, 0.86, 0.68), Number(params.get('sun') ?? 9));
+  const az = Number(params.get('az') ?? 0.9), el = THREE.MathUtils.degToRad(Number(params.get('el') ?? 33));
+  sun.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(60);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(4096, 4096);
+  Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 5, far: 120 });
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.012;
+  sun.shadow.radius = 2.5;
+  scene.add(sun, sun.target);
+
+  const [from, at, fov] = VIEWS[params.get('view') ?? 'hero'] ?? VIEWS.hero;
+  const camera = new THREE.PerspectiveCamera(fov, innerWidth / innerHeight, 0.05, 400);
+  const target = ant.root.position.clone().add(new THREE.Vector3(...at));
+  camera.position.copy(ant.root.position).add(new THREE.Vector3(...from));
+  camera.position.y = Math.max(camera.position.y, ground.height(camera.position.x, camera.position.z) + 0.12);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.copy(target);
+  controls.enableDamping = true;
+  controls.minDistance = 0.7;
+  controls.maxDistance = 12;
+  controls.update();
+
+  const pipeline = new THREE.RenderPipeline(renderer);
+  const pre = pass(scene, camera);
+  pre.setMRT(mrt({ output: vec4(normalView, 1), velocity }));
+  const preNormal: N = pre.getTextureNode('output'), depth: N = pre.getTextureNode('depth'), vel: N = pre.getTextureNode('velocity');
+  const aoPass = ao(depth, preNormal, camera);
+  aoPass.radius.value = 0.35;
+  aoPass.thickness.value = 0.4;
+  aoPass.samples.value = 16;
+  const beauty = pass(scene, camera);
+  beauty.contextNode = builtinAOContext((aoPass.getTextureNode() as N).sample(screenUV).r) as N;
+  const focus = uniform(2), range = uniform(1), aperture = uniform(Number(params.get('blur') ?? 0.055)), maxRadius = uniform(0.03);
+  const near = uniform(camera.near), far = uniform(camera.far);
+  const viewZ = (uv: N): N => (perspectiveDepthToViewZ(depth.sample(uv).r, near, far) as N).negate();
+  const sharp: N = beauty.getTextureNode();
+  const blurred: N = params.get('dof') === '0' ? sharp : lensBlur(sharp, viewZ, focus, range, aperture, maxRadius);
+  const lens: N = traa(blurred, depth, vel, camera);
+  pipeline.outputColorTransform = false;
+  pipeline.outputNode = renderOutput(lens.add((bloom(lens, 0.16, 0.6, 1.0) as N).mul(float(1)))) as N;
+
+  addEventListener('resize', () => {
+    renderer.setPixelRatio(cap());
+    renderer.setSize(innerWidth, innerHeight);
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+  });
+
+  const timer = new THREE.Timer();
+  let frames = 0;
+  const freeze = params.has('t');
+  renderer.setAnimationLoop(() => {
+    timer.update();
+    ant.update(freeze ? Number(params.get('t')) : timer.getElapsed());
+    controls.update();
+    const d = camera.position.distanceTo(controls.target);
+    focus.value = d - 0.05;
+    range.value = 0.22 + d * 0.10;
+    pipeline.render();
+    document.documentElement.dataset.frames = String(++frames);
+  });
+}

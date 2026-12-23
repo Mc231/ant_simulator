@@ -1,0 +1,43 @@
+import { float, Fn, frameId, interleavedGradientNoise, Loop, screenCoordinate, screenSize, screenUV, vec2, vec4 } from 'three/tsl';
+import type { N } from './tsl-util';
+
+const TAPS = 44;
+const GOLDEN = 2.39996323;
+
+/**
+ * Thin-lens blur by spiral gather. The spiral turns by a different angle per pixel and per frame; the temporal
+ * anti-aliasing that runs after it averages the noise into a smooth disc.
+ *
+ * @param color scene colour texture node
+ * @param viewZ function giving linear view depth (positive, world units) at a uv
+ * @param focus distance in focus, @param range half-depth of the sharp zone
+ * @param aperture blur strength, @param maxRadius largest blur radius as a fraction of the picture height
+ */
+export function lensBlur(color: N, viewZ: (uv: N) => N, focus: N, range: N, aperture: N, maxRadius: N): N {
+  // Signed: negative in front of the focus plane.
+  const coc = (z: N): N => {
+    const d: N = z.sub(focus);
+    const past: N = d.abs().sub(range).max(0);
+    return d.sign().mul(past.div(z.max(0.05)).mul(aperture).min(maxRadius));
+  };
+  return Fn(() => {
+    const uv: N = screenUV;
+    const aspect: N = (screenSize as N).y.div((screenSize as N).x);
+    const cz: N = viewZ(uv).toVar(), cc: N = coc(cz).abs().toVar();
+    const spin: N = (interleavedGradientNoise as N)((screenCoordinate as N).add((frameId as N).mod(64).toFloat().mul(5.588238))).mul(6.2831853).toVar();
+    const sum: N = (vec4(color.sample(uv).rgb.min(24), 1) as N).div(cc.div(maxRadius).pow(2).mul(TAPS).max(1)).toVar();
+    Loop(TAPS, ({ i }: N) => {
+      const k: N = float(i).add(0.5).div(TAPS).sqrt();
+      const a: N = float(i).mul(GOLDEN).add(spin);
+      const r: N = k.mul(maxRadius);
+      // Search the full disc, so blurred things in front spread over sharp things behind them.
+      const p: N = uv.add((vec2(a.cos().mul(aspect), a.sin()) as N).mul(r));
+      const z: N = viewZ(p), sc: N = coc(z).abs();
+      // Something behind the centre pixel may not leak over it further than the centre's own blur.
+      const reach: N = z.greaterThan(cz.add(range.mul(0.25))).select(sc.min(cc), sc);
+      const w: N = reach.sub(r).div(maxRadius.mul(0.12)).add(0.5).clamp(0, 1).div(reach.div(maxRadius).pow(2).mul(TAPS).max(1));
+      sum.addAssign((vec4(color.sample(p).rgb.min(24), 1) as N).mul(w));
+    });
+    return vec4(sum.rgb.div(sum.a), 1);
+  })();
+}
