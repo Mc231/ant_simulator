@@ -6,7 +6,8 @@ import { lerp, norm, vec, type Vec3 } from '../sim/vec';
 import { createAnt } from './ant';
 import type { Surface } from './ground';
 import { simplified } from './scenery';
-import { carried, type FoodKind } from './sets';
+import { KINDS } from '../sim/store';
+import { carried } from './sets';
 
 /** Ants nearer than this get the finer model; beyond `FAR` they are not drawn. */
 const NEAR = 5, FAR = 60;
@@ -40,7 +41,7 @@ export async function createSisters(ground: Surface, ants: readonly Nestmate[], 
       return { im, part: m };
     });
   });
-  const food = (['fruit', 'seed'] as FoodKind[]).map((kind) => {
+  const food = KINDS.map((kind) => {
     const { geometry: g, material } = carried(kind), im = new THREE.InstancedMesh(simplified(g.index ? g : indexed(g), 1500), material, ants.length);
     im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 0;
     group.add(im);
@@ -48,7 +49,7 @@ export async function createSisters(ground: Surface, ants: readonly Nestmate[], 
   });
   const head = puppet.root.getObjectByName('head')!, grip = new THREE.Matrix4().compose(new THREE.Vector3(0, -0.32, -2.55), new THREE.Quaternion(), new THREE.Vector3(10, 10, 10)), held = new THREE.Matrix4();
 
-  const hidden = (a: Nestmate) => a.state === 'idle' || a.state === 'resting';
+  const hidden = (a: Nestmate) => a.state === 'idle' || a.state === 'resting' || a.state === 'dead';
   const place = (x: number, z: number): Vec3 => vec(x, soft(x, z) + STANCE, z);
   const plant = (p: Vec3): Vec3 => vec(p.x, soft(p.x, p.z) + 0.004, p.z);
   const slope = (x: number, z: number): Vec3 => norm(vec(soft(x - 0.3, z) - soft(x + 0.3, z), 0.6, soft(x, z - 0.3) - soft(x, z + 0.3)));
@@ -68,7 +69,7 @@ export async function createSisters(ground: Surface, ants: readonly Nestmate[], 
 
   const draw = (dt: number, alpha: number, eye: Vec3, time: number) => {
     const n = [0, 0];
-    const pieces = [0, 0];
+    const pieces = [0, 0, 0];
     ants.forEach((a, i) => {
       const w = walkers[i];
       if (hidden(a)) { w.seen = 0; return; }
@@ -86,7 +87,7 @@ export async function createSisters(ground: Surface, ants: readonly Nestmate[], 
       puppet.root.updateMatrixWorld(true);
       const level = far < NEAR ? 0 : 1, k = n[level]++;
       for (const { im, part } of levels[level]) im.setMatrixAt(k, part.matrixWorld);
-      if (a.carrying) { const kind = a.source?.id === 'F2' ? 1 : 0; food[kind].setMatrixAt(pieces[kind]++, held.multiplyMatrices(head.matrixWorld, grip)); }
+      if (a.carrying) { const kind = KINDS.indexOf(a.carrying); food[kind].setMatrixAt(pieces[kind]++, held.multiplyMatrices(head.matrixWorld, grip)); }
       puppet.root.scale.setScalar(0.1);
     });
     levels.forEach((l, i) => { for (const { im } of l) { im.count = n[i]; im.instanceMatrix.needsUpdate = true; } });

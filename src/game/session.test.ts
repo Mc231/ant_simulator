@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+import { cellOf } from '../sim/config';
+import { FlatBody, OPEN } from '../sim/fixtures';
+import { FixedClock } from './clock';
+import { Nest } from '../sim/nest';
+import { NO_INPUT, Session, type PlayerInput } from './session';
+
+const make = (x = 0, z = 0) => new Session({ seed: 1, body: new FlatBody(x, z), layout: OPEN });
+const go = (x: number, z = 0, more: Partial<PlayerInput> = {}): PlayerInput => ({ ...NO_INPUT, move: { x, y: 0, z }, ...more });
+const ticks = (r: Session, n: number, i: PlayerInput = NO_INPUT) => { for (let k = 0; k < n; k++) r.tick(i); };
+
+const nest = new Nest(0), store = nest.at('S');
+/** In the middle of the food store, where the soil is at height 0. */
+const inStore = () => { const body = new FlatBody(store.x, store.z); body.position = { ...store }; return new Session({ seed: 1, body, layout: OPEN, nest }); };
+const press = (r: Session) => { r.tick({ ...NO_INPUT, bite: true }); const e = [...r.events]; r.tick(NO_INPUT); return e; };
+
+describe('store', () => {
+  it('has no end at dusk or at 30 units', () => { const r = make(50); r.ticks = 17999; for (let i = 0; i < 40; i++) r.store.add('seed'); ticks(r, 5); expect(r.ended).toBe(false); expect(r.store.total).toBe(45); });
+  it('takes the piece only in the store room, not at the entrance', () => {
+    const r = inStore(); r.body.position = { x: 0, y: 0, z: 0 }; r.mandibles.carrying = 'seed'; r.tick(NO_INPUT); expect(r.store.total).toBe(5); expect(r.inside).toBe(false);
+    r.body.position = { ...nest.at('Q') }; r.tick(NO_INPUT); expect(r.inside).toBe(true); expect(r.playerDeliveries).toBe(0);
+    r.body.position = { ...store }; r.tick(NO_INPUT); expect(r.events).toEqual(['deliver']); expect(r.store.count('seed')).toBe(3); expect(r.mandibles.carrying).toBeNull(); expect(r.firstPlayerDeliveryS).toBeCloseTo(r.seconds);
+  });
+  it('feeds a hungry ant, one unit per press', () => {
+    const r = inStore(); expect(press(r)).toEqual([]); expect(r.notice).toBe('full'); expect(r.prompt).toBeNull(); ticks(r, 60); expect(r.notice).toBeNull();
+    r.energy.value = 20; expect(r.prompt).toBe('eat'); ticks(r, 20, { ...NO_INPUT, bite: true }); expect(r.store.total).toBe(4); expect(r.energy.value).toBeCloseTo(69.9, 1);
+    r.tick(NO_INPUT); r.store.units.length = 0; expect(press(r)).toEqual([]); expect(r.notice).toBe('empty');
+  });
+  it('picks up a piece on the floor before eating', () => { const r = inStore(); r.energy.value = 20; r.food.drop(store, 'meat'); expect(press(r)).toEqual(['pickup', 'deliver']); expect(r.energy.value).toBeLessThan(21); });
+});
+
+describe('death', () => {
+  const starve = (r: Session) => { r.energy.value = 0; r.health.value = 0.01; r.tick(NO_INPUT); };
+  it('starves at 2 per second and heals at 2 per second in the nest', () => {
+    const r = make(50); r.energy.value = 0; ticks(r, 30); expect(r.health.value).toBeCloseTo(98); const n = inStore(); n.health.value = 50; ticks(n, 30); expect(n.health.value).toBeCloseTo(52); n.energy.value = 0; ticks(n, 30); expect(n.health.value).toBeCloseTo(50);
+  });
+  it('drops its load, ignores the keys for 2.5 s and goes on as a fresh ant in the guard room', () => {
+    const r = inStore(); r.body.position = { x: 30, y: 0, z: 0 }; r.mandibles.carrying = 'meat'; starve(r); expect(r.events).toEqual(['die']); expect(r.food.loose[0].kind).toBe('meat'); expect(r.ants).toBe(40);
+    ticks(r, 74, go(1)); expect(r.body.position.x).toBe(30); expect(r.dying).toBeGreaterThan(0); r.tick(NO_INPUT); expect(r.events).toEqual(['takeover']);
+    expect([r.health.value, r.energy.value, r.deaths, r.deathsEarly, r.ants, r.inside]).toEqual([100, 100, 1, 1, 40, true]); expect(r.body.position).toEqual(nest.at('G'));
+  });
+  it('cannot be undone by eating or healing on the same tick', () => { const r = inStore(); r.health.value = 0; r.energy.value = 10; r.tick({ ...NO_INPUT, bite: true }); expect(r.events).toContain('die'); expect(r.health.value).toBe(0); });
+  it('ends the session when no ant is left', () => {
+    const r = make(50); r.ticks = 18001; while (r.colony.giveUp()); starve(r); ticks(r, 75); expect(r.events).toEqual(['ended']); expect(r.ended).toBe(true); expect(r.ants).toBe(0); expect(r.deathsEarly).toBe(0); const t = r.ticks; ticks(r, 3); expect(r.ticks).toBe(t); expect(r.events).toEqual([]);
+  });
+});
+
+describe('player', () => {
+  it('bites and carries more slowly', () => {
+    const r = make(19); ticks(r, 30, { ...NO_INPUT, bite: true }); expect(r.events).toEqual(['bite']);
+    r.tick(go(-1)); expect(r.body.speed).toBeCloseTo(3.5); r.tick(go(-1, 0, { sprint: true })); expect(r.body.speed).toBeCloseTo(6.3);
+  });
+  it('drops and picks up', () => {
+    const r = make(19); ticks(r, 30, { ...NO_INPUT, bite: true }); r.tick({ ...NO_INPUT, drop: true }); expect(r.events).toEqual(['drop']);
+    r.tick({ ...NO_INPUT, bite: true }); expect(r.events).toEqual(['pickup']);
+  });
+  it('cannot sprint when tired', () => {
+    const r = make(50); r.energy.value = 20; r.tick(go(1, 0, { sprint: true })); expect(r.body.speed).toBe(5);
+  });
+  it('lays scent on the ground below, also from a raised place', () => {
+    const r = make(50.5, 0.5); r.body.position.y = 7; r.tick({ ...NO_INPUT, scent: true }); expect(r.playerDeposits).toBe(1); expect(r.scent.cells[cellOf(50.5, 0.5)]).toBeGreaterThan(0.55);
+    r.tick(NO_INPUT); r.tick({ ...NO_INPUT, scent: true }); expect(r.playerDeposits).toBe(2);
+  });
+  it('calls nestmates, who report their deliveries', () => {
+    const r = make(19, 0.5); ticks(r, 30, { ...NO_INPUT, bite: true }); for (let i = 0; i < 3000 && r.body.position.x > 3; i++) r.tick(go(-1, 0, { scent: true }));
+    let seen = false; for (let i = 0; i < 3000 && !seen; i++) { r.tick(NO_INPUT); seen = r.events.includes('nestmate-deliver'); }
+    expect(seen).toBe(true); expect(r.store.total).toBe(5 + r.colony.deliveries); expect(r.store.count('fruit')).toBe(2 + r.colony.deliveries);
+  });
+});
+
+describe('clock', () => {
+  it('runs 30 ticks a second at 60 fps', () => { const c = new FixedClock(); let n = 0; for (let i = 0; i < 60; i++) n += c.advance(1 / 60); expect(n).toBe(30); });
+  it('slows down below 6 fps instead of piling up time', () => {
+    const c = new FixedClock(); let n = 0; for (let i = 0; i < 5; i++) n += c.advance(0.2); expect(n).toBe(25); expect(c.alpha).toBe(0); expect(c.advance(1 / 30)).toBe(1);
+  });
+  it('gives the position between ticks and forgets it on pause', () => { const c = new FixedClock(); c.advance(1 / 60); expect(c.alpha).toBeCloseTo(0.5); c.clear(); expect(c.alpha).toBe(0); });
+});
+
+it('has a fingerprint that depends on the seed and the inputs', () => {
+  const play = (seed: number, input: PlayerInput) => { const r = new Session({ seed, body: new FlatBody(), layout: OPEN }); ticks(r, 60, input); return r.hash(); };
+  expect(play(1, NO_INPUT)).toBe(play(1, NO_INPUT)); expect(play(2, NO_INPUT)).not.toBe(play(1, NO_INPUT)); expect(play(1, go(1))).not.toBe(play(1, NO_INPUT));
+});

@@ -8,6 +8,8 @@ export interface World {
   ray(origin: Vec3, direction: Vec3, max: number): Hit | null;
   /** Height of the terrain, for ants that fell through something. */
   terrain(x: number, z: number): number;
+  /** How deep a point is in something solid; without it the terrain alone decides. */
+  depth?(p: Vec3): number;
   /** Blades of grass near a place. */
   stems?(x: number, z: number): readonly Stem[];
 }
@@ -80,7 +82,7 @@ export class Locomotion {
 
   /** Grabs the blade in front, or lets go of the one it holds. */
   climb(): void {
-    if (this.stem) { this.stem = null; this.startFall(); return; }
+    if (this.stem) { this.release(); return; }
     const m = this.within;
     if (!m) return;
     this.stem = m;
@@ -89,6 +91,8 @@ export class Locomotion {
     this.angle = Math.atan2(dot(d, c.wide), dot(d, c.flat));
     this.headsUp = true;
   }
+
+  release(): void { if (this.stem) { this.stem = null; this.startFall(); } }
 
   /** Up and down a blade of grass, and round it. */
   private crawl(m: Stem, move: Vec3, maxSpeed: number, face?: Vec3): void {
@@ -183,8 +187,8 @@ export class Locomotion {
     }
     this.position = add(this.position, down, d);
     this.tilt(UP);
-    const { x, y, z } = this.position;
-    if (this.fallTicks < FALL_TICKS && Math.max(Math.abs(x), Math.abs(z)) <= HALF && y > this.world.terrain(x, z) - 1) return;
+    const { x, y, z } = this.position, lost = this.world.depth ? this.world.depth(this.position) > 0.3 : y <= this.world.terrain(x, z) - 1;
+    if (this.fallTicks < FALL_TICKS && Math.max(Math.abs(x), Math.abs(z)) <= HALF && !lost) return;
     Object.assign(this, this.safe, { going: this.safe.heading, falling: false, speed: 0 });
   }
 

@@ -1,11 +1,12 @@
-import { DT, REACH, type SourceDef } from './config';
+import { DT, REACH, type FoodKind, type SourceDef } from './config';
 import type { Vec3 } from './vec';
 
-export interface Source extends SourceDef { y: number; left: number }
-export interface Piece extends Vec3 { id: number }
+export interface Source extends SourceDef { y: number; left: number; /** Ticks since it became empty. */ empty: number }
+export interface Piece extends Vec3 { id: number; kind: FoodKind }
 
 const dist = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 export const BITE_SECONDS = 1;
+const REFILL = Math.round(120 / DT), AWAY = 40, MOST_LOOSE = 40;
 const BITE_TICKS = Math.round(BITE_SECONDS / DT);
 
 /** The food sources and the pieces the player has dropped. */
@@ -16,7 +17,7 @@ export class Food {
 
   /** @param heightOf height of the ground or branch at a source */
   constructor(defs: SourceDef[], heightOf: (d: SourceDef) => number = () => 0) {
-    this.sources = defs.map((d) => ({ ...d, y: heightOf(d), left: d.units }));
+    this.sources = defs.map((d) => ({ ...d, y: heightOf(d), left: d.units, empty: 0 }));
   }
 
   /** Takes one unit if there is one. */
@@ -26,7 +27,18 @@ export class Food {
     return true;
   }
 
-  drop(p: Vec3): void { this.loose.push({ ...p, id: this.nextId++ }); }
+  drop(p: Vec3, kind: FoodKind): void {
+    this.loose.push({ x: p.x, y: p.y, z: p.z, id: this.nextId++, kind });
+    if (this.loose.length > MOST_LOOSE) this.loose.shift();
+  }
+
+  /** Empty sources grow back while the player is away. */
+  step(player: Vec3): void {
+    for (const s of this.sources) {
+      if (s.left > 0) { s.empty = 0; continue; }
+      if (++s.empty >= REFILL && Math.hypot(s.x - player.x, s.z - player.z) > AWAY) s.left = s.units;
+    }
+  }
 
   /** The nearest loose piece in reach; of equally near ones the oldest. */
   pieceNear(p: Vec3): Piece | undefined {
@@ -47,7 +59,7 @@ export interface HandsInput { bite: boolean; drop: boolean; moving: boolean }
 
 /** What the player holds and is doing with its mandibles. */
 export class Mandibles {
-  carrying = false;
+  carrying: FoodKind | null = null;
   prompt: Prompt = null;
   private ticks = 0;
   private wasHeld = false;
@@ -58,14 +70,14 @@ export class Mandibles {
     const pressed = input.bite && !this.wasHeld;
     this.wasHeld = input.bite;
     if (this.carrying) {
-      if (input.drop) { food.drop(at); this.carrying = false; }
+      if (input.drop) { food.drop(at, this.carrying); this.carrying = null; }
       this.prompt = null;
       return;
     }
     const piece = this.ticks ? undefined : food.pieceNear(at);
     if (piece) {
       this.prompt = 'pickup';
-      if (pressed) { food.pickUp(piece); this.carrying = true; this.prompt = null; }
+      if (pressed) { food.pickUp(piece); this.carrying = piece.kind; this.prompt = null; }
       return;
     }
     const source = food.sourceNear(at);
@@ -73,9 +85,10 @@ export class Mandibles {
     this.prompt = 'biting';
     if (++this.ticks < BITE_TICKS) return;
     this.cancel();
-    this.carrying = food.take(source);
+    this.carrying = food.take(source) ? source.kind : null;
     this.prompt = null;
   }
 
   cancel(): void { this.ticks = 0; }
+  reset(): void { this.ticks = 0; this.carrying = null; this.prompt = null; }
 }

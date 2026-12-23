@@ -21,6 +21,8 @@ export interface Stage {
   render(subject: THREE.Vector3, firstPerson?: boolean): void;
   /** Time of day: sun height in degrees, colour temperature, and 0 to 1 from afternoon to dusk. */
   daylight(elevation: number, kelvin: number, progress: number): void;
+  /** 0 in the open, 1 deep in the nest: no daylight, only a dim glow round the ant's head. */
+  underground(k: number, head: THREE.Vector3): void;
   /** Call when the scene is complete; the returned function ends the warm-up after a few frames. */
   warm(): () => void;
   /** Runs the frames. With `?gpu` in the address it also measures their true cost. */
@@ -150,13 +152,23 @@ export async function createStage(params: URLSearchParams, scene: THREE.Scene, f
       });
     });
   };
+  // Always present, so that no material has to be rebuilt when the ant goes in.
+  const glow = new THREE.PointLight(0xffe0bd, 0, 8, 1.0), hole = new THREE.PointLight(0xcfe0ff, 0, 7, 1.6);
+  scene.add(glow, hole);
+  let deep = 0, day1 = { sun: sun.intensity, env: scene.environmentIntensity, exposure: renderer.toneMappingExposure };
+  const light = () => {
+    const open = 1 - deep;
+    sun.intensity = day1.sun * open; scene.environmentIntensity = day1.env * (0.035 + 0.965 * open);
+    renderer.toneMappingExposure = day1.exposure * (1 + 0.5 * deep);
+    glow.intensity = 3.4 * deep; hole.intensity = 5 * deep;
+  };
+  const underground = (k: number, head: THREE.Vector3) => { deep = k; glow.position.copy(head); light(); };
   const daylight = (elevation: number, kelvin: number, progress: number) => {
     const e = THREE.MathUtils.degToRad(elevation);
     offset.set(Math.sin(az) * Math.cos(e), Math.sin(e), Math.cos(az) * Math.cos(e)).multiplyScalar(60);
     sun.color.copy(sunColor(kelvin));
-    sun.intensity = 9 - 3.5 * progress;
-    scene.environmentIntensity = 0.6 - 0.16 * progress;
-    renderer.toneMappingExposure = 1 + 0.75 * Math.max(0, progress - 0.4);
+    day1 = { sun: 9 - 3.5 * progress, env: 0.6 - 0.16 * progress, exposure: 1 + 0.75 * Math.max(0, progress - 0.4) };
+    light();
   };
-  return { renderer, scene, camera, render, daylight, warm, loop };
+  return { renderer, scene, camera, render, daylight, underground, warm, loop };
 }

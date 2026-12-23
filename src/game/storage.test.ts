@@ -3,7 +3,7 @@ import { Save, type RunRecord } from './storage';
 const mem = (init: Record<string, string> = {}) => { const m = new Map(Object.entries(init)); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } }; };
 const wrap = (data: unknown, version = 1) => JSON.stringify({ version, data });
 const D = { quality: 'high', sensitivity: 1, invertY: false, volume: 70, reducedMotion: false };
-const run = (n: number): RunRecord => ({ result: 'won', reason: null, durationS: n, firstPlayerDeliveryS: 40, playerDeliveries: 5, nestmateDeliveries: 25, avgFps: 60, low1Fps: 50, quality: 'high', renderWidth: 2560, renderHeight: 1440 });
+const run = (n: number): RunRecord => ({ result: 'won', reason: null, durationS: n, firstPlayerDeliveryS: 40, playerDeliveries: 5, nestmateDeliveries: 25, avgFps: 60, low1Fps: 50, quality: 'high', renderWidth: 2560, renderHeight: 1440, ticksKilled: 2, ticksKilledWithHelp: 1, deaths: 3, deathsFirst600S: 1 });
 
 it('starts with the defaults and the system motion preference', () => { expect(new Save(mem()).settings).toEqual(D); expect(new Save(null, true).settings.reducedMotion).toBe(true); });
 it('keeps settings between visits', () => { const m = mem(), s = { ...D, quality: 'low', volume: 0 } as const; new Save(m).settings = s; expect(new Save(m).settings).toEqual(s); });
@@ -17,3 +17,10 @@ it('keeps the last 20 runs', () => { const m = mem(), s = new Save(m); for (let 
 it('repairs damaged records', () => { const s = new Save(mem({ 'ant.runs': wrap([{ result: 'lost', reason: 'dusk', firstPlayerDeliveryS: -1 }, 3, {}]) })); expect(s.runs).toHaveLength(2); expect(s.runs[0]).toMatchObject({ result: 'lost', reason: 'dusk', firstPlayerDeliveryS: null, avgFps: null }); expect(s.runs[1].result).toBe('abandoned'); });
 it('stores the first run apart from the others', () => { const m = mem(), s = new Save(m); expect(s.firstRun).toBeNull(); s.firstRun = run(1); s.addRun(run(2)); expect(new Save(m).firstRun?.durationS).toBe(1); });
 it('stores finished hints', () => { const m = mem(); new Save(m).hintsDone = ['move']; expect(new Save(m).hintsDone).toEqual(['move']); expect(new Save(mem()).hintsDone).toEqual([]); });
+
+it('reads records from before the colony next to new ones, and leaves settings and hints alone', () => {
+  const kept = new Map<string, string>([['ant.runs', JSON.stringify({ version: 1, data: [{ result: 'won', reason: null, durationS: 500 }, { result: 'lost', reason: 'dusk' }, { result: 'ended', deaths: 41, ticksKilled: 3 }] })], ['ant.hints', JSON.stringify({ version: 1, data: ['move'] })]]);
+  const s = new Save({ getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, v); } });
+  expect(s.runs.map((r) => [r.result, r.reason, r.deaths, r.ticksKilled])).toEqual([['won', null, null, null], ['lost', 'dusk', null, null], ['ended', null, 41, 3]]);
+  s.addRun(s.runs[2]); expect(s.runs).toHaveLength(4); expect(s.runs[0].result).toBe('won'); expect(s.hintsDone).toEqual(['move']);
+});

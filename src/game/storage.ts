@@ -1,12 +1,15 @@
-import type { Reason } from './run';
+/** Why a run of the first version was lost. */
+export type Reason = 'dusk' | 'exhaustion' | null;
 
 export type Quality = 'low' | 'medium' | 'high';
 export interface Settings { quality: Quality; sensitivity: number; invertY: boolean; volume: number; reducedMotion: boolean }
 
 export interface RunRecord {
-  result: 'won' | 'lost' | 'abandoned'; reason: Reason;
+  result: 'won' | 'lost' | 'abandoned' | 'ended'; reason: Reason;
   durationS: number; firstPlayerDeliveryS: number | null; playerDeliveries: number; nestmateDeliveries: number;
   avgFps: number | null; low1Fps: number | null; quality: Quality | 'mixed'; renderWidth: number; renderHeight: number;
+  /** Null in records from before there were enemies and deaths. */
+  ticksKilled: number | null; ticksKilledWithHelp: number | null; deaths: number | null; deathsFirst600S: number | null;
 }
 
 const VERSION = 1, KEEP = 20;
@@ -22,9 +25,10 @@ const oneOf = <T extends string>(v: unknown, all: readonly T[], or: T): T => (al
 function record(v: Fields): RunRecord {
   const reason = oneOf(v.reason, ['dusk', 'exhaustion', 'none'] as const, 'none');
   return {
-    result: oneOf(v.result, ['won', 'lost', 'abandoned'] as const, 'abandoned'), reason: reason === 'none' ? null : reason,
+    result: oneOf(v.result, ['won', 'lost', 'abandoned', 'ended'] as const, 'abandoned'), reason: reason === 'none' ? null : reason,
     durationS: count(v.durationS), firstPlayerDeliveryS: maybe(v.firstPlayerDeliveryS), playerDeliveries: count(v.playerDeliveries), nestmateDeliveries: count(v.nestmateDeliveries),
     avgFps: maybe(v.avgFps), low1Fps: maybe(v.low1Fps), quality: oneOf(v.quality, ['low', 'medium', 'high', 'mixed'] as const, 'high'), renderWidth: count(v.renderWidth), renderHeight: count(v.renderHeight),
+    ticksKilled: maybe(v.ticksKilled), ticksKilledWithHelp: maybe(v.ticksKilledWithHelp), deaths: maybe(v.deaths), deathsFirst600S: maybe(v.deathsFirst600S),
   };
 }
 

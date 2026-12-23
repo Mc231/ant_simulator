@@ -1,4 +1,4 @@
-import type { Body } from '../game/run';
+import type { Body } from '../game/session';
 import type { Hit, World } from './locomotion';
 import { add, scale, vec, type Vec3 } from './vec';
 import { DT, type Layout } from './config';
@@ -8,13 +8,14 @@ export class FlatBody implements Body {
   position: Vec3;
   speed = 0;
   constructor(x = 0, z = 0) { this.position = { x, y: 0, z }; }
+  place(p: Vec3): void { this.position = p; }
   step(move: Vec3, maxSpeed: number): void {
     const l = Math.hypot(move.x, move.z);
     this.speed = l ? maxSpeed : 0;
     if (l) this.position = { x: this.position.x + (move.x / l) * maxSpeed * DT, y: 0, z: this.position.z + (move.z / l) * maxSpeed * DT };
   }
 }
-export const OPEN: Layout = { sources: [{ id: 'A', x: 20, z: 0, units: 12, raised: false }, { id: 'B', x: 0, z: 90, units: 20, raised: true }], obstacles: [] };
+export const OPEN: Layout = { sources: [{ id: 'A', kind: 'fruit', x: 20, z: 0, units: 12, raised: false }, { id: 'B', kind: 'meat', x: 0, z: 90, units: 20, raised: true }], obstacles: [] };
 
 export interface Box { min: Vec3; max: Vec3 }
 /** Solid boxes, hit from outside only. */

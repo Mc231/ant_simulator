@@ -1,16 +1,16 @@
-import { cellCentre, DT, HALF, NEST_RADIUS, REACH, type Vec2 } from './config';
+import { cellCentre, DT, HALF, NEST_RADIUS, REACH, type FoodKind, type Vec2 } from './config';
 import type { HomeField } from './flow';
 import type { Food, Source } from './food';
 import type { Rng } from './rng';
 import { ScentLayer, TRAIL_THRESHOLD, type ScentField } from './scent';
 
-export type State = 'idle' | 'searching' | 'following' | 'lost' | 'biting' | 'returning' | 'resting';
+export type State = 'idle' | 'searching' | 'following' | 'lost' | 'biting' | 'returning' | 'resting' | 'dead';
 
 export interface Nestmate extends Vec2 {
   state: State;
   /** Radians; 0 looks along +x, a quarter turn along +z. */
   heading: number;
-  carrying: boolean;
+  carrying: FoodKind | null;
   /** Ticks spent in the state. */
   time: number;
   noScent: number;
@@ -31,18 +31,34 @@ const wrap = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 export class Colony {
   readonly ants: Nestmate[];
   deliveries = 0;
+  /** What came in during the last tick. */
+  delivered: FoodKind[] = [];
   private clock = 0;
   private readonly entrance: number[] = [];
 
-  constructor(private readonly home: HomeField, private readonly scent: ScentField, private readonly food: Food, private readonly rng: Rng) {
+  constructor(private readonly home: HomeField, private readonly scent: ScentField, private readonly food: Food, private readonly rng: Rng, private readonly heightAt: (x: number, z: number) => number = () => 0) {
     this.ants = Array.from({ length: COUNT }, (_, i) => {
       const out = i < 10, a = (i / 10) * 2 * Math.PI;
-      return { state: out ? 'searching' : 'idle', x: out ? 8 * Math.cos(a) : 0, z: out ? 8 * Math.sin(a) : 0, heading: a, carrying: false, time: 0, noScent: 0, source: null, layer: new ScentLayer(0.15) };
+      return { state: out ? 'searching' : 'idle', x: out ? 8 * Math.cos(a) : 0, z: out ? 8 * Math.sin(a) : 0, heading: a, carrying: null, time: 0, noScent: 0, source: null, layer: new ScentLayer(0.15) };
     });
     home.dist.forEach((d, c) => { if (d >= 4 && d <= 6) this.entrance.push(c); });
   }
 
+  get alive(): number { return this.ants.filter((a) => a.state !== 'dead').length; }
+
+  /** Gives one ant away to the player: idle, else resting, else the one nearest to the nest. */
+  giveUp(): boolean {
+    const near = this.ants.filter((a) => a.state !== 'dead').sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0];
+    const a = this.ants.find((b) => b.state === 'idle') ?? this.ants.find((b) => b.state === 'resting') ?? near;
+    if (!a) return false;
+    if (a.carrying) this.food.drop({ x: a.x, y: this.heightAt(a.x, a.z), z: a.z }, a.carrying);
+    a.carrying = null;
+    this.enter(a, 'dead');
+    return true;
+  }
+
   step(): void {
+    this.delivered = [];
     for (const a of this.ants) { a.time++; this[a.state](a); }
     if (++this.clock % RECRUIT === 0) this.recruit();
   }
@@ -80,6 +96,8 @@ export class Colony {
     return { angle, value };
   }
 
+  protected dead(): void { /* no longer part of the colony */ }
+
   protected idle(): void { /* waits in the nest for recruitment */ }
 
   protected searching(a: Nestmate): void {
@@ -112,15 +130,15 @@ export class Colony {
 
   protected biting(a: Nestmate): void {
     if (a.time < BITE) return;
-    a.carrying = this.food.take(a.source!);
+    a.carrying = this.food.take(a.source!) ? a.source!.kind : null;
     a.layer.stop();
     this.enter(a, 'returning');
   }
 
   protected returning(a: Nestmate): void {
     if (this.home.at(a.x, a.z) <= NEST_RADIUS) {
-      if (a.carrying) this.deliveries++;
-      a.carrying = false;
+      if (a.carrying) { this.deliveries++; this.delivered.push(a.carrying); }
+      a.carrying = null;
       this.enter(a, 'resting');
       return;
     }
@@ -140,7 +158,7 @@ export class Colony {
     const step = speed * DT;
     // Lean away from the nearest ant in front.
     for (const b of this.ants) {
-      if (b === a || b.state === 'idle' || b.state === 'resting') continue;
+      if (b === a || b.state === 'idle' || b.state === 'resting' || b.state === 'dead') continue;
       const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
       if (d >= PERSONAL) continue;
       const side = wrap(Math.atan2(dz, dx) - a.heading);

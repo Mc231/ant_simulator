@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { attribute, Fn, ivec2, mix, normalLocal, positionGeometry, positionPrevious, smoothstep as sstep, texture, textureLoad, uniform, varying, vec2, vec3 } from 'three/tsl';
+import { attribute, Fn, ivec2, mix, normalLocal, positionGeometry, positionPrevious, positionWorld, texture, textureLoad, uniform, varying, vec2, vec3 } from 'three/tsl';
+import type { Vec3 } from '../sim/vec';
 import { groundMaps, groundMaterial, heightMap, LEAF_TILE, sample, SOIL_TILE, type Ground, type HeightMap } from './ground';
 import { noise2, smoothstep } from './noise';
 import type { N } from './tsl-util';
@@ -14,6 +15,9 @@ const STEP = 0.5, REACH = 160, SIDE = (2 * REACH) / STEP + 1;
 export interface Terrain extends Ground {
   /** Moves the detailed ground along with the ant. */
   follow(x: number, z: number): void;
+  /** Cuts the entrance of the nest into the ground. */
+  open(a: Vec3, b: Vec3, r: number): void;
+  maps: Awaited<ReturnType<typeof groundMaps>>;
 }
 
 /** @param flat places (x, z, radius) kept free of hills */
@@ -36,8 +40,8 @@ export async function createTerrain(flat: [number, number, number][]): Promise<T
     return (at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g;
   };
   const leafiness = (x: number, z: number) => cell(x, z, 1);
-  /** The nest: a low mound with a shaft in the middle. */
-  const nest = (r: number) => 0.9 * Math.exp(-((r / 2.4) ** 2)) - 3.2 * (1 - smoothstep(0.3, 0.62, r));
+  /** The nest: a low mound. The entrance is cut out by `open`. */
+  const nest = (r: number) => 0.9 * Math.exp(-((r / 2.4) ** 2));
   const height = (x: number, z: number): number => {
     const k = leafiness(x, z);
     return (sample(sh, x / SOIL_TILE, -z / SOIL_TILE) - 0.5) * 1.05 * (1 - k) + (sample(lh, x / LEAF_TILE, -z / LEAF_TILE) - 0.5) * 0.9 * k + cell(x, z, 0) + nest(Math.hypot(x, z));
@@ -63,7 +67,7 @@ export async function createTerrain(flat: [number, number, number][]): Promise<T
   const heightN = (p: N): N => {
     const c: N = cellN(p).toVar(), r: N = p.length();
     const soil: N = (texture(soilT, p.div(SOIL_TILE).add(half)) as N).level(0).r.sub(0.5).mul(1.05), leaf: N = (texture(leafT, p.div(LEAF_TILE).add(half)) as N).level(0).r.sub(0.5).mul(0.9);
-    return mix(soil, leaf, c.y).add(c.x).add(r.div(2.4).pow(2).negate().exp().mul(0.9)).sub((sstep(0.3, 0.62, r) as N).oneMinus().mul(3.2));
+    return mix(soil, leaf, c.y).add(c.x).add(r.div(2.4).pow(2).negate().exp().mul(0.9));
   };
 
   const centre = uniform(new THREE.Vector2()), seam: N = attribute('seam', 'vec3');
@@ -103,5 +107,11 @@ export async function createTerrain(flat: [number, number, number][]): Promise<T
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.frustumCulled = false;
   const follow = (x: number, z: number) => { centre.value.set(Math.round(x / SNAP) * SNAP, Math.round(z / SNAP) * SNAP); };
-  return { mesh, height, normal, leafiness, follow };
+  const open = (a: Vec3, b: Vec3, r: number) => {
+    // Leave out what lies inside the upper end of the entrance tunnel, a slanting tube from a to b.
+    const p: N = positionWorld, t: N = p.y.sub(a.y).div(b.y - a.y), c: N = mix(vec2(a.x, a.z), vec2(b.x, b.z), t);
+    material.maskNode = p.xz.sub(c).length().greaterThan(r).or(t.greaterThan(1.2)) as N;
+    material.needsUpdate = true;
+  };
+  return { mesh, maps, height, normal, leafiness, follow, open };
 }

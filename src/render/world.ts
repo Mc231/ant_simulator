@@ -1,9 +1,11 @@
 import * as THREE from 'three/webgpu';
-import { LAYOUT, type SourceDef } from '../sim/config';
+import { LAYOUT, type FoodKind, type SourceDef } from '../sim/config';
 import type { Source } from '../sim/food';
+import { Nest } from '../sim/nest';
 import { makeStem, type Stem } from '../sim/stems';
 import { norm, vec } from '../sim/vec';
 import { Field } from './field';
+import { createNest } from './nest';
 import { noise2 } from './noise';
 import { BLADE, meshNamed, sceneryKit, simplified } from './scenery';
 import { beetle, berry, branch, seeds, thatch } from './sets';
@@ -15,7 +17,8 @@ const euler = (x: number, y: number, z: number) => new THREE.Quaternion().setFro
 const source = (id: string): SourceDef => LAYOUT.sources.find((s) => s.id === id)!;
 
 export interface GameWorld {
-  group: THREE.Group; terrain: Terrain;
+  /** Everything above ground, and the nest under it. */
+  group: THREE.Group; below: THREE.Group; nest: Nest; showStore(units: readonly FoodKind[]): void; terrain: Terrain;
   /** Meshes the ant can climb. */
   solids: THREE.Mesh[];
   /** Blades of grass near a place, to climb on. */
@@ -33,6 +36,10 @@ export async function createWorld(): Promise<GameWorld> {
   const [terrain, kit, log] = await Promise.all([createTerrain([[F3.x, F3.z, 24], [F1.x, F1.z, 4], [F2.x, F2.z, 4]]), sceneryKit(), branch()]);
   const group = new THREE.Group(), solids: THREE.Mesh[] = [];
   group.add(terrain.mesh);
+  let y0 = 0;
+  for (let i = 0; i < 16; i++) y0 += terrain.height(1.2 * Math.cos((i / 16) * TAU), 1.2 * Math.sin((i / 16) * TAU)) / 16;
+  const nest = new Nest(y0), way = nest.tunnels[0], { group: below, showStore } = createNest(nest, terrain.height, terrain.maps, kit);
+  terrain.open(way.points[1], way.points[5], way.radius[3] - 0.03);
   const put = (geometry: THREE.BufferGeometry, material: THREE.Material | THREE.Material[], climb: boolean) => {
     const o = new THREE.Mesh(geometry, material);
     o.castShadow = o.receiveShadow = true;
@@ -88,7 +95,7 @@ export async function createWorld(): Promise<GameWorld> {
   const shell = await beetle(perch.point.clone(), perch.face!.normal.clone().transformDirection(log.mesh.matrixWorld), 2.0);
   let fruit = berryAt(0), shown = -1;
   const heap = seeds(terrain, F2.x, F2.z, F2.units);
-  group.add(fruit, heap, shell, thatch(terrain, 0, 0));
+  group.add(fruit, heap, shell, thatch(terrain, 0, 0, 0.95));
   const showFood = (sources: readonly Source[]) => {
     const [a, b, c] = ['F1', 'F2', 'F3'].map((id) => sources.find((s) => s.id === id)!);
     if (a.left !== shown) {
@@ -196,5 +203,5 @@ export async function createWorld(): Promise<GameWorld> {
     // A few cells per frame, one kind at a time, so that walking never stutters.
     for (let i = 0; i < fields.length; i++) if (fields[(turn + i) % fields.length].update(x, z, 3)) { turn = (turn + i + 1) % fields.length; break; }
   };
-  return { group, terrain, solids, stems, heightOf, showFood, update };
+  return { group, below, showStore, nest, terrain, solids, stems, heightOf, showFood, update };
 }

@@ -1,3 +1,4 @@
+import type { FoodKind } from '../sim/config';
 import * as THREE from 'three/webgpu';
 import { attribute, float, hash, instanceIndex, mix, normalMap, positionGeometry, positionLocal, positionWorld, smoothstep as sstep, texture, uv, vec3 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -86,8 +87,6 @@ export function berry(s: Surface, x: number, z: number, eaten: number): THREE.Gr
   return root;
 }
 
-export type FoodKind = 'fruit' | 'seed' | 'meat';
-
 /** What an ant carries away from each kind of food. */
 export function carried(kind: FoodKind): THREE.Mesh {
   if (kind === 'fruit') return foodPiece();
@@ -135,7 +134,7 @@ export async function beetle(at: THREE.Vector3, normal: THREE.Vector3, yaw: numb
 }
 
 /** Thatch around the nest entrance. */
-export function thatch(s: Surface, x: number, z: number): THREE.InstancedMesh {
+export function thatch(s: Surface, x: number, z: number, rim = 0.62): THREE.InstancedMesh {
   const g = strand(0.019, 0.012, 0.13, 8, 14, (t) => Math.min(1, 9 * t + 0.6) * Math.min(1, (1 - t) * 9 + 0.35));
   const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.78 });
   // Dry needles are grooved along their length and flaking.
@@ -145,9 +144,9 @@ export function thatch(s: Surface, x: number, z: number): THREE.InstancedMesh {
   m.colorNode = mix(mix(vec3(0.045, 0.022, 0.012), vec3(0.20, 0.092, 0.034), tone), vec3(0.17, 0.145, 0.115), age.pow(4)).mul(sstep(0.0, 0.10, (uv() as N).y).mul(0.65).add(0.35)).mul(micro((positionGeometry as N).mul(vec3(6, 0.6, 6)), 9).g.mul(0.7).add(0.65));
   const r = rng(21), ms: THREE.Matrix4[] = [];
   for (let i = 0; i < 4600; i++) {
-    const d = 0.62 + 3.6 * r() ** 1.2, an = r() * 6.283, px = x + Math.cos(an) * d, pz = z + Math.sin(an) * d, L = 0.6 + r() * 1.5;
+    const d = rim + 3.6 * r() ** 1.2, an = r() * 6.283, px = x + Math.cos(an) * d, pz = z + Math.sin(an) * d, L = 0.6 + r() * 1.5;
     const yaw = an + 1.57 + (r() - 0.5) * 2.0, q = new THREE.Vector3(px + Math.cos(yaw) * L, 0, pz + Math.sin(yaw) * L);
-    if (Math.hypot(q.x - x, q.z - z) < 0.6) continue;
+    if (Math.hypot(q.x - x, q.z - z) < rim - 0.02) continue;
     q.y = s.height(q.x, q.z) + r() * 0.16;
     const o = new THREE.Vector3(px, s.height(px, pz) + r() * 0.16, pz), dir = q.sub(o).normalize();
     ms.push(new THREE.Matrix4().compose(o, new THREE.Quaternion().setFromUnitVectors(UP, dir).multiply(new THREE.Quaternion().setFromAxisAngle(UP, r() * 6.283)), new THREE.Vector3(0.55 + r() ** 2 * 1.3, L, 0.7 + r() * 0.8)));

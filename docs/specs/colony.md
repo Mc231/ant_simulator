@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Status | Direction, order of work and death rule approved by the owner, 2026-12-23 |
-| Workflow phase | spec-review (see ~/.claude/skills/feature) |
+| Status | Spec passed review; direction, order of work and death rule approved by the owner, 2026-12-23 |
+| Workflow phase | implementation, step 1 (see ~/.claude/skills/feature) |
 | Platform | Desktop Chrome with WebGPU, keyboard and mouse |
 | Language | English |
 | Builds on | [mvp-forager.md](mvp-forager.md); its rules stay in force except where this file changes them |
@@ -273,7 +273,7 @@ Everything else stays in force.
 
 **Benchmark for C14:** seed 1, High, 2560×1440, first person, scripted through the test hooks. Three scenes, each 5 s of warm-up and 20 s
 of measuring, in which the view turns once round at a constant rate: (a) centre of S with 80 units in the store; (b) centre of Q;
-(c) from step 2: on the ground at (30, −36), one crawling tick with unlimited health 2 away and 6 helping ants. The targets hold for
+(c) from step 2: on the ground at (30, −36), one crawling tick with unlimited health 2 away and 6 helping ants, whose health and time the hooks keep full. The targets hold for
 each scene. The memory test runs at 20 times normal speed for 90 s.
 
 New E2E tests are run twice.
@@ -296,3 +296,4 @@ queen's room, scent signs, the tick waiting, attached and flipped.
 |---|---|---|---|---|---|
 | spec | 1 | codex | 17 / 4 / 0 | blocked, all answered | [r1](reviews/colony/spec-r1.md) |
 | spec | 2 | codex | 2 / 5 / 0 | blocked, all answered | [r2](reviews/colony/spec-r2.md) |
+| spec | 3 | codex | 0 / 1 / 0 | pass; S27 (benchmark keeps its helpers) fixed in §10; owner approved the plan in advance 2026-12-23 | — |

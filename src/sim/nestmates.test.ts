@@ -17,7 +17,7 @@ const trail = (s: ScentField, x0: number, x1: number, v = 1, z = 0.5) => { for (
 /** One ant alone, with everyone else kept in the nest. */
 const solo = (w: ReturnType<typeof world>, over: Partial<Nestmate>) => {
   w.colony.ants.forEach((a) => { a.state = 'resting'; a.time = -1e9; });
-  return Object.assign(w.colony.ants[0], { time: 0, noScent: 0, x: 10, z: 0.5, heading: 0, carrying: false }, over);
+  return Object.assign(w.colony.ants[0], { time: 0, noScent: 0, x: 10, z: 0.5, heading: 0, carrying: null }, over) as Nestmate;
 };
 const steps = (w: ReturnType<typeof world>, n: number) => { for (let i = 0; i < n; i++) w.colony.step(); };
 /** Runs until the ant leaves a state; fails instead of hanging when it never does. */
@@ -77,7 +77,7 @@ describe('following', () => {
     steps(w, 30); expect(a.x).toBeCloseTo(14, 0);
     leave(w, a, 'following');
     expect(a.state).toBe('biting'); steps(w, 59); expect(a.state).toBe('biting'); steps(w, 1);
-    expect(a.state).toBe('returning'); expect(a.carrying).toBe(true); expect(w.food.sources[0].left).toBe(11);
+    expect(a.state).toBe('returning'); expect(a.carrying).toBe('fruit'); expect(w.food.sources[0].left).toBe(11);
     w.scent.cells.fill(0); steps(w, 30); const x = a.x; steps(w, 30); expect(x - a.x).toBeCloseTo(2.8, 1);
     expect(w.scent.cells[cellOf(a.x + 0.5, a.z)]).toBeGreaterThan(0.1);
     leave(w, a, 'returning');
@@ -92,7 +92,7 @@ describe('following', () => {
   it('gets nothing when another ant takes the last unit first', () => {
     const w = world(); w.food.sources[0].left = 1; const [a, b] = w.colony.ants; solo(w, {});
     for (const n of [a, b]) Object.assign(n, { state: 'biting', time: 59, source: w.food.sources[0], x: 19, z: 0 });
-    w.colony.step(); expect(a.carrying).toBe(true); expect(b.carrying).toBe(false); expect(b.state).toBe('returning'); expect(w.food.sources[0].left).toBe(0);
+    w.colony.step(); expect(a.carrying).toBe('fruit'); expect(b.carrying).toBeNull(); expect(b.state).toBe('returning'); expect(w.food.sources[0].left).toBe(0);
   });
   it('gives up after 5 s without scent; searches near the nest, walks home first when far', () => {
     const w = world(), a = solo(w, { state: 'following', x: 60, z: 40 }); steps(w, 149); expect(a.state).toBe('following'); steps(w, 1); expect(a.state).toBe('lost');
@@ -138,4 +138,11 @@ describe('walking', () => {
 it('delivers nothing in 600 s without a trail', () => {
   const w = world(LAYOUT, 5); for (let i = 0; i < 600 / DT; i++) { w.colony.step(); w.scent.step(); }
   expect(w.colony.deliveries).toBe(0);
+});
+
+it('gives away an idle ant, then a resting one, then the one nearest to the nest with its load dropped', () => {
+  const w = world(), c = w.colony; c.ants.forEach((a, i) => Object.assign(a, { state: 'searching', x: 50 + i, z: 0 })); Object.assign(c.ants[5], { state: 'resting' }); Object.assign(c.ants[9], { state: 'idle' });
+  c.giveUp(); expect(c.ants[9].state).toBe('dead'); c.giveUp(); expect(c.ants[5].state).toBe('dead'); expect(c.alive).toBe(38);
+  c.ants[7].x = 20; c.ants[7].carrying = 'seed'; c.giveUp(); expect(c.ants[7].state).toBe('dead'); expect(w.food.loose[0]).toMatchObject({ x: 20, kind: 'seed' });
+  const p = { ...c.ants[7] }; c.step(); expect(c.ants[7].x).toBe(p.x); while (c.giveUp()); expect(c.alive).toBe(0);
 });

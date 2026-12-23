@@ -1,7 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { MeshBVH } from 'three-mesh-bvh';
 import type { Frame } from '../sim/gait';
-import type { Hit, World } from '../sim/locomotion';
+import { airWorld } from '../sim/airworld';
+import type { World } from '../sim/locomotion';
+import type { Nest } from '../sim/nest';
 import { add, len, norm, scale, sub, vec, type Vec3 } from '../sim/vec';
 import type { Surface } from './ground';
 import { simplified } from './scenery';
@@ -20,7 +22,7 @@ const DROP = 0.2;
  * the feet find the exact one. Solid things are searched as one simplified mesh.
  * @param half half the side of the area, @param cover thickness of loose material on the ground that carries the ant
  */
-export function createClimbWorld(ground: Surface, solids: THREE.Mesh[], half: number, cover: (x: number, z: number) => number = () => 0, stems?: World['stems']): ClimbWorld {
+export function createClimbWorld(ground: Surface, solids: THREE.Mesh[], half: number, cover: (x: number, z: number) => number = () => 0, stems?: World['stems'], nest?: Nest): ClimbWorld {
   const n = Math.ceil((2 * half) / CELL) + 1, known = new Float32Array(n * n).fill(NaN);
   const knot = (i: number, j: number): number => {
     i = Math.min(n - 1, Math.max(0, i)); j = Math.min(n - 1, Math.max(0, j));
@@ -35,25 +37,7 @@ export function createClimbWorld(ground: Surface, solids: THREE.Mesh[], half: nu
     const u = (x + half) / CELL, v = (z + half) / CELL, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j;
     return (knot(i, j) * (1 - f) + knot(i + 1, j) * f) * (1 - g) + (knot(i, j + 1) * (1 - f) + knot(i + 1, j + 1) * f) * g;
   };
-  const slope = (x: number, z: number): Vec3 => norm(vec(soft(x - CELL, z) - soft(x + CELL, z), 2 * CELL, soft(x, z - CELL) - soft(x, z + CELL)));
-
-  /** Walks along the ray until it is below the ground, then closes in on the crossing. */
-  const groundRay = (o: Vec3, d: Vec3, max: number): Hit | null => {
-    const above = (t: number) => o.y + d.y * t - soft(o.x + d.x * t, o.z + d.z * t);
-    const hit = (t: number): Hit => { const p = add(o, d, t); return { point: p, normal: slope(p.x, p.z), distance: t }; };
-    if (above(0) < 0) return d.y < -0.5 && above(0) > -0.6 ? hit(0) : null;
-    const step = max > 2 ? 0.2 : 0.08;
-    for (let a = 0; a < max;) {
-      const b = Math.min(max, a + step);
-      if (above(b) < 0) {
-        let lo = a, hi = b;
-        for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (above(m) < 0) hi = m; else lo = m; }
-        return hit(hi);
-      }
-      a = b;
-    }
-    return null;
-  };
+  const air = airWorld(soft, nest);
 
   const pos: number[] = [], index: number[] = [], v = new THREE.Vector3();
   for (const m of solids) {
@@ -69,7 +53,7 @@ export function createClimbWorld(ground: Surface, solids: THREE.Mesh[], half: nu
   const bvh = new MeshBVH(g), r = new THREE.Ray();
 
   const ray: World['ray'] = (o, d, max) => {
-    const floor = groundRay(o, d, max);
+    const floor = air.ray(o, d, max);
     r.origin.set(o.x, o.y, o.z); r.direction.set(d.x, d.y, d.z);
     const h = bvh.raycastFirst(r, THREE.FrontSide, 0, floor?.distance ?? max);
     // The buried part of a stone or branch is out of reach.
@@ -78,6 +62,7 @@ export function createClimbWorld(ground: Surface, solids: THREE.Mesh[], half: nu
     return { point: vec(h.point.x, h.point.y, h.point.z), normal: vec(x, y, z), distance: h.distance };
   };
   const exact = (p: Vec3, normal: Vec3): Vec3 => {
+    if (nest && Math.hypot(p.x, p.z) < 18 && nest.distance(p) < 0.15) return add(p, normal, SOLE);
     const y = ground.height(p.x, p.z) + cover(p.x, p.z);
     return normal.y > 0.4 && Math.abs(y - p.y) < 0.3 ? vec(p.x, y + SOLE, p.z) : add(p, normal, SOLE);
   };
@@ -87,5 +72,5 @@ export function createClimbWorld(ground: Surface, solids: THREE.Mesh[], half: nu
     const hit = side ?? ray(add(want, f.up, 0.4), scale(f.up, -1), 0.4 + DROP);
     return hit ? exact(hit.point, hit.normal) : want;
   };
-  return { ray, plant, terrain: soft, stems };
+  return { ray, plant, terrain: soft, depth: air.depth, stems };
 }
