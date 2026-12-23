@@ -22,3 +22,10 @@ it('gives directions relative to the view', () => {
 });
 it('turns with the ant onto a wall, where forward means up', () => { const c = new FollowCamera(), up = vec(0, 0, 1); expect(c.direction(0, 1, up).y).toBeCloseTo(1); settle(c, up, new Boxes([])); expect(c.forward.y).toBeCloseTo(1, 2); expect(c.position.z).toBeGreaterThan(0.5); });
 it('inverts vertical mouse movement on request', () => { const a = new FollowCamera(), b = new FollowCamera(); a.look(0, 40, 2, false); b.look(0, 40, 2, true); expect(a.pitch - 0.36).toBeCloseTo(0.36 - b.pitch); });
+
+it('sees through the eyes of the ant, just above its head', () => {
+  const c = new FollowCamera(); c.switchTo('first'); settle(c); expect(c.position.y).toBeCloseTo(0.285); expect(c.position.z).toBeCloseTo(-0.2); expect(c.target.z).toBeLessThan(c.position.z);
+  c.look(0, -9999, 1, false); settle(c); expect(c.target.y - c.position.y).toBeGreaterThan(0.9); settle(c, vec(0, 0, 1), new Boxes([])); expect(c.position.y).toBeGreaterThan(0.3);
+  c.switchTo('third'); settle(c); expect(c.actual).toBeCloseTo(3.5, 2);
+});
+it('keeps the eyes out of a wall in front', () => { const c = new FollowCamera(); c.switchTo('first'); settle(c, undefined, new Boxes([FLOOR, box(-5, 0, -3, 5, 5, -0.18)])); expect(c.position.z).toBeGreaterThan(-0.15); });

@@ -7,10 +7,12 @@ export class Controls {
   private dy = 0;
   private wheel = 0;
   private dropped = false;
+  private switched = false;
 
   constructor(private readonly view: HTMLElement) {
     addEventListener('keydown', (e) => {
       if (e.code === 'KeyQ' && !e.repeat) this.dropped = true;
+      if (e.code === 'KeyV' && !e.repeat) this.switched = true;
       this.keys.add(e.code);
     });
     addEventListener('keyup', (e) => { this.keys.delete(e.code); });
@@ -33,6 +35,9 @@ export class Controls {
       sprint: !!this.down('ShiftLeft', 'ShiftRight'), bite: !!this.down('KeyE'), drop, scent: !!this.down('KeyF'),
     };
   }
+
+  /** Whether the view key was pressed since the last call. */
+  switchView(): boolean { const s = this.switched; this.switched = false; return s; }
 
   /** Mouse movement since the last call. */
   mouse(): { dx: number; dy: number; wheel: number } {

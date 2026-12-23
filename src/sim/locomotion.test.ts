@@ -19,6 +19,12 @@ describe('on the ground', () => {
     const l = make([FLOOR]); run(l, 7, vec(-1, 0, 0.001)); expect(Math.acos(l.heading.x) * 180 / Math.PI).toBeCloseTo(84, 0); run(l, 9, vec(-1, 0, 0)); expect(l.heading.x).toBeCloseTo(-1, 3);
   });
   it('is no faster diagonally', () => { const l = make([FLOOR]); run(l, 60, vec(1, 0, 1)); const p = l.position; run(l, 30, vec(1, 0, 1)); expect(len(sub(l.position, p))).toBeCloseTo(5, 3); });
+  it('steps sideways and backwards while it faces the view', () => {
+    const l = make([FLOOR]); for (let i = 0; i < 30; i++) l.step(vec(0, 0, 1), 5, X); expect(l.heading.x).toBeCloseTo(1); expect(l.position.z).toBeGreaterThan(4); expect(Math.abs(l.position.x)).toBeLessThan(0.01);
+    for (let i = 0; i < 30; i++) l.step(vec(-1, 0, 0), 5, X); expect(l.heading.x).toBeCloseTo(1); expect(l.position.x).toBeLessThan(-4);
+    for (let i = 0; i < 4; i++) l.step(STILL, 5, vec(0, 0, -1)); expect(l.heading.z).toBeCloseTo(-1);
+  });
+  it('backs up a wall', () => { const l = make([FLOOR, box(-9, 0, -20, -3, 6, 20)]); for (let i = 0; i < 40; i++) l.step(l.up.y > 0.7 ? vec(-1, 0, 0) : vec(0, 1, 0), 5, l.heading); expect(l.position.y).toBeGreaterThan(1.5); expect(l.falling).toBe(false); });
   it('stops at the border of the area', () => { const l = make([FLOOR], vec(98, STANCE, 0)); run(l, 60, X); expect(l.position.x).toBe(99.5); expect(l.falling).toBe(false); });
   it('walks over a low step without a jump', () => {
     const l = make([FLOOR, box(2, 0, -5, 9, 0.1, 5)]); let jump = 0;

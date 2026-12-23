@@ -19,6 +19,11 @@ describe('walking', () => {
     expect(reach).toBeLessThanOrEqual(stride(v) / 2 + v * DT + 0.01);
     expect([...air].sort()).toEqual(['FL,MR,HL'.split(',').join(), 'FR,ML,HR'].sort((a, b) => a.localeCompare(b)).map((s) => LEGS.filter((l) => s.includes(l)).join()).sort());
   });
+  it('reaches out in the direction of travel when stepping sideways', () => {
+    const g = new Gait(HOME, frame(0, 0), flat); let ahead = 0;
+    for (let i = 1; i < 120; i++) { const x = i * DT * 5; g.update(DT, { position: vec(x, 0.155, 0), up: vec(0, 1, 0), heading: vec(0, 0, -1), going: vec(1, 0, 0), speed: 5 }); ahead = Math.max(ahead, g.feet.MR.x - x - HOME.MR.x); }
+    expect(ahead).toBeGreaterThan(0.08); expect(ahead).toBeLessThan(0.25);
+  });
   it('steps faster when it runs', () => { expect(stepRate(0)).toBe(0); expect(stepRate(9)).toBeGreaterThan(stepRate(5)); expect(stepRate(5)).toBeGreaterThan(stepRate(3.5)); });
   it('puts every foot down after stopping and then rests', () => {
     const g = new Gait(HOME, frame(0, 0), flat); for (let i = 1; i < 33; i++) g.update(DT, frame(i * DT * 5, 5));

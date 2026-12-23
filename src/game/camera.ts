@@ -6,9 +6,18 @@ export const MIN_DISTANCE = 2, MAX_DISTANCE = 8;
 const ROOM = 1.6;
 const MARGIN = 0.2, LOW = -0.1, HIGH = 1.35, RADIANS_PER_PIXEL = 0.0025;
 
+/** Eyes a little in front of and above the head, so that the antennae stay in view and the body does not. */
+const EYE_UP = 0.13, EYE_AHEAD = 0.2, EYE_MARGIN = 0.07;
+
+export type ViewMode = 'first' | 'third';
+/** Vertical field of view per mode, in degrees. */
+export const FOV: Record<ViewMode, number> = { first: 68, third: 35 };
+
 /** Follows the ant in the ant's own frame, so that "forward" also makes sense on a wall or upside down. */
 export class FollowCamera {
+  mode: ViewMode = 'third';
   distance = 3.5;
+  /** Positive looks down. */
   pitch = 0.36;
   up: Vec3 = UP;
   /** Where the camera looks, flattened onto the surface. */
@@ -22,7 +31,12 @@ export class FollowCamera {
   look(dx: number, dy: number, sensitivity: number, invertY: boolean): void {
     const k = RADIANS_PER_PIXEL * sensitivity;
     this.forward = norm(rotate(this.forward, this.up, -dx * k));
-    this.pitch = Math.min(HIGH, Math.max(LOW, this.pitch + dy * k * (invertY ? -1 : 1)));
+    this.pitch = Math.min(HIGH, Math.max(this.mode === 'first' ? -1.2 : LOW, this.pitch + dy * k * (invertY ? -1 : 1)));
+  }
+
+  switchTo(mode: ViewMode): void {
+    this.mode = mode;
+    this.pitch = mode === 'first' ? 0.08 : 0.36;
   }
 
   zoom(wheel: number): void { this.distance = Math.min(MAX_DISTANCE, Math.max(MIN_DISTANCE, this.distance * Math.exp(wheel * 0.001))); }
@@ -35,9 +49,15 @@ export class FollowCamera {
   }
 
   update(dt: number, at: Vec3, antUp: Vec3, world: World): void {
-    const up = norm(lerp(this.up, antUp, 1 - Math.exp(-dt / 0.22)));
+    const up = norm(lerp(this.up, antUp, 1 - Math.exp(-dt / (this.mode === 'first' ? 0.09 : 0.22))));
     this.forward = norm(flatten(carry(this.forward, this.up, up), up));
     this.up = up;
+    if (this.mode === 'first') {
+      const reach = add(scale(this.up, EYE_UP), this.forward, EYE_AHEAD), l = len(reach), dir = scale(reach, 1 / l), wall = world.ray(at, dir, l + EYE_MARGIN);
+      this.position = add(at, dir, wall ? Math.max(0, wall.distance - EYE_MARGIN) : l);
+      this.target = add(add(this.position, this.forward, Math.cos(this.pitch)), this.up, -Math.sin(this.pitch));
+      return;
+    }
     this.target = add(at, this.up, 0.12);
     const back = (lift: number) => { const p = Math.min(HIGH, this.pitch + lift); return add(scale(this.forward, -Math.cos(p)), this.up, Math.sin(p)); };
     const room = (lift: number) => { const hit = world.ray(this.target, back(lift), this.distance + MARGIN); return hit ? Math.max(0.35, hit.distance - MARGIN) : this.distance; };

@@ -24,23 +24,32 @@ export class Locomotion {
   speed = 0;
   falling = false;
   up: Vec3 = UP;
+  /** Direction of travel; the same as the heading unless the ant is told which way to face. */
+  going: Vec3;
   private top = 1;
   private fall = 0;
   private fallTicks = 0;
   private safe: { position: Vec3; up: Vec3; heading: Vec3 };
 
   constructor(private readonly world: World, public position: Vec3, public heading: Vec3 = vec(0, 0, -1)) {
+    this.going = heading;
     this.safe = { position, up: this.up, heading };
   }
 
-  /** @param move wanted direction in the world; only its part along the surface counts */
-  step(move: Vec3, maxSpeed: number): void {
+  /**
+   * @param move wanted direction in the world; only its part along the surface counts
+   * @param face where to look while walking; without it the ant walks head first
+   */
+  step(move: Vec3, maxSpeed: number, face?: Vec3): void {
     const want = flatten(move, this.up), moving = len(want) > 1e-6;
-    if (moving) {
-      this.top = maxSpeed;
-      const turn = angleTo(this.heading, want, this.up);
-      this.heading = rotate(this.heading, this.up, Math.max(-TURN, Math.min(TURN, turn)));
+    if (moving) this.top = maxSpeed;
+    const look = face ? flatten(face, this.up) : want;
+    if (len(look) > 1e-6) {
+      const turn = angleTo(this.heading, look, this.up), most = face ? TURN * 3 : TURN;
+      this.heading = rotate(this.heading, this.up, Math.max(-most, Math.min(most, turn)));
     }
+    if (!face) this.going = this.heading;
+    else if (moving) this.going = norm(want);
     const goal = moving ? maxSpeed : 0, change = this.top * RAMP;
     this.speed = goal > this.speed ? Math.min(goal, this.speed + change) : Math.max(goal, this.speed - change);
     if (this.falling) this.drop();
@@ -50,7 +59,7 @@ export class Locomotion {
   }
 
   private walk(d: number): void {
-    const { world, position: p, up, heading: h } = this;
+    const { world, position: p, up, going: h } = this;
     const wall = d > 0 ? world.ray(p, h, 0.5) : null;
     if (wall && dot(wall.normal, up) < WALL) { this.climb(wall, d); return; }
 
@@ -90,6 +99,7 @@ export class Locomotion {
     const target = dot(this.up, normal) < -0.999 ? lerp(normal, this.heading, 0.1) : normal;
     const up = norm(lerp(this.up, target, SMOOTH));
     this.heading = norm(flatten(carry(this.heading, this.up, up), up));
+    this.going = norm(flatten(carry(this.going, this.up, up), up));
     this.up = up;
   }
 
@@ -106,12 +116,12 @@ export class Locomotion {
     this.tilt(UP);
     const { x, y, z } = this.position;
     if (this.fallTicks < FALL_TICKS && Math.max(Math.abs(x), Math.abs(z)) <= HALF && y > this.world.terrain(x, z) - 1) return;
-    Object.assign(this, this.safe, { falling: false, speed: 0 });
+    Object.assign(this, this.safe, { going: this.safe.heading, falling: false, speed: 0 });
   }
 
   /** Puts the ant somewhere else, for a new run. */
   place(position: Vec3, heading: Vec3): void {
-    Object.assign(this, { position, heading, up: UP, speed: 0, falling: false });
+    Object.assign(this, { position, heading, going: heading, up: UP, speed: 0, falling: false });
     this.safe = { position, up: UP, heading };
   }
 }

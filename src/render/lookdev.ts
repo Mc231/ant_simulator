@@ -61,7 +61,7 @@ export async function startLookdev(params: URLSearchParams): Promise<void> {
     trails = new THREE.Scene();
     trails.add(scentTrail(ground, [[0.3, 1.6], [0, 0.2], [0.35, -2], [-0.5, -4.4], [0.4, -7], [2.4, -9.5]].map(([x, z]) => new THREE.Vector2(x, z)).reverse()));
   }
-  const { renderer, camera, render } = await createStage(params, scene, fov, trails);
+  const { renderer, camera, render, loop } = await createStage(params, scene, fov, trails);
   const target = ant.root.position.clone().add(new THREE.Vector3(...at));
   camera.position.copy(ant.root.position).add(new THREE.Vector3(...from));
   camera.position.y = Math.max(camera.position.y, ground.height(camera.position.x, camera.position.z) + 0.12);
@@ -72,32 +72,16 @@ export async function startLookdev(params: URLSearchParams): Promise<void> {
   controls.maxDistance = 12;
   controls.update();
 
-  // Measuring aid: true cost per frame, one frame in flight at a time.
-  const device = (renderer.backend as unknown as { device: GPUDevice }).device, ms: number[] = [];
-  let busy = false;
-  const measure = params.has('gpu');
-
   const timer = new THREE.Timer();
   let frames = 0;
   const freeze = params.has('t');
-  renderer.setAnimationLoop(() => {
-    if (busy) return;
-    const t0 = performance.now();
+  loop(() => {
     timer.update();
     const now = freeze ? Number(params.get('t')) : timer.getElapsed();
     ant.update(now);
     for (const o of sisters) o.update(now);
     controls.update();
     render(ant.root.position);
-    if (measure && frames > 120 && ms.length < 300) {
-      busy = true;
-      void device.queue.onSubmittedWorkDone().then(() => {
-        busy = false;
-        if (ms.push(performance.now() - t0) < 300) return;
-        ms.sort((a, b) => a - b);
-        document.documentElement.dataset.gpu = `median ${ms[150].toFixed(1)} ms, 95% under ${ms[285].toFixed(1)} ms, slowest 1% ${((ms[297] + ms[298] + ms[299]) / 3).toFixed(1)} ms`;
-      });
-    }
     document.documentElement.dataset.frames = String(++frames);
   });
 }

@@ -1,7 +1,6 @@
 import { float, Fn, frameId, mix, rtt, interleavedGradientNoise, Loop, screenCoordinate, screenSize, screenUV, vec2, vec4 } from 'three/tsl';
 import type { N } from './tsl-util';
 
-const TAPS = 32;
 const GOLDEN = 2.39996323;
 
 /**
@@ -12,8 +11,9 @@ const GOLDEN = 2.39996323;
  * @param viewZ function giving linear view depth (positive, world units) at a uv
  * @param focus distance in focus, @param range half-depth of the sharp zone
  * @param aperture blur strength, @param maxRadius largest blur radius as a fraction of the picture height
+ * @param TAPS samples per pixel; the cost grows in step with it
  */
-export function lensBlur(color: N, viewZ: (uv: N) => N, focus: N, range: N, aperture: N, maxRadius: N): N {
+export function lensBlur(color: N, viewZ: (uv: N) => N, focus: N, range: N, aperture: N, maxRadius: N, TAPS = 32): N {
   // Signed: negative in front of the focus plane.
   const coc = (z: N): N => {
     const d: N = z.sub(focus);

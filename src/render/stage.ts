@@ -17,16 +17,18 @@ function sunColor(kelvin: number): THREE.Color {
 export interface Stage {
   renderer: THREE.WebGPURenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera;
   /** Keeps the subject sharp and the shadows centred on it, then draws the frame. */
-  render(subject: THREE.Vector3): void;
+  render(subject: THREE.Vector3, firstPerson?: boolean): void;
   /** Call when the scene is complete; the returned function ends the warm-up after a few frames. */
   warm(): () => void;
+  /** Runs the frames. With `?gpu` in the address it also measures their true cost. */
+  loop(frame: () => void): void;
 }
 
 /** Renderer, light and lens, shared by the look test and the game. */
 export async function createStage(params: URLSearchParams, scene: THREE.Scene, fov: number, trails?: THREE.Scene): Promise<Stage> {
   if (!navigator.gpu || !(await navigator.gpu.requestAdapter())) throw new Error('This game needs WebGPU. Please use a current desktop version of Chrome.');
   const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: 'high-performance' });
-  const cap = () => Math.min(devicePixelRatio, 2560 / innerWidth, 1440 / innerHeight);
+  const cap = () => Math.min(devicePixelRatio, 2560 / innerWidth, 1440 / innerHeight) * Number(params.get('scale') ?? 1);
   renderer.setPixelRatio(cap());
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = true;
@@ -55,7 +57,7 @@ export async function createStage(params: URLSearchParams, scene: THREE.Scene, f
   sun.shadow.radius = 2.5;
   scene.add(sun, sun.target);
 
-  const camera = new THREE.PerspectiveCamera(fov, innerWidth / innerHeight, 0.05, 400);
+  const camera = new THREE.PerspectiveCamera(fov, innerWidth / innerHeight, 0.03, 400);
 
   const pipeline = new THREE.RenderPipeline(renderer);
   const pre = pass(scene, camera);
@@ -72,7 +74,7 @@ export async function createStage(params: URLSearchParams, scene: THREE.Scene, f
   const near = uniform(camera.near), far = uniform(camera.far);
   const viewZ = (uv: N): N => (perspectiveDepthToViewZ(depth.sample(uv).r, near, far) as N).negate();
   const sharp: N = beauty.getTextureNode();
-  const blurred: N = params.get('dof') === '0' ? sharp : lensBlur(sharp, viewZ, focus, range, aperture, maxRadius);
+  const blurred: N = params.get('dof') === '0' ? sharp : lensBlur(sharp, viewZ, focus, range, aperture, maxRadius, Number(params.get('taps') ?? 32));
   const lens: N = traa(blurred, depth, vel, camera);
   let picture: N = lens;
   if (trails) {
@@ -96,15 +98,16 @@ export async function createStage(params: URLSearchParams, scene: THREE.Scene, f
   });
 
   const offset = sun.position.clone(), ahead = new THREE.Vector3(), rel = new THREE.Vector3();
-  const render = (subject: THREE.Vector3) => {
+  const render = (subject: THREE.Vector3, firstPerson = false) => {
     // Move the shadow map in coarse steps, so that shadow edges do not crawl while the ant walks.
     sun.target.position.copy(subject).divideScalar(2).round().multiplyScalar(2);
     sun.position.copy(sun.target.position).add(offset);
     // The ant itself stays sharp, wherever the camera points; the zone covers its length.
     const d = rel.copy(subject).sub(camera.position).dot(camera.getWorldDirection(ahead));
-    focus.value = d;
-    range.value = 0.22 + d * 0.17;
-    clearing.value = d - 0.75;
+    // Through the ant's eyes everything near is sharp; only the distance and the antennae soften.
+    focus.value = firstPerson ? 5 : d;
+    range.value = firstPerson ? 4.6 : 0.22 + d * 0.17;
+    clearing.value = firstPerson ? 0 : d - 0.75;
     pipeline.render();
   };
   // Draw everything once, wherever it is, so that nothing has to be prepared when it first comes into view.
@@ -113,5 +116,24 @@ export async function createStage(params: URLSearchParams, scene: THREE.Scene, f
     scene.traverse((o) => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
     return () => { for (const o of culled) o.frustumCulled = true; };
   };
-  return { renderer, scene, camera, render, warm };
+  const loop = (frame: () => void) => {
+    // True cost per frame: one frame in flight at a time, timed until the graphics card has finished it.
+    const device = (renderer.backend as unknown as { device: GPUDevice }).device, ms: number[] = [], measure = params.has('gpu');
+    let busy = false, n = 0;
+    void renderer.setAnimationLoop(() => {
+      if (busy) return;
+      const t0 = performance.now();
+      frame();
+      if (!measure || ++n <= 90 || ms.length >= 200) return;
+      const cpu = performance.now() - t0;
+      busy = true;
+      void device.queue.onSubmittedWorkDone().then(() => {
+        busy = false;
+        if (ms.push(performance.now() - t0) < 200) return;
+        ms.sort((a, b) => a - b);
+        document.documentElement.dataset.gpu = `median ${ms[100].toFixed(1)} ms, 95% under ${ms[190].toFixed(1)} ms, script ${cpu.toFixed(1)} ms, ${(renderer.info.render.triangles / 1e6).toFixed(1)}M triangles, ${renderer.info.render.drawCalls} draws, ${renderer.domElement.width}x${renderer.domElement.height}`;
+      });
+    });
+  };
+  return { renderer, scene, camera, render, warm, loop };
 }

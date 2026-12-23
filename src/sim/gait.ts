@@ -5,7 +5,11 @@ export type Leg = (typeof LEGS)[number];
 /** Front and hind leg of one side move with the middle leg of the other. */
 export const TRIPOD: Record<Leg, 0 | 1> = { FL: 0, MR: 0, HL: 0, FR: 1, ML: 1, HR: 1 };
 
-export interface Frame { position: Vec3; up: Vec3; heading: Vec3; speed: number }
+export interface Frame {
+  position: Vec3; up: Vec3; heading: Vec3; speed: number;
+  /** Direction of travel, if it is not the heading. */
+  going?: Vec3;
+}
 /** Finds the surface for a foot that wants to stand at `at`. */
 export type Plant = (at: Vec3, frame: Frame) => Vec3;
 
@@ -45,7 +49,7 @@ export class Gait {
 
   private rest(l: Leg, f: Frame, forward = 0): Vec3 {
     const h = this.home[l];
-    return add(add(add(f.position, cross(f.heading, f.up), h.x), f.up, h.y), f.heading, h.z + forward);
+    return add(add(add(add(f.position, cross(f.heading, f.up), h.x), f.up, h.y), f.heading, h.z), f.going ?? f.heading, forward);
   }
 
   update(dt: number, f: Frame, falling = false): void {
