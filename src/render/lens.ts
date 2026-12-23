@@ -44,5 +44,10 @@ export function lensBlur(color: N, viewZ: (uv: N) => N, focus: N, range: N, aper
     const own: N = cc.mul((screenSize as N).y).sub(0.4).div(1.2).clamp(0, 1);
     return vec4(sum.rgb.div(sum.a), own.max(front.mul(1.5).clamp(0, 1)));
   })(), null, null, { resolutionScale: 0.5 });
-  return mix(color, vec4(gathered.rgb, 1), gathered.a);
+  // The noise pattern averages out over any 3x3 block, so one small box filter removes what is left of it.
+  const texel: N = vec2(2).div(screenSize as N);
+  let soft: N = vec4(0);
+  for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) soft = soft.add(gathered.sample((screenUV as N).add(texel.mul(vec2(x, y)))));
+  soft = soft.div(9);
+  return mix(color, vec4(soft.rgb, 1), soft.a);
 }

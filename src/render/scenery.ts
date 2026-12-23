@@ -63,13 +63,15 @@ function strand(width: number, thick: number, bend: number, sides: number, rows:
   return g;
 }
 
-export async function createScenery(ground: Ground): Promise<THREE.Group> {
+/** @param clear circles (x, z, radius) kept free of loose pieces */
+export async function createScenery(ground: Ground, clear: [number, number, number][] = []): Promise<THREE.Group> {
   const group = new THREE.Group();
   await MeshoptSimplifier.ready;
   const [stone, branches, moss, bark, weed] = await Promise.all(['stone_01', 'dry_branches_medium_01', 'moss_01', 'bark_debris_01', 'weed_plant_02'].map(load));
   const rand = rng(11);
   const at = (x: number, z: number, sink: number, s: number | THREE.Vector3, q: THREE.Quaternion) =>
     new THREE.Matrix4().compose(new THREE.Vector3(x, ground.height(x, z) - sink, z), q, typeof s === 'number' ? new THREE.Vector3(s, s, s) : s);
+  const free = (x: number, z: number) => clear.every(([cx, cz, r]) => Math.hypot(x - cx, z - cz) > r);
   const lie = (x: number, z: number, yaw: number, amount = 1) =>
     new THREE.Quaternion().setFromUnitVectors(UP, UP.clone().lerp(ground.normal(x, z), amount).normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(UP, yaw));
   const put = (src: THREE.Mesh, m: THREE.Matrix4) => {
@@ -92,6 +94,7 @@ export async function createScenery(ground: Ground): Promise<THREE.Group> {
   for (let i = 0; i < 420; i++) {
     const r = 1.1 + 34 * rand() ** 1.6, a = rand() * 6.283, x = Math.cos(a) * r, z = Math.sin(a) * r;
     const s = 0.8 + 4.5 * rand() ** 5;
+    if (!free(x, z)) continue;
     (s > 1.8 ? pebbles : chips).push(at(x, z, s * 0.006, new THREE.Vector3(s, s * (0.7 + rand() * 0.8), s * (0.7 + rand() * 0.6)), euler(rand() * 6, rand() * 6, rand() * 6)));
   }
   const src = st.material as THREE.MeshStandardMaterial;
@@ -103,6 +106,18 @@ export async function createScenery(ground: Ground): Promise<THREE.Group> {
   bigMat.colorNode = mix(rock.rgb, vec3(grey).mul(vec3(1.0, 0.97, 0.88)), 0.85).mul(0.9);
   for (const o of group.children) if ((o as THREE.Mesh).geometry === st.geometry) (o as THREE.Mesh).material = bigMat;
   group.add(scatter(simplified(st.geometry, 350), chipMat, chips), scatter(simplified(st.geometry, 2500), chipMat, pebbles));
+
+  // Loose soil crumbs: real pieces that catch light and cast shadows, instead of a flat picture of them.
+  const crumbs: THREE.Matrix4[] = [];
+  for (let i = 0; i < 9000; i++) {
+    const r = 0.15 + 11 * rand() ** 0.8, a = rand() * 6.283, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const s = 0.12 + 0.75 * rand() ** 4;
+    if (!free(x, z)) continue;
+    crumbs.push(at(x, z, s * 0.004, new THREE.Vector3(s, s * (0.8 + rand() * 0.9), s * (0.8 + rand() * 0.9)), euler(rand() * 6, rand() * 6, rand() * 6)));
+  }
+  const crumbMat = new THREE.MeshStandardNodeMaterial({ normalMap: src.normalMap, roughness: 0.95 });
+  crumbMat.colorNode = vec3(grey).mul(mix(vec3(0.55, 0.40, 0.27), vec3(1.05, 0.93, 0.74), hash((instanceIndex as N).add(7)))).mul(0.8);
+  group.add(scatter(simplified(st.geometry, 130), crumbMat, crumbs));
 
   // Moss cushions.
   const mossSrc = (meshNamed(moss, 'moss_01_a_LOD0').material as THREE.MeshStandardMaterial);
@@ -139,6 +154,7 @@ export async function createScenery(ground: Ground): Promise<THREE.Group> {
     if (Math.hypot(x + d.x * L * 0.5, z + d.z * L * 0.5) < 1.9 || Math.hypot(p1.x, p1.z) < 1.5) continue;
     const dir = p1.sub(p0).normalize();
     const q = new THREE.Quaternion().setFromUnitVectors(UP, dir).multiply(new THREE.Quaternion().setFromAxisAngle(UP, rand() * 6.283));
+    if (!free(x, z) || !free(p1.x + p0.x, p1.z + p0.z)) continue;
     needles.push(new THREE.Matrix4().compose(p0, q, new THREE.Vector3(L * 0.75 + 0.8, L, L)));
   }
   group.add(scatter(needle, needleMat, needles));

@@ -25,9 +25,11 @@ function sample(m: HeightMap, u: number, v: number): number {
   return (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
 }
 
-export interface Ground { mesh: THREE.Mesh; height(x: number, z: number): number; normal(x: number, z: number): THREE.Vector3; leafiness(x: number, z: number): number }
+export interface Surface { height(x: number, z: number): number; normal(x: number, z: number): THREE.Vector3 }
+export interface Ground extends Surface { mesh: THREE.Mesh; leafiness(x: number, z: number): number }
 
-export async function createGround(): Promise<Ground> {
+/** @param nest centre of the nest entrance: a low mound with a shaft in the middle */
+export async function createGround(nest?: [number, number]): Promise<Ground> {
   const dir = (id: string, map: string) => `/assets/textures/${id}/${map}.jpg`;
   const [sd, sn, sa, ld, ln, la, sh, lh] = await Promise.all([
     loadTexture(dir('forest_ground_04', 'Diffuse'), true), loadTexture(dir('forest_ground_04', 'nor_gl')), loadTexture(dir('forest_ground_04', 'arm')),
@@ -43,7 +45,9 @@ export async function createGround(): Promise<Ground> {
     const leaf = (sample(lh, x / LEAF_TILE, -z / LEAF_TILE) - 0.5) * 0.9;
     const far = smoothstep(14, 70, Math.hypot(x, z));
     const swell = (noise2(x * 0.09, z * 0.09) - 0.5) * 2.2 + (noise2(x * 0.03 + 9, z * 0.03) - 0.4) * 16 * far;
-    return soil * (1 - k) + leaf * k + swell;
+    let mound = 0;
+    if (nest) { const r = Math.hypot(x - nest[0], z - nest[1]); mound = 0.9 * Math.exp(-((r / 2.4) ** 2)) - 3.2 * smoothstep(0.62, 0.30, r); }
+    return soil * (1 - k) + leaf * k + swell + mound;
   };
   const normal = (x: number, z: number, e = 0.06) =>
     new THREE.Vector3(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)).normalize();
