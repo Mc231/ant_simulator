@@ -61,7 +61,7 @@ Between outside and nest both cross over with depth: `inside` = 0 at the entranc
 - Pitch and level of `step`, `bite`, `strike`, `clank` vary by ±12% and ±20%, so that repetitions do not sound like a machine.
 - **Voices:** one effect that is sounding is one voice, whatever it is made of. Beds, `heart` and music do not count. At most 24 voices, those that are fading out included. *Protected* are `alarm`, `attached`, `die`, `ended`, `quest-new`, `quest-done`; the last 4 places are kept for them.
   An unprotected effect that finds 20 unprotected voices replaces the quietest of them if it is louder itself, otherwise it is left out. Replacing means: the old one is faded in 20 ms and the new one starts after that in its place. A protected effect that finds all 24 taken replaces the quietest unprotected one, or if there is none, the oldest protected one.
-- **`tick-near`:** state `waiting`, `chasing`, `returning` or `flipped` (every living tick that is not attached); repeats every 1.2 s while within 6; at most the 2 nearest; ends in 0.2 s when the tick dies, attaches or is beyond 6.5.
+- **`tick-near`:** state `waiting`, `dropping`, `crawling`, `climbing` or `flipped` (every living tick that is not attached); repeats every 1.2 s while within 6; at most the 2 nearest; ends in 0.2 s when the tick dies, attaches or is beyond 6.5.
 - **`ant-near`:** nestmates that are seen (not `idle`, `resting`, `dead`, `unborn`) and moved in this step; only when player and nestmate are both above ground; the 4 nearest within 4 (ties: lower index); each every 0.18 s; height is that of the ground below them.
 - **`step`** comes from the drawn legs, see §6.
 
@@ -69,7 +69,7 @@ Between outside and nest both cross over with depth: `inside` = 0 at the entranc
 
 - Quiet and sparse: single soft tones of a pentatonic scale over a low chord, made by rule from a seed, so that no loop repeats. It plays for 60 to 90 s, then rests 60 to 150 s.
 - Three moods, changed over 4 s: `calm` outside, `home` in the nest (warmer, slower), `danger` (low pulse, no melody).
-  Causes of `danger`, looked at in every step: an enemy is attached; an enemy within 6 is `chasing` or `flipped`; one of the events `strike`, `clank`, `spray`, `attached`. Each sets the end of danger to 5 s after this step. Biting food is no cause. It begins at once, even in a rest; at its end the change of 4 s back starts.
+  Causes of `danger`, looked at in every step: an enemy is attached; an enemy within 6 is `dropping`, `crawling` or `flipped`; one of the events `strike`, `clank`, `spray`, `attached`. Each sets the end of danger to 5 s after this step. Biting food is no cause. It begins at once, even in a rest; at its end the change of 4 s back starts.
 - Its gain is fixed at 0.33 of that of the effects at equal volume settings.
 
 ## 5. Settings and behaviour
