@@ -60,4 +60,15 @@ Units: 1 unit = 1 cm. Work is committed step by step; nothing is pushed or publi
 
 ## Where things are
 
-`docs/vision.md` what the game is · `docs/roadmap.md` what is next, ideas, faults · `docs/architecture.md` how it is built and how to port it · `docs/decisions.md` why it is so · `docs/specs/` features · `docs/story/` characters and lines · `tools/blender/` scripts that make the models
+| File | What it holds |
+|---|---|
+| [docs/vision.md](docs/vision.md) | What the game is and is not |
+| [docs/roadmap.md](docs/roadmap.md) | What is now, next and later; ideas; faults; what the owner can test |
+| [docs/specs/](docs/specs/) | One specification per feature; now: [chapter-1](docs/specs/chapter-1.md) |
+| [docs/specs/reviews/](docs/specs/reviews/) | What the independent reviewers found, and the answers |
+| [docs/story/](docs/story/) | Characters and every spoken line; now: [chapter-1](docs/story/chapter-1.md) |
+| [docs/architecture.md](docs/architecture.md) | How it is built, and how to port it |
+| [docs/decisions.md](docs/decisions.md) | Decisions and their reasons |
+| [.claude/feature-workflow.md](.claude/feature-workflow.md) | Settings of the skill `feature`: checks, reviewer, approval |
+| [ASSETS.md](ASSETS.md) | Where pictures and models come from, licences |
+| [tools/blender/](tools/blender/) | Scripts that make the models |
