@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Status | Spec approved by the owner, 2026-12-23 |
-| Workflow phase | design (see ~/.claude/skills/feature) |
+| Workflow phase | design-review (see ~/.claude/skills/feature) |
 | Platform | Desktop Chrome with WebGPU, keyboard and mouse |
 | Language | English |
 

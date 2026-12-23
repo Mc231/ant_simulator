@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Forager screens</title>
+<style>
+:root{--ink:#f4f0e6;--dim:#d5cdbb;--amber:#f0b35a;--rust:#f08a6a;--panel:rgba(18,17,12,.80)}
+*{box-sizing:border-box;margin:0}
+body{height:100vh;overflow:hidden;color:var(--ink);font:500 18px/1.45 "Avenir Next","Segoe UI",system-ui,sans-serif;background:#0b0d09 center/cover}
+h1,h2{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;font-weight:500;letter-spacing:-.01em}
+.screen{display:none;position:absolute;inset:0}.on{display:block}
+/* HUD: corners only, the middle belongs to the picture */
+.store,.time,.energy,.prompt,.hint{position:absolute;background:var(--panel);padding:12px 18px;border-radius:4px}
+.store{left:32px;bottom:32px}.store b{font:500 34px/1 "Iowan Old Style",Palatino,Georgia,serif;font-variant-numeric:tabular-nums}
+.label{font-size:15px;color:var(--dim)}
+.time{right:32px;top:32px;text-align:right}.time b{font:500 28px/1.1 "Iowan Old Style",Palatino,Georgia,serif;font-variant-numeric:tabular-nums}
+.arc{display:block;margin:0 0 4px auto}
+.energy{right:32px;bottom:32px;width:260px}.bar{height:8px;margin-top:8px;background:rgba(244,240,230,.22);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--amber)}
+.low .bar i{background:var(--rust)}.low .label{color:var(--rust)}
+.prompt{left:50%;bottom:22%;transform:translateX(-50%)}
+.hint{left:32px;top:32px;max-width:400px}
+kbd{display:inline-block;min-width:30px;padding:1px 9px;border:1px solid rgba(244,240,230,.6);border-radius:4px;font:600 16px/1.5 inherit;font-family:inherit;text-align:center}
+/* Menus: a column on the left, picture still visible on the right */
+.menu{position:absolute;inset:0 auto 0 0;width:min(520px,45vw);padding:64px;background:linear-gradient(90deg,rgba(14,13,9,.92) 78%,rgba(14,13,9,0));display:flex;flex-direction:column;justify-content:center;gap:28px}
+.menu h1{font-size:84px;line-height:1}.menu h2{font-size:52px;line-height:1.05}
+.menu p{color:var(--dim);max-width:34ch}
+button{display:block;width:100%;max-width:300px;padding:13px 20px;margin-bottom:10px;border:1px solid rgba(244,240,230,.45);border-radius:4px;background:transparent;color:var(--ink);font:inherit;text-align:left}
+button.main{background:var(--amber);border-color:var(--amber);color:#1b1406;font-weight:600}
+button.focus{outline:3px solid var(--ink);outline-offset:3px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;color:var(--dim);font-size:16px}dl.n dd{color:var(--ink);font-variant-numeric:tabular-nums}dl dd{margin:0}
+.row{display:grid;grid-template-columns:1fr 190px;align-items:center;gap:16px;padding:10px 0;border-bottom:1px solid rgba(244,240,230,.16)}
+.seg{display:flex;border:1px solid rgba(244,240,230,.45);border-radius:4px;overflow:hidden;font-size:15px}.seg span{flex:1;text-align:center;padding:6px 0}.seg .sel{background:var(--ink);color:#15130d}
+input[type=range]{width:100%;accent-color:var(--amber)}.sw{justify-self:end}
+.centre{position:absolute;inset:0;background:#0b0d09;display:grid;place-content:center;gap:20px;text-align:left;max-width:none}.centre>div{width:480px}.centre h2{font-size:40px;margin-bottom:12px}.centre p{color:var(--dim);margin-bottom:24px}
+</style>
+<div class="screen" id="playing" data-bg="game">
+  <div class="hint"><kbd>Space</kbd> Hold on the way home to call your sisters</div>
+  <div class="time"><svg class="arc" width="92" height="34" viewBox="0 0 92 34" aria-hidden="true"><path d="M4 32A42 30 0 0 1 88 32" fill="none" stroke="#f4f0e6" stroke-opacity=".45" stroke-width="2"/><circle cx="66" cy="6.5" r="6" fill="#f0b35a"/></svg><b>4:12</b><div class="label">until dusk</div></div>
+  <div class="store"><b>12 / 30</b><div class="label">Food in the nest</div></div>
+  <div class="energy"><div class="label">Energy</div><div class="bar"><i style="width:68%"></i></div></div>
+  <div class="prompt"><kbd>E</kbd> Take food</div></div>
+<div class="screen" id="low" data-bg="side">
+  <div class="time"><svg class="arc" width="92" height="34" viewBox="0 0 92 34" aria-hidden="true"><path d="M4 32A42 30 0 0 1 88 32" fill="none" stroke="#f4f0e6" stroke-opacity=".45" stroke-width="2"/><circle cx="85" cy="24" r="6" fill="#f0b35a"/></svg><b>1:05</b><div class="label">until dusk</div></div>
+  <div class="store"><b>27 / 30</b><div class="label">Food in the nest</div></div>
+  <div class="energy low"><div class="label">Energy low. Return to the nest</div><div class="bar"><i style="width:16%"></i></div></div></div>
+<div class="screen" id="title" data-bg="hero"><div class="menu"><h1>Forager</h1><p>You are one ant. Bring 30 pieces of food home before dusk.</p><div><button class="main focus">Play</button><button>Settings</button></div>
+  <dl><dt><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt><dd>Walk</dd><dt><kbd>Shift</kbd></dt><dd>Run</dd><dt><kbd>E</kbd> / <kbd>Q</kbd></dt><dd>Take food / drop it</dd><dt><kbd>Space</kbd></dt><dd>Lay a scent trail</dd><dt><kbd>F</kbd></dt><dd>See scent</dd><dt>Mouse, wheel</dt><dd>Look, zoom</dd><dt><kbd>Esc</kbd></dt><dd>Pause</dd></dl></div></div>
+<div class="screen" id="paused" data-bg="game"><div class="menu"><h2>Paused</h2><div><button class="main focus">Resume</button><button>Settings</button><button>Restart</button></div></div></div>
+<div class="screen" id="lock" data-bg="game"><div class="menu"><h2>Paused</h2><p>Click to capture the mouse</p></div></div>
+<div class="screen" id="settings" data-bg="hero"><div class="menu"><h2>Settings</h2><div>
+  <div class="row"><span>Quality</span><div class="seg"><span>Low</span><span>Medium</span><span class="sel">High</span></div></div>
+  <div class="row"><span>Mouse sensitivity</span><input type="range" min=".2" max="3" step=".1" value="1"></div>
+  <div class="row"><span>Invert Y</span><div class="seg"><span class="sel">Off</span><span>On</span></div></div>
+  <div class="row"><span>Volume</span><input type="range" value="70"></div>
+  <div class="row"><span>Reduced motion</span><div class="seg"><span class="sel">Off</span><span>On</span></div></div></div><button class="main focus">Done</button></div></div>
+<div class="screen" id="won" data-bg="face"><div class="menu"><h2>The nest is full</h2><p>30 pieces home with 3:26 to spare.</p><dl class="n"><dt>Time</dt><dd>6:34</dd><dt>Carried by you</dt><dd>9</dd><dt>Carried by nestmates</dt><dd>21</dd></dl><button class="main focus">Play again</button></div></div>
+<div class="screen" id="lost" data-bg="side"><div class="menu"><h2>Dusk came first</h2><p>The nest closed with 24 of 30 pieces.</p><dl class="n"><dt>Time</dt><dd>10:00</dd><dt>Carried by you</dt><dd>6</dd><dt>Carried by nestmates</dt><dd>18</dd></dl><button class="main focus">Play again</button></div></div>
+<div class="screen" id="exhausted" data-bg="side"><div class="menu"><h2>Out of energy</h2><p>You collapsed on the trail with 11 of 30 pieces home. The nest restores energy.</p><dl class="n"><dt>Time</dt><dd>5:48</dd><dt>Carried by you</dt><dd>4</dd><dt>Carried by nestmates</dt><dd>7</dd></dl><button class="main focus">Play again</button></div></div>
+<div class="screen" id="loading"><div class="centre"><div><h2>Forager</h2><div class="label">Loading the forest floor, 64%</div><div class="bar"><i style="width:64%"></i></div></div></div></div>
+<div class="screen" id="failed"><div class="centre"><div><h2>Could not load the game files.</h2><p>Check your connection and try again.</p><button class="main focus">Retry</button></div></div></div>
+<div class="screen" id="reset"><div class="centre"><div><h2>Graphics were reset</h2><p>The graphics device stopped responding. Reload to start a new run.</p><button class="main focus">Reload</button></div></div></div>
+<div class="screen" id="unsupported"><div class="centre"><div><h2>This game needs WebGPU</h2><p>Please use a current desktop version of Chrome.</p></div></div></div>
+<script>const el=document.getElementById(location.hash.slice(1)||'title');el.classList.add('on');if(el.dataset.bg)document.body.style.backgroundImage=`url(look-${el.dataset.bg}.jpg)`</script></html>

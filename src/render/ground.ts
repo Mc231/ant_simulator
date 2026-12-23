@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { attribute, float, mix, mx_noise_float, mx_worley_noise_float, normalMap, positionWorld, texture, vec2, vec3 } from 'three/tsl';
+import { attribute, float, mix, normalMap, positionWorld, texture, vec2, vec3 } from 'three/tsl';
+import { micro } from './micro';
 import { noise2, smoothstep } from './noise';
 import { loadTexture, reliefNormal, type N } from './tsl-util';
 
@@ -48,7 +49,7 @@ export async function createGround(): Promise<Ground> {
     new THREE.Vector3(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)).normalize();
 
   // Vertices are packed tightly near the centre and spread out towards the edge.
-  const n = 760, pos = new Float32Array((n + 1) ** 2 * 3), nor = new Float32Array((n + 1) ** 2 * 3), blend = new Float32Array((n + 1) ** 2);
+  const n = 560, pos = new Float32Array((n + 1) ** 2 * 3), nor = new Float32Array((n + 1) ** 2 * 3), blend = new Float32Array((n + 1) ** 2);
   const warp = (i: number) => { const u = (i / n) * 2 - 1; return HALF * (0.13 * u + 0.87 * Math.sign(u) * Math.abs(u) ** 3.2); };
   for (let j = 0, k = 0; j <= n; j++) for (let i = 0; i <= n; i++, k++) {
     const x = warp(i), z = warp(j);
@@ -76,14 +77,14 @@ export async function createGround(): Promise<Ground> {
   const fine: N = texture(sd, uvF), armS: N = texture(sa, uvS), armL: N = texture(la, uvL);
   const grain = fine.rgb.dot(vec3(0.3, 0.6, 0.1)).div(0.09).clamp(0.35, 2.0);
   const albedo: N = mix((texture(sd, uvS) as N).rgb.mul(0.85), (texture(ld, uvL) as N).rgb.mul(1.25), k);
+  const mic: N = micro(positionWorld, 22);
   const m = new THREE.MeshStandardNodeMaterial();
-  m.colorNode = albedo.mul(mix(float(1), grain, 0.55)).mul((mx_worley_noise_float((positionWorld as N).mul(22)) as N).mul(-0.55).add(1.22));
+  m.colorNode = albedo.mul(mix(float(1), grain, 0.55)).mul(mic.r.mul(-0.55).add(1.22));
   const nm: N = mix((texture(sn, uvS) as N).rgb, (texture(ln, uvL) as N).rgb, k);
   const nf: N = (texture(sn, uvF) as N).rgb;
   m.normalNode = normalMap(vec3(nm.xy.add(nf.xy.sub(0.5).mul(0.9)), nm.z), vec2(1.1, 1.1)) as N;
   // Grains of 0.2-0.6 mm, finer than any scan.
-  const w: N = positionWorld;
-  const grains: N = mx_worley_noise_float(w.mul(22)).oneMinus().mul(0.010).add(mx_noise_float(w.mul(48)).mul(0.0035)).add(mx_noise_float(w.mul(9)).mul(0.012));
+  const grains: N = mic.r.oneMinus().mul(0.010).add(mic.b.mul(0.007)).add(mic.g.mul(0.018));
   m.normalNode = reliefNormal(grains, m.normalNode as N);
   const arm: N = mix(armS, armL, k);
   m.aoNode = arm.r;

@@ -1,7 +1,7 @@
-import { float, Fn, frameId, interleavedGradientNoise, Loop, screenCoordinate, screenSize, screenUV, vec2, vec4 } from 'three/tsl';
+import { float, Fn, frameId, mix, rtt, interleavedGradientNoise, Loop, screenCoordinate, screenSize, screenUV, vec2, vec4 } from 'three/tsl';
 import type { N } from './tsl-util';
 
-const TAPS = 44;
+const TAPS = 32;
 const GOLDEN = 2.39996323;
 
 /**
@@ -20,12 +20,14 @@ export function lensBlur(color: N, viewZ: (uv: N) => N, focus: N, range: N, aper
     const past: N = d.abs().sub(range).max(0);
     return d.sign().mul(past.div(z.max(0.05)).mul(aperture).min(maxRadius));
   };
-  return Fn(() => {
+  // Gathered at half resolution; alpha says how much of the blurred picture covers the sharp one.
+  const gathered: N = (rtt as N)(Fn(() => {
     const uv: N = screenUV;
     const aspect: N = (screenSize as N).y.div((screenSize as N).x);
     const cz: N = viewZ(uv).toVar(), cc: N = coc(cz).abs().toVar();
     const spin: N = (interleavedGradientNoise as N)((screenCoordinate as N).add((frameId as N).mod(64).toFloat().mul(5.588238))).mul(6.2831853).toVar();
     const sum: N = (vec4(color.sample(uv).rgb.min(24), 1) as N).div(cc.div(maxRadius).pow(2).mul(TAPS).max(1)).toVar();
+    const front: N = float(0).toVar();
     Loop(TAPS, ({ i }: N) => {
       const k: N = float(i).add(0.5).div(TAPS).sqrt();
       const a: N = float(i).mul(GOLDEN).add(spin);
@@ -37,7 +39,10 @@ export function lensBlur(color: N, viewZ: (uv: N) => N, focus: N, range: N, aper
       const reach: N = z.greaterThan(cz.add(range.mul(0.25))).select(sc.min(cc), sc);
       const w: N = reach.sub(r).div(maxRadius.mul(0.12)).add(0.5).clamp(0, 1).div(reach.div(maxRadius).pow(2).mul(TAPS).max(1));
       sum.addAssign((vec4(color.sample(p).rgb.min(24), 1) as N).mul(w));
+      front.addAssign(z.lessThan(cz.sub(range.mul(0.25))).select(w, 0));
     });
-    return vec4(sum.rgb.div(sum.a), 1);
-  })();
+    const own: N = cc.mul((screenSize as N).y).sub(0.4).div(1.2).clamp(0, 1);
+    return vec4(sum.rgb.div(sum.a), own.max(front.mul(1.5).clamp(0, 1)));
+  })(), null, null, { resolutionScale: 0.5 });
+  return mix(color, vec4(gathered.rgb, 1), gathered.a);
 }

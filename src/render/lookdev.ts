@@ -47,7 +47,7 @@ export async function startLookdev(params: URLSearchParams): Promise<void> {
   const sun = new THREE.DirectionalLight(new THREE.Color(1.0, 0.86, 0.68), Number(params.get('sun') ?? 9));
   const az = Number(params.get('az') ?? 0.9), el = THREE.MathUtils.degToRad(Number(params.get('el') ?? 33));
   sun.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(60);
-  sun.castShadow = true;
+  sun.castShadow = !params.has('noshadow');
   sun.shadow.mapSize.set(4096, 4096);
   Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 5, far: 120 });
   sun.shadow.bias = -0.0004;
@@ -76,7 +76,8 @@ export async function startLookdev(params: URLSearchParams): Promise<void> {
   aoPass.thickness.value = 0.4;
   aoPass.samples.value = 16;
   const beauty = pass(scene, camera);
-  beauty.contextNode = builtinAOContext((aoPass.getTextureNode() as N).sample(screenUV).r) as N;
+  if (!params.has('noao')) beauty.contextNode = builtinAOContext((aoPass.getTextureNode() as N).sample(screenUV).r) as N;
+  aoPass.resolutionScale = 0.5;
   const focus = uniform(2), range = uniform(1), aperture = uniform(Number(params.get('blur') ?? 0.055)), maxRadius = uniform(0.03);
   const near = uniform(camera.near), far = uniform(camera.far);
   const viewZ = (uv: N): N => (perspectiveDepthToViewZ(depth.sample(uv).r, near, far) as N).negate();
@@ -93,10 +94,17 @@ export async function startLookdev(params: URLSearchParams): Promise<void> {
     camera.updateProjectionMatrix();
   });
 
+  // Measuring aid: true cost per frame, one frame in flight at a time.
+  const device = (renderer.backend as unknown as { device: GPUDevice }).device, ms: number[] = [];
+  let busy = false;
+  const measure = params.has('gpu');
+
   const timer = new THREE.Timer();
   let frames = 0;
   const freeze = params.has('t');
   renderer.setAnimationLoop(() => {
+    if (busy) return;
+    const t0 = performance.now();
     timer.update();
     ant.update(freeze ? Number(params.get('t')) : timer.getElapsed());
     controls.update();
@@ -104,6 +112,15 @@ export async function startLookdev(params: URLSearchParams): Promise<void> {
     focus.value = d - 0.05;
     range.value = 0.22 + d * 0.10;
     pipeline.render();
+    if (measure && frames > 120 && ms.length < 300) {
+      busy = true;
+      void device.queue.onSubmittedWorkDone().then(() => {
+        busy = false;
+        if (ms.push(performance.now() - t0) < 300) return;
+        ms.sort((a, b) => a - b);
+        document.documentElement.dataset.gpu = `median ${ms[150].toFixed(1)} ms, 95% under ${ms[285].toFixed(1)} ms, slowest 1% ${((ms[297] + ms[298] + ms[299]) / 3).toFixed(1)} ms`;
+      });
+    }
     document.documentElement.dataset.frames = String(++frames);
   });
 }

@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
-import { attribute, float, mx_noise_float, mx_worley_noise_float, positionLocal, vec3 } from 'three/tsl';
+import { attribute, float, positionLocal, vec3 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Ground } from './ground';
+import { micro } from './micro';
 import { reliefNormal, type N } from './tsl-util';
 
 /** The model is in millimetres, the world in centimetres. */
@@ -18,20 +19,21 @@ function materials(): Record<string, THREE.Material> {
   const p: N = positionLocal;
   const cuticle = new THREE.MeshPhysicalNodeMaterial();
   const col: N = attribute('color', 'vec4');
-  const mottle: N = mx_noise_float(p.mul(3.1)).mul(0.22).add(mx_noise_float(p.mul(14)).mul(0.14)).add(1);
-  // Real cuticle is covered by a net of cells about 0.03 mm across.
-  const cells: N = mx_worley_noise_float(p.mul(30));
-  const dents: N = mx_noise_float(p.mul(7)).mul(0.005).add(mx_noise_float(p.mul(22)).mul(0.0035));
+  // Real cuticle is covered by a net of cells about 0.03 mm across; broader dents and colour drift sit on top.
+  const fine: N = micro(p, 46), broad: N = micro(p, 9);
+  const cells: N = fine.r;
+  const mottle: N = broad.g.sub(0.5).mul(0.5).add(broad.b.sub(0.5).mul(0.3)).add(1);
+  const dents: N = broad.g.mul(0.010).add(fine.g.mul(0.0022));
   cuticle.colorNode = col.rgb.mul(mottle).mul(cells.mul(0.35).add(0.78));
-  cuticle.normalNode = reliefNormal(cells.mul(0.0045).add(dents).mul(SCALE));
-  cuticle.roughnessNode = mx_noise_float(p.mul(5)).mul(0.10).add(0.40).add(cells.mul(0.10));
+  cuticle.normalNode = reliefNormal(cells.mul(0.0016).add(dents).mul(SCALE));
+  cuticle.roughnessNode = broad.g.sub(0.5).mul(0.22).add(0.40).add(cells.mul(0.10));
   cuticle.specularIntensity = 0.9;
   cuticle.sheen = 0.25;
   cuticle.sheenRoughness = 0.5;
   cuticle.sheenColor.setRGB(0.5, 0.36, 0.22);
 
   const eye = new THREE.MeshPhysicalNodeMaterial();
-  const facet: N = mx_worley_noise_float(p.mul(15));
+  const facet: N = micro(p, 15).r;
   eye.colorNode = vec3(0.010, 0.007, 0.006).add(vec3(0.03, 0.018, 0.012).mul(facet.oneMinus().clamp(0, 1).pow(3)));
   eye.normalNode = reliefNormal(facet.mul(facet).mul(-0.0016));
   eye.roughnessNode = float(0.22);

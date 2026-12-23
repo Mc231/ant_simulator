@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { float, instanceIndex, hash, mix, mx_noise_float, positionLocal, texture, uv, vec3 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptSimplifier } from 'meshoptimizer';
 import type { Ground } from './ground';
 import { noise2, rng } from './noise';
 import { reliefNormal, type N } from './tsl-util';
@@ -27,6 +28,14 @@ function translucent(src: THREE.MeshStandardMaterial | null, tint: N, strength: 
   m.thicknessPowerNode = float(3) as N;
   m.thicknessScaleNode = float(strength) as N;
   return m;
+}
+
+/** A lighter copy of a scan that keeps its texture coordinates. */
+function simplified(geo: THREE.BufferGeometry, triangles: number): THREE.BufferGeometry {
+  const [index] = MeshoptSimplifier.simplify(new Uint32Array(geo.index!.array), new Float32Array(geo.attributes.position.array), 3, triangles * 3, 0.2);
+  const g = geo.clone();
+  g.setIndex(new THREE.BufferAttribute(index, 1));
+  return g;
 }
 
 function scatter(geo: THREE.BufferGeometry, mat: THREE.Material, mats: THREE.Matrix4[]): THREE.InstancedMesh {
@@ -56,6 +65,7 @@ function strand(width: number, thick: number, bend: number, sides: number, rows:
 
 export async function createScenery(ground: Ground): Promise<THREE.Group> {
   const group = new THREE.Group();
+  await MeshoptSimplifier.ready;
   const [stone, branches, moss, bark, weed] = await Promise.all(['stone_01', 'dry_branches_medium_01', 'moss_01', 'bark_debris_01', 'weed_plant_02'].map(load));
   const rand = rng(11);
   const at = (x: number, z: number, sink: number, s: number | THREE.Vector3, q: THREE.Quaternion) =>
@@ -78,11 +88,11 @@ export async function createScenery(ground: Ground): Promise<THREE.Group> {
   put(meshNamed(bark, 'bark_debris_01_d'), at(-13, 3, 0.1, 24, euler(0, 1.9, 0)));
 
   // Stone chips from the same scan.
-  const chips: THREE.Matrix4[] = [];
-  for (let i = 0; i < 700; i++) {
+  const chips: THREE.Matrix4[] = [], pebbles: THREE.Matrix4[] = [];
+  for (let i = 0; i < 420; i++) {
     const r = 1.1 + 34 * rand() ** 1.6, a = rand() * 6.283, x = Math.cos(a) * r, z = Math.sin(a) * r;
     const s = 0.8 + 4.5 * rand() ** 5;
-    chips.push(at(x, z, s * 0.006, new THREE.Vector3(s, s * (0.7 + rand() * 0.8), s * (0.7 + rand() * 0.6)), euler(rand() * 6, rand() * 6, rand() * 6)));
+    (s > 1.8 ? pebbles : chips).push(at(x, z, s * 0.006, new THREE.Vector3(s, s * (0.7 + rand() * 0.8), s * (0.7 + rand() * 0.6)), euler(rand() * 6, rand() * 6, rand() * 6)));
   }
   const src = st.material as THREE.MeshStandardMaterial;
   const chipMat = new THREE.MeshStandardNodeMaterial({ normalMap: src.normalMap, roughnessMap: src.roughnessMap, aoMap: src.aoMap });
@@ -92,7 +102,7 @@ export async function createScenery(ground: Ground): Promise<THREE.Group> {
   const bigMat = new THREE.MeshStandardNodeMaterial({ normalMap: src.normalMap, roughnessMap: src.roughnessMap, aoMap: src.aoMap });
   bigMat.colorNode = mix(rock.rgb, vec3(grey).mul(vec3(1.0, 0.97, 0.88)), 0.85).mul(0.9);
   for (const o of group.children) if ((o as THREE.Mesh).geometry === st.geometry) (o as THREE.Mesh).material = bigMat;
-  group.add(scatter(st.geometry, chipMat, chips.slice(0, 420)));
+  group.add(scatter(simplified(st.geometry, 350), chipMat, chips), scatter(simplified(st.geometry, 2500), chipMat, pebbles));
 
   // Moss cushions.
   const mossSrc = (meshNamed(moss, 'moss_01_a_LOD0').material as THREE.MeshStandardMaterial);
