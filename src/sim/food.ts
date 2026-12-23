@@ -1,7 +1,7 @@
 import { DT, REACH, type FoodKind, type SourceDef } from './config';
 import type { Vec3 } from './vec';
 
-export interface Source extends SourceDef { y: number; left: number; /** Ticks since it became empty. */ empty: number }
+export interface Source extends SourceDef { y: number; left: number; /** Ticks since it became empty. */ empty: number; /** Does not grow back. */ once?: boolean }
 export interface Piece extends Vec3 { id: number; kind: FoodKind }
 
 const dist = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -20,6 +20,15 @@ export class Food {
     this.sources = defs.map((d) => ({ ...d, y: heightOf(d), left: d.units, empty: 0 }));
   }
 
+  /** A source that is there only once, such as a dead enemy. */
+  add(d: SourceDef, y: number): Source {
+    const s: Source = { ...d, y, left: d.units, empty: 0, once: true };
+    this.sources.push(s);
+    return s;
+  }
+
+  remove(s: Source): void { s.left = 0; this.sources.splice(this.sources.indexOf(s), 1); }
+
   /** Takes one unit if there is one. */
   take(s: Source): boolean {
     if (s.left <= 0) return false;
@@ -35,6 +44,7 @@ export class Food {
   /** Empty sources grow back while the player is away. */
   step(player: Vec3): void {
     for (const s of this.sources) {
+      if (s.once) continue;
       if (s.left > 0) { s.empty = 0; continue; }
       if (++s.empty >= REFILL && Math.hypot(s.x - player.x, s.z - player.z) > AWAY) s.left = s.units;
     }

@@ -2,11 +2,15 @@ import type { Body } from '../game/session';
 import type { Hit, World } from './locomotion';
 import { add, scale, vec, type Vec3 } from './vec';
 import { DT, type Layout } from './config';
+import { makeStem, type Stem } from './stems';
 
 /** Moves on a flat floor without turning or ramps. */
 export class FlatBody implements Body {
   position: Vec3;
   speed = 0;
+  heading: Vec3 = { x: 1, y: 0, z: 0 };
+  stem: Stem | null = null;
+  falling = false;
   constructor(x = 0, z = 0) { this.position = { x, y: 0, z }; }
   place(p: Vec3): void { this.position = p; }
   step(move: Vec3, maxSpeed: number): void {
@@ -40,3 +44,8 @@ export class Boxes implements World {
 }
 export const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): Box => ({ min: vec(x0, y0, z0), max: vec(x1, y1, z1) });
 export const FLOOR = box(-200, -10, -200, 200, 0, 200);
+/** A straight blade of grass, 10 long. */
+export const grass = (x: number, z: number, height = 10): Stem => {
+  const n = 9, at = Array.from({ length: n }, (_, i) => vec(x, (i / (n - 1)) * height, z));
+  return makeStem(at, vec(1, 0, 0), at.map(() => 0.15), at.map(() => 0.02));
+};

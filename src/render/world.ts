@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { LAYOUT, type FoodKind, type SourceDef } from '../sim/config';
+import { HALF, LAYOUT, type FoodKind, type SourceDef } from '../sim/config';
 import type { Source } from '../sim/food';
 import { Nest } from '../sim/nest';
 import { makeStem, type Stem } from '../sim/stems';
@@ -23,6 +23,8 @@ export interface GameWorld {
   solids: THREE.Mesh[];
   /** Blades of grass near a place, to climb on. */
   stems(x: number, z: number): Stem[];
+  /** Every blade of the area, always in the same order. */
+  blades(): Stem[];
   heightOf(d: SourceDef): number;
   /** Shows how much is left of the food. */
   showFood(sources: readonly Source[]): void;
@@ -185,13 +187,21 @@ export async function createWorld(): Promise<GameWorld> {
     const s = new THREE.Vector3().setFromMatrixScale(m), us = Array.from({ length: ROWS + 1 }, (_, i) => i / ROWS);
     return makeStem(us.map((u) => { const p = strandAt(BLADE.bend, u).applyMatrix4(m); return vec(p.x, p.y, p.z); }), norm(vec(m.elements[0], m.elements[1], m.elements[2])), us.map((u) => BLADE.width * BLADE.taper(u) * s.x), us.map((u) => BLADE.thick * BLADE.taper(u) * s.z));
   };
+  const tuft = (i: number, j: number): Stem[] => {
+    const key = `${i},${j}`;
+    let t = tufts.get(key);
+    if (!t) tufts.set(key, t = grass.pieces(i, j)[0].filter((m) => m !== null).map(bladeOf));
+    return t;
+  };
+  const blades = (): Stem[] => {
+    const all: Stem[] = [], n = Math.ceil(HALF / TUFT);
+    for (let j = -n; j < n; j++) for (let i = -n; i < n; i++) all.push(...tuft(i, j));
+    return all;
+  };
   const stems = (x: number, z: number): Stem[] => {
     const found: Stem[] = [];
     for (let j = Math.floor((z - 1) / TUFT); j <= Math.floor((z + 1) / TUFT); j++) for (let i = Math.floor((x - 1) / TUFT); i <= Math.floor((x + 1) / TUFT); i++) {
-      const key = `${i},${j}`;
-      let t = tufts.get(key);
-      if (!t) tufts.set(key, t = grass.pieces(i, j)[0].filter((m) => m !== null).map(bladeOf));
-      found.push(...t);
+      found.push(...tuft(i, j));
     }
     return found;
   };
@@ -203,5 +213,5 @@ export async function createWorld(): Promise<GameWorld> {
     // A few cells per frame, one kind at a time, so that walking never stutters.
     for (let i = 0; i < fields.length; i++) if (fields[(turn + i) % fields.length].update(x, z, 3)) { turn = (turn + i + 1) % fields.length; break; }
   };
-  return { group, below, showStore, nest, terrain, solids, stems, heightOf, showFood, update };
+  return { group, below, showStore, nest, terrain, solids, stems, blades, heightOf, showFood, update };
 }

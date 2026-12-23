@@ -8,7 +8,10 @@ import { Colony } from '../sim/nestmates';
 import { Rng } from '../sim/rng';
 import { ScentField, ScentLayer } from '../sim/scent';
 import { Store } from '../sim/store';
-import type { Vec3 } from '../sim/vec';
+import { Combat, headOf, targetOf, type Clear } from '../sim/combat';
+import type { Stem } from '../sim/stems';
+import { Ticks, type Tick } from '../sim/tick';
+import { norm, UP, vec, type Vec3 } from '../sim/vec';
 
 export interface PlayerInput {
   /** Wanted direction in the world, length 0 to 1. */
@@ -16,12 +19,17 @@ export interface PlayerInput {
   sprint: boolean; bite: boolean; drop: boolean; scent: boolean;
   /** Grab a blade of grass, or let go of it. */
   climb?: boolean;
+  /** Acid key held, call for help pressed, and where the player looks. */
+  acid?: boolean; alarm?: boolean; aim?: Vec3;
 }
 export const NO_INPUT: PlayerInput = { move: { x: 0, y: 0, z: 0 }, sprint: false, bite: false, drop: false, scent: false };
 
 /** The moving body, supplied by the locomotion code. */
 export interface Body {
   position: Vec3; speed: number;
+  heading?: Vec3; up?: Vec3; falling?: boolean;
+  /** The blade of grass it holds. */
+  stem?: Stem | null;
   step(move: Vec3, maxSpeed: number): void;
   /** Grabs a blade of grass or lets go. */
   climb?(): void;
@@ -31,18 +39,24 @@ export interface Body {
   place(p: Vec3): void;
 }
 
-export type GameEvent = 'bite' | 'pickup' | 'drop' | 'deliver' | 'nestmate-deliver' | 'eat' | 'die' | 'takeover' | 'ended';
+export type GameEvent = 'bite' | 'pickup' | 'drop' | 'deliver' | 'nestmate-deliver' | 'eat' | 'die' | 'takeover' | 'ended'
+  | 'strike' | 'clank' | 'spray' | 'alarm' | 'attached' | 'shaken' | 'tick-dead';
 /** Short answers to a key press that could not do anything. */
-export type Notice = 'empty' | 'full' | null;
+export type Notice = 'empty' | 'full' | 'loaded' | 'no-acid' | null;
 
 export const WALK = 5, SPRINT = 9, CARRY_FACTOR = 0.7;
 const DYING = Math.round(2.5 / DT), NOTICE = Math.round(2 / DT), EARLY = 600;
+const RIDDEN = 0.75, RIDE_DAMAGE = 3, CALL = Math.round(15 / DT);
 
 export interface SessionOptions {
   seed: number; body: Body; layout?: Layout; heightOf?: (d: SourceDef) => number; home?: HomeField;
   nest?: Nest;
   /** Height of the soil. */
   soil?: (x: number, z: number) => number;
+  /** Every blade of grass in the area; ticks live on some of them. */
+  blades?: readonly Stem[];
+  /** Whether nothing solid lies between two points. */
+  clear?: Clear;
 }
 
 /** One session of the game, advanced in ticks of 1/30 s. It goes on until the colony has died out. */
@@ -67,10 +81,22 @@ export class Session {
   readonly colony: Colony;
   readonly body: Body;
   readonly nest?: Nest;
+  /** The ticks. */
+  readonly enemy: Ticks;
+  combat = new Combat();
+  /** Ticks until help can be called again. */
+  callWait = 0;
   events: GameEvent[] = [];
   private readonly layer = new ScentLayer(0.6);
   private readonly soil: (x: number, z: number) => number;
+  private readonly clear: Clear;
   private held = false;
+  /** The bite key went to an enemy and does nothing else until it is let go. */
+  private fought = false;
+  private acidHeld = false;
+  private sprinting = 0;
+  private onBlade = false;
+  private offBlade = false;
   private noticeLeft = 0;
 
   constructor(o: SessionOptions) {
@@ -80,6 +106,9 @@ export class Session {
     this.soil = o.soil ?? (() => 0);
     this.food = new Food(layout.sources, o.heightOf);
     this.colony = new Colony(o.home ?? new HomeField(layout.obstacles), this.scent, this.food, new Rng(o.seed), this.soil);
+    this.clear = o.clear ?? (() => true);
+    const home = this.colony.home;
+    this.enemy = new Ticks(o.blades ?? [], { soil: this.soil, blocked: (x, z) => home.isBlocked(x, z) }, this.food, new Rng(o.seed + 1));
     this.inside = isInside(this.depth);
   }
 
@@ -88,6 +117,10 @@ export class Session {
   get ants(): number { return this.colony.alive + (this.dying || this.ended ? 0 : 1); }
   private get depth(): number { const p = this.body.position; return this.nest ? this.soil(p.x, p.z) - p.y : 0; }
   get atStore(): boolean { return this.inside && !!this.nest?.inStore(this.body.position); }
+  get heading(): Vec3 { return this.body.heading ?? vec(1, 0, 0); }
+  private get head(): Vec3 { return headOf(this.body.position, this.heading); }
+  /** The enemy that a bite would hit. */
+  get target(): Tick | null { return this.dying ? null : targetOf(this.enemy.all, this.head, this.heading, this.clear); }
   get prompt(): Prompt | 'eat' { return this.mandibles.prompt ?? (this.atStore && !this.mandibles.carrying && this.energy.value <= HUNGRY && this.store.total ? 'eat' : null); }
 
   tick(wish: PlayerInput): void {
@@ -97,9 +130,18 @@ export class Session {
     const input = this.dying ? NO_INPUT : wish;
     const moving = Math.hypot(input.move.x, input.move.y, input.move.z) > 0;
     const sprint = moving && input.sprint && !this.energy.tired;
+    this.call(input);
+    const ridden = this.enemy.attached !== null;
     if (input.climb) this.body.climb?.();
-    this.body.step(input.move, (sprint ? SPRINT : WALK) * (this.mandibles.carrying ? CARRY_FACTOR : 1));
+    this.body.step(input.move, (sprint ? SPRINT : WALK) * (this.mandibles.carrying ? CARRY_FACTOR : 1) * (ridden ? RIDDEN : 1));
     this.inside = isInside(this.depth, this.inside);
+    this.sprinting = sprint ? this.sprinting + 1 : 0;
+    if (this.onBlade && !this.body.stem && this.body.falling) this.offBlade = true;
+    const landed = this.offBlade && !this.body.falling;
+    if (landed || this.body.stem) this.offBlade = false;
+    this.onBlade = !!this.body.stem;
+    if (!this.dying) this.fight(input);
+    this.enemies(landed, ridden);
 
     if (!this.dying) this.hands(input, moving);
     this.food.step(this.body.position);
@@ -112,16 +154,51 @@ export class Session {
     const p = this.body.position;
     if (!input.scent) this.layer.stop();
     else if (Math.abs(p.x) <= HALF && Math.abs(p.z) <= HALF && this.layer.lay(this.scent, p.x, p.z)) this.playerDeposits++;
+    this.colony.enemies = this.enemy.all;
     this.colony.step();
     for (const k of this.colony.delivered) { this.store.add(k); this.events.push('nestmate-deliver'); }
     this.scent.step();
     this.fate();
   }
 
+  /** Calls nestmates for help. */
+  private call(input: PlayerInput): void {
+    if (this.callWait > 0) this.callWait--;
+    if (!input.alarm || this.callWait > 0 || this.inside) return;
+    this.callWait = CALL;
+    this.colony.alarm(this.body.position);
+    this.events.push('alarm');
+  }
+
+  /** Bite and acid of the player. */
+  private fight(input: PlayerInput): void {
+    const { combat } = this, all = this.enemy.all, loaded = this.mandibles.carrying !== null, target = this.target;
+    if (loaded) { combat.cancel(); if (input.bite && !this.held && target) this.say('loaded'); }
+    if (!input.bite) this.fought = false;
+    else if (target || combat.biting) this.fought = true;
+    combat.stepBite(input.bite && !loaded, all, this.head, this.heading, this.clear);
+    if (combat.struck) this.events.push(combat.struck === 'soft' ? 'strike' : 'clank');
+    const pressed = !!input.acid && !this.acidHeld;
+    this.acidHeld = !!input.acid;
+    if (combat.stepAcid(pressed, this.inside, all, this.head, norm(input.aim ?? this.heading), this.clear)) this.events.push('spray');
+    else if (pressed && !combat.sprays) this.say('no-acid');
+  }
+
+  private enemies(landed: boolean, ridden: boolean): void {
+    const b = this.body, stem = b.stem ?? null;
+    const died = this.enemy.step({ position: b.position, heading: this.heading, up: b.up ?? UP, stem, onGround: !stem && !b.falling && !this.inside, inside: this.inside, alive: !this.dying, landed, sprinting: this.sprinting }, this.colony.ants);
+    for (let i = 0; i < died.length; i++) this.events.push('tick-dead');
+    const rides = this.enemy.attached !== null;
+    if (rides && !ridden) { this.events.push('attached'); this.sprinting = 0; }
+    if (!rides && ridden && !this.dying) this.events.push('shaken');
+    if (rides) this.health.lose(RIDE_DAMAGE * DT);
+  }
+
   /** Biting, picking up, dropping, delivering and eating. */
-  private hands(input: PlayerInput, moving: boolean): void {
+  private hands(wish: PlayerInput, moving: boolean): void {
+    const input = this.fought ? { ...wish, bite: false } : wish;
     const p = this.body.position, had = this.mandibles.carrying, loose = this.food.loose.length, pressed = input.bite && !this.held;
-    this.held = input.bite;
+    this.held = wish.bite;
     const free = !had && !this.mandibles.prompt;
     this.mandibles.step(this.food, p, { bite: input.bite, drop: input.drop, moving });
     const has = this.mandibles.carrying;
@@ -154,6 +231,7 @@ export class Session {
       if (this.seconds <= EARLY) this.deathsEarly++;
       if (this.mandibles.carrying) this.food.drop(this.body.position, this.mandibles.carrying);
       this.mandibles.reset();
+      this.combat.cancel();
       this.notice = null;
       this.body.release?.();
       this.events.push('die');
@@ -164,7 +242,9 @@ export class Session {
     if (!this.colony.giveUp()) { this.ended = true; this.events.push('ended'); return; }
     this.energy = new Energy();
     this.health = new Health();
-    this.held = false;
+    this.combat = new Combat();
+    this.held = this.fought = false;
+    this.sprinting = 0;
     this.body.place(this.nest?.at('G') ?? { x: 0, y: 0, z: 0 });
     this.inside = isInside(this.depth);
     this.events.push('takeover');
@@ -178,6 +258,7 @@ export class Session {
     [this.ticks, p.x, p.y, p.z, this.energy.value, this.health.value, this.store.total, this.dying, cellOf(p.x, p.z)].forEach(add);
     for (const a of this.colony.ants) { add(a.x); add(a.z); add(a.heading); }
     for (const s of this.food.sources) add(s.left);
+    for (const t of this.enemy.all) { add(t.position.x); add(t.position.y); add(t.position.z); add(t.health); }
     this.scent.cells.forEach(add);
     return (h >>> 0).toString(16);
   }

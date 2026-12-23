@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
-import { Gait, type Frame } from '../sim/gait';
+import { Gait, LEGS, type Frame } from '../sim/gait';
 import { STANCE } from '../sim/locomotion';
 import type { Nestmate } from '../sim/nestmates';
-import { lerp, norm, vec, type Vec3 } from '../sim/vec';
+import { add, cross, lerp, norm, scale, vec, type Vec3 } from '../sim/vec';
 import { createAnt } from './ant';
 import type { Surface } from './ground';
 import { simplified } from './scenery';
@@ -49,7 +49,7 @@ export async function createSisters(ground: Surface, ants: readonly Nestmate[], 
   });
   const head = puppet.root.getObjectByName('head')!, grip = new THREE.Matrix4().compose(new THREE.Vector3(0, -0.32, -2.55), new THREE.Quaternion(), new THREE.Vector3(10, 10, 10)), held = new THREE.Matrix4();
 
-  const hidden = (a: Nestmate) => a.state === 'idle' || a.state === 'resting' || a.state === 'dead';
+  const hidden = (a: Nestmate) => a.state === 'idle' || a.state === 'resting' || (a.state === 'dead' && !(a.body && a.time < 600));
   const place = (x: number, z: number): Vec3 => vec(x, soft(x, z) + STANCE, z);
   const plant = (p: Vec3): Vec3 => vec(p.x, soft(p.x, p.z) + 0.004, p.z);
   const slope = (x: number, z: number): Vec3 => norm(vec(soft(x - 0.3, z) - soft(x + 0.3, z), 0.6, soft(x, z - 0.3) - soft(x, z + 0.3)));
@@ -70,6 +70,14 @@ export async function createSisters(ground: Surface, ants: readonly Nestmate[], 
   const draw = (dt: number, alpha: number, eye: Vec3, time: number) => {
     const n = [0, 0];
     const pieces = [0, 0, 0];
+    const show = (a: Nestmate, w: Walker, far: number) => {
+      puppet.root.scale.setScalar(0.1 * w.seen);
+      puppet.root.updateMatrixWorld(true);
+      const level = far < NEAR ? 0 : 1, k = n[level]++;
+      for (const { im, part } of levels[level]) im.setMatrixAt(k, part.matrixWorld);
+      if (a.carrying) { const kind = KINDS.indexOf(a.carrying); food[kind].setMatrixAt(pieces[kind]++, held.multiplyMatrices(head.matrixWorld, grip)); }
+      puppet.root.scale.setScalar(0.1);
+    };
     ants.forEach((a, i) => {
       const w = walkers[i];
       if (hidden(a)) { w.seen = 0; return; }
@@ -81,14 +89,19 @@ export async function createSisters(ground: Surface, ants: readonly Nestmate[], 
       const speed = (Math.hypot(w.to.x - w.from.x, w.to.z - w.from.z)) * 30, heading = facing(w.headFrom + (w.headTo - w.headFrom) * alpha, w.up);
       const frame: Frame = { position: place(p.x, p.z), up: w.up, heading, speed };
       w.gait.update(dt, frame);
+      if (a.state === 'dead') {
+        // Rolls onto its side and draws its legs in.
+        const k = Math.min(1, a.time / 12), roll = 2.2 * k, right = cross(heading, w.up), up = norm(add(scale(w.up, Math.cos(roll)), right, Math.sin(roll)));
+        frame.up = up; frame.speed = 0;
+        frame.position = add(frame.position, w.up, -0.05 * k);
+        const across = cross(heading, up), feet = Object.fromEntries(LEGS.map((l) => { const h = puppet.home[l], c = 1 - 0.55 * k; return [l, add(add(add(frame.position, across, h.x * c), up, h.y * (1 - 0.3 * k)), heading, h.z * c)]; })) as typeof w.gait.feet;
+        puppet.drive({ time: 0, frame, feet });
+        show(a, w, far);
+        return;
+      }
       const s = a.source, feel = s && a.state === 'biting' ? vec(s.x, soft(s.x, s.z) + 0.3, s.z) : undefined;
-      puppet.drive({ time: time + i * 1.7, frame, feet: w.gait.feet, feel, bite: a.state === 'biting' });
-      puppet.root.scale.setScalar(0.1 * w.seen);
-      puppet.root.updateMatrixWorld(true);
-      const level = far < NEAR ? 0 : 1, k = n[level]++;
-      for (const { im, part } of levels[level]) im.setMatrixAt(k, part.matrixWorld);
-      if (a.carrying) { const kind = KINDS.indexOf(a.carrying); food[kind].setMatrixAt(pieces[kind]++, held.multiplyMatrices(head.matrixWorld, grip)); }
-      puppet.root.scale.setScalar(0.1);
+      puppet.drive({ time: time + i * 1.7, frame, feet: w.gait.feet, feel, bite: a.state === 'biting' || (a.state === 'helping' && a.struck > 18) });
+      show(a, w, far);
     });
     levels.forEach((l, i) => { for (const { im } of l) { im.count = n[i]; im.instanceMatrix.needsUpdate = true; } });
     food.forEach((im, i) => { im.count = pieces[i]; im.instanceMatrix.needsUpdate = true; });

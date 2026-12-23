@@ -208,8 +208,12 @@ Everything else stays in force.
 - **Hint** `tick`, once ever, stored with the other hints in `ant.hints`: "Ticks are armoured. Spray acid (right mouse button) to turn
   one over. R calls for help". It appears when a tick is first within 6 and is done when a tick dies or after 20 s on screen.
   It does not wait its turn behind the first-run hints: it covers them while it shows. The state message covers both.
-- Losing 1 or more health within 0.3 s darkens the edge of the picture for 0.3 s; with reduced motion it stays an even, still
-  darkening. The camera never shakes.
+- The edge of the picture is dark red while a tick is attached and while the player dies, with a slow pulse; with reduced motion it
+  is still. The camera never shakes. (As built: a tick takes 3 per second, so the planned "1 health within 0.3 s" never came true.)
+- **As built, added after the first play-through:** "You smell a tick in the grass above you" within 5 of a waiting tick, which is hard
+  to see against the sky; red crosses for ticks on the mini map; the target's health in the prompt; a word for every blow ("Hit!",
+  "Armour. Get behind it or use acid"); a small aiming dot in first person. A tick killed on its back stays on its back. Blades whose
+  root stands in an obstacle carry no ticks.
 
 ## 6. Keys
 

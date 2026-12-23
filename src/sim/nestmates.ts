@@ -2,9 +2,10 @@ import { cellCentre, DT, HALF, NEST_RADIUS, REACH, type FoodKind, type Vec2 } fr
 import type { HomeField } from './flow';
 import type { Food, Source } from './food';
 import type { Rng } from './rng';
+import type { Tick } from './tick';
 import { ScentLayer, TRAIL_THRESHOLD, type ScentField } from './scent';
 
-export type State = 'idle' | 'searching' | 'following' | 'lost' | 'biting' | 'returning' | 'resting' | 'dead';
+export type State = 'idle' | 'searching' | 'following' | 'lost' | 'biting' | 'returning' | 'resting' | 'helping' | 'dead';
 
 export interface Nestmate extends Vec2 {
   state: State;
@@ -16,6 +17,11 @@ export interface Nestmate extends Vec2 {
   noScent: number;
   source: Source | null;
   layer: ScentLayer;
+  health: number;
+  /** Died in a fight and still lies there. */
+  body: boolean;
+  /** Has just bitten, for the picture. */
+  struck: number;
 }
 
 export const COUNT = 40;
@@ -25,6 +31,9 @@ const TURN = 2 * Math.PI * DT, WANDER = ((40 * Math.PI) / 180) * Math.sqrt(DT);
 const secs = (s: number) => Math.round(s / DT);
 const LOSE = secs(5), LOST_MIN = secs(2), BITE = secs(2), REST = secs(3), RECRUIT = secs(1.5);
 const PERSONAL = 0.8;
+/** Helpers: how many, how far they hear, and how they fight. */
+const CALLED = 6, AT_LEAST = 3, HEARS = 25, HELP_SPEED = 6, HELP = secs(20), WAIT = secs(3), AROUND = 6, CLOSE = 0.6, STAND = 1, HELP_BITE = secs(1), HELP_DAMAGE = 4;
+const CALLABLE: readonly State[] = ['searching', 'following', 'lost', 'returning'];
 
 const wrap = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
@@ -33,13 +42,17 @@ export class Colony {
   deliveries = 0;
   /** What came in during the last tick. */
   delivered: FoodKind[] = [];
+  /** Who the helpers fight. */
+  enemies: readonly Tick[] = [];
+  private alarmAt: Vec2 = { x: 0, z: 0 };
+  private alarmTime = 0;
   private clock = 0;
   private readonly entrance: number[] = [];
 
-  constructor(private readonly home: HomeField, private readonly scent: ScentField, private readonly food: Food, private readonly rng: Rng, private readonly heightAt: (x: number, z: number) => number = () => 0) {
+  constructor(readonly home: HomeField, private readonly scent: ScentField, private readonly food: Food, private readonly rng: Rng, private readonly heightAt: (x: number, z: number) => number = () => 0) {
     this.ants = Array.from({ length: COUNT }, (_, i) => {
       const out = i < 10, a = (i / 10) * 2 * Math.PI;
-      return { state: out ? 'searching' : 'idle', x: out ? 8 * Math.cos(a) : 0, z: out ? 8 * Math.sin(a) : 0, heading: a, carrying: null, time: 0, noScent: 0, source: null, layer: new ScentLayer(0.15) };
+      return { state: out ? 'searching' : 'idle', x: out ? 8 * Math.cos(a) : 0, z: out ? 8 * Math.sin(a) : 0, heading: a, carrying: null, time: 0, noScent: 0, source: null, layer: new ScentLayer(0.15), health: 20, body: false, struck: 0 };
     });
     home.dist.forEach((d, c) => { if (d >= 4 && d <= 6) this.entrance.push(c); });
   }
@@ -57,8 +70,33 @@ export class Colony {
     return true;
   }
 
+  /** Calls nestmates to a place. @returns how many come */
+  alarm(p: Vec2): number {
+    for (const a of this.ants) if (a.state === 'helping') this.enter(a, 'lost');
+    this.alarmAt = { x: p.x, z: p.z };
+    this.alarmTime = 0;
+    const far = (a: Vec2) => Math.hypot(a.x - p.x, a.z - p.z);
+    const called = this.ants.filter((a) => CALLABLE.includes(a.state) && !a.carrying && far(a) <= HEARS).sort((a, b) => far(a) - far(b)).slice(0, CALLED);
+    const way = Math.atan2(p.z, p.x);
+    for (const a of this.ants) {
+      if (called.length >= AT_LEAST) break;
+      if (a.state !== 'idle') continue;
+      a.heading = way + (called.length - 1) * 0.35;
+      a.x = Math.cos(a.heading) * NEST_RADIUS; a.z = Math.sin(a.heading) * NEST_RADIUS;
+      called.push(a);
+    }
+    for (const a of called) { this.enter(a, 'helping'); a.struck = 0; }
+    return called.length;
+  }
+
   step(): void {
     this.delivered = [];
+    this.alarmTime++;
+    for (const a of this.ants) if (a.health <= 0 && a.state !== 'dead') {
+      if (a.carrying) this.food.drop({ x: a.x, y: this.heightAt(a.x, a.z), z: a.z }, a.carrying);
+      a.carrying = null; a.body = true;
+      this.enter(a, 'dead');
+    }
     for (const a of this.ants) { a.time++; this[a.state](a); }
     if (++this.clock % RECRUIT === 0) this.recruit();
   }
@@ -147,10 +185,35 @@ export class Colony {
     this.walk(a, a.carrying ? CARRY_SPEED : SPEED);
   }
 
+  /** Runs to the alarm and fights what is there. */
+  protected helping(a: Nestmate): void {
+    if (this.alarmTime >= HELP) { this.enter(a, 'lost'); return; }
+    if (a.struck > 0) a.struck--;
+    let foe: Tick | null = null, least = Infinity;
+    for (const t of this.enemies) {
+      const d = Math.hypot(t.position.x - a.x, t.position.z - a.z);
+      if (t.onGround && d < least && Math.hypot(t.position.x - this.alarmAt.x, t.position.z - this.alarmAt.z) <= AROUND) { foe = t; least = d; }
+    }
+    const goal = foe ? foe.position : this.alarmAt, d = Math.hypot(goal.x - a.x, goal.z - a.z);
+    if (d > (foe ? CLOSE : STAND)) {
+      a.noScent = 0;
+      this.turnTo(a, { x: goal.x - a.x, z: goal.z - a.z }, 3);
+      this.walk(a, Math.min(HELP_SPEED, d / DT));
+      return;
+    }
+    this.turnTo(a, { x: goal.x - a.x, z: goal.z - a.z });
+    // `noScent` counts the time spent waiting here.
+    if (!foe) { if (++a.noScent >= WAIT) this.enter(a, 'lost'); return; }
+    a.noScent = 0;
+    if (a.struck > 0) return;
+    a.struck = HELP_BITE;
+    foe.bitten({ x: a.x, y: foe.position.y, z: a.z }, HELP_DAMAGE, true);
+  }
+
   protected resting(a: Nestmate): void { if (a.time >= REST) this.enter(a, 'idle'); }
 
-  private turnTo(a: Nestmate, d: Vec2): void {
-    a.heading += Math.max(-TURN, Math.min(TURN, wrap(Math.atan2(d.z, d.x) - a.heading)));
+  private turnTo(a: Nestmate, d: Vec2, times = 1): void {
+    a.heading += Math.max(-TURN * times, Math.min(TURN * times, wrap(Math.atan2(d.z, d.x) - a.heading)));
   }
 
   /** One step ahead, round obstacles and past other ants. */

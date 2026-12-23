@@ -3,6 +3,8 @@ import { cellOf } from '../sim/config';
 import { FlatBody, OPEN } from '../sim/fixtures';
 import { FixedClock } from './clock';
 import { Nest } from '../sim/nest';
+import { grass } from '../sim/fixtures';
+import { UP, vec } from '../sim/vec';
 import { NO_INPUT, Session, type PlayerInput } from './session';
 
 const make = (x = 0, z = 0) => new Session({ seed: 1, body: new FlatBody(x, z), layout: OPEN });
@@ -80,3 +82,22 @@ it('has a fingerprint that depends on the seed and the inputs', () => {
   const play = (seed: number, input: PlayerInput) => { const r = new Session({ seed, body: new FlatBody(), layout: OPEN }); ticks(r, 60, input); return r.hash(); };
   expect(play(1, NO_INPUT)).toBe(play(1, NO_INPUT)); expect(play(2, NO_INPUT)).not.toBe(play(1, NO_INPUT)); expect(play(1, go(1))).not.toBe(play(1, NO_INPUT));
 });
+
+describe('fighting', () => {
+  /** The player at (50, 0) looking along +x, and one tick on the ground. */
+  const duel = (x: number, z = 0) => { const r = new Session({ seed: 1, body: new FlatBody(50, 0), layout: OPEN, blades: [grass(-60, -60)] }), t = r.enemy.all[0]; Object.assign(t, { state: 'crawling', position: vec(x, 0.1, z), heading: vec(1, 0, 0), up: UP }); return { r, t }; };
+  const E = { ...NO_INPUT, bite: true };
+  it('bites the enemy before anything else, until the key is let go', () => {
+    const { r, t } = duel(50.9); r.food.drop(vec(50, 0, 0), 'seed'); expect(r.target).toBe(t); ticks(r, 9, E); expect(t.health).toBeLessThan(40); expect(r.events.some((e) => e === 'strike' || e === 'clank')).toBe(true); t.state = 'dead'; ticks(r, 30, E); expect(r.mandibles.carrying).toBeNull(); r.tick(NO_INPUT); r.tick(E); expect(r.mandibles.carrying).toBe('seed');
+  });
+  it('cannot bite with its mandibles full', () => { const { r, t } = duel(50.9); r.mandibles.carrying = 'seed'; r.tick(E); expect(r.notice).toBe('loaded'); ticks(r, 10, E); expect(t.health).toBe(40); });
+  it('sprays once per press, along the view', () => { const { r, t } = duel(52); const a = { ...NO_INPUT, acid: true, aim: vec(2, 0, 0) }; r.tick(a); expect(r.events).toContain('spray'); expect(t.state).toBe('flipped'); ticks(r, 40, a); expect(r.combat.sprays).toBe(2); for (let i = 0; i < 2; i++) { ticks(r, 16); r.tick(a); } ticks(r, 16); r.tick(a); expect(r.notice).toBe('no-acid'); });
+  it('is slowed and hurt by a tick on its back, and shakes it off by sprinting', () => {
+    const { r, t } = duel(49.7); r.tick(NO_INPUT); expect(r.events).toContain('attached'); ticks(r, 29); expect(r.health.value).toBeCloseTo(97); r.tick(go(1)); expect(r.body.speed).toBeCloseTo(3.75); ticks(r, 45, go(1, 0, { sprint: true })); expect(t.state).toBe('flipped'); expect(r.events).toContain('shaken'); expect(r.enemy.attached).toBeNull();
+  });
+  it('shakes it off by letting go of a blade', () => { const { r, t } = duel(49.7), b = r.body as FlatBody; r.tick(NO_INPUT); b.stem = grass(50, 0); r.tick(NO_INPUT); b.stem = null; b.falling = true; r.tick(NO_INPUT); expect(t.state).toBe('attached'); b.falling = false; r.tick(NO_INPUT); expect(t.state).toBe('flipped'); });
+  it('dies of it: the tick drops off, and the next ant has a full tank', () => { const { r, t } = duel(49.7); r.tick(NO_INPUT); r.combat.sprays = 0; r.health.value = 0.05; r.tick(NO_INPUT); expect(r.events).toContain('die'); expect(r.target).toBeNull(); r.tick(NO_INPUT); expect(t.state).toBe('crawling'); ticks(r, 75); expect(r.combat.sprays).toBe(3); expect(r.health.value).toBe(100); });
+  it('calls for help once in 15 s, and not from inside', () => { const { r } = duel(80), R = { ...NO_INPUT, alarm: true }; r.tick(R); expect(r.events).toContain('alarm'); expect(r.colony.ants.filter((a) => a.state === 'helping').length).toBeGreaterThanOrEqual(3); ticks(r, 449, R); expect(r.events).not.toContain('alarm'); r.tick(R); expect(r.events).toContain('alarm'); const n = inStore(); n.tick(R); expect(n.events).toEqual([]); });
+  it('counts the dead and lets the player take the meat', () => { const { r, t } = duel(50.9); t.health = 1; ticks(r, 9, E); expect(r.events).toContain('tick-dead'); expect(r.enemy.killed).toBe(1); ticks(r, 3); expect(r.prompt).toBe('take'); ticks(r, 30, E); expect(r.mandibles.carrying).toBe('meat'); });
+});
+
