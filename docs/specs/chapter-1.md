@@ -55,6 +55,8 @@ characters give the reason, and a boss ends the chapter. The chapter takes 20 to
 - When Orsa lays she leans forward, lifts her gaster and a wave runs down it (2.2 s). The eggs grow in at their place in N. Tilly carries an egg of her own, which is only part of the picture and is not counted.
 - Read-out: "Young 2" after the ants in the status line, and "A new ant is born" for 3 s.
 
+**As built (Orsa's body, slice 2):** `sim/queen.ts` holds where she looks and her capsule; `Session` gives it to the body (`Body.avoid`), `Locomotion` slides along it. Whoever is inside comes out at up to 1.5 units/s and never gets deeper. The ring of the caretakers in Q is wider (0.73 of the room instead of 0.65).
+
 ## 4. Digging
 
 - Room D starts as today with half axes 1.4. Quest M2 widens it in 3 stages, after 4, 8 and 12 loads, to 1.9 × 1.4 × 1.9, 2.4 × 1.5 × 2.4 and 3.0 × 1.6 × 2.8 around the same centre.
@@ -194,6 +196,32 @@ After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, a
 ### 9.3 Figures
 - **Progress** is: a quest changes its state, its count or its step, or an ant is born. `gapS` runs in playing time since the last progress and is saved; `longestGapS` is the largest value it has reached, including the one that is running. Pages and hidden tabs do not count as playing time.
 - `ant.chapter`: `{ version: 1, data: { chapterDone, playS, longestGapS, sideDone, births, deaths } }`, a copy for reading only, written after every successful save **from that save** and never read by the game. When M4 becomes `done`, the values are frozen into `end` of `ant.save` in the same write; `chapterDone` is true exactly when `end` is there; keeping on playing does not change them. New colony starts it again. Nothing leaves the computer.
+
+### 9.4 As built (slice 2)
+
+**Save (`game/save.ts`)**
+- In it now: `seed`, `playS`, `gapS`, `longestGapS`, `store`, `nestmates`, `brood`, `eggTimer`, `energy`, `health`, `sources`, `counters`. **Not yet:** `quests`, `m1Units`, `loads`, `s2`, `s1Step`, `s1TickDead`, `end`, `counters.chapterSeen`, and their repair rules. Each slice adds its fields to `SaveData`, `repair` and `snapshot` with the defaults of §9.2; the version stays 1, and saves written now load. Until M2 exists the brood is cut to 4 places.
+- `eggTimer` is one number for two clocks: while the safety net is needed the time it has waited, otherwise the time since the last paid egg. Ages of the young are whole seconds, so a reload takes less than a second from each.
+- `counters.deaths` counts nestmates and ants of the player. `longestGapS` is at least `gapS`. A source that has food has `empty` 0. The random numbers go on from `seed` + `playS` in ticks, + 1 for the ticks, + 2 for the caretakers.
+- `Store`: while more than 60 units are there, a gap on the pile is filled with fruit, then seed, then meat, no longer in the order in which they came in. Otherwise nothing changed.
+- `Autosave` decides when. A birth or death that happens while saving is not allowed is saved as soon as it is. After a failed write it tries again 30 s later. The same broken text is not copied twice.
+- **For the boss:** call `Session.startBattle()` inside the tick before the fight: that tick is still saved, from the next one on nothing is, until `endBattle()`. The start screen then shows its text by itself.
+- `ant.chapter`: `chapterDone` false and `sideDone` 0 until there are quests; progress is so far only a birth.
+- A write of 60 ants takes 0.6 ms at most (836 bytes).
+
+**Pages (`src/ui`)**
+- New colony after a question does not delete the old save; the first save of the new colony replaces it (30 s, `Esc`, or closing the page). Its seed is random. The question also comes when a game stands in memory only.
+- Died out: `Enter` (or `Esc`) deletes the save and leads to the start screen, without Continue.
+- Behind the first page stands the saved colony, or the new one, seen from beside a searching nestmate; behind `Esc` what the player saw. The simulation stands still.
+- `Esc` is noticed as a key and as the loss of the mouse; within 0.25 s after the start screen has opened it does not close it again. Losing the mouse in another way, such as changing windows, opens the start screen too.
+- "The colony is saved" is told once per browser, stored in `ant.hints`. When this happens on leaving play, it stands on the start screen.
+- Settings: automatic camera, mouse sensitivity, invert, reduced motion. Quality is stored but changes nothing yet, and there is no sound, so neither is shown.
+- Failed files give the message with **Retry** (loads the page again); there are no silent retries. The bar counts files, not bytes. A lost graphics card saves and offers **Reload**.
+- `?play` starts a new colony with seed 1 at once and neither reads nor writes a save.
+
+**Still missing:** the quest line in Continue, the hint about the queen after New colony, `Tab` for quests, chapter page, dialogue, companion and boss texts (with their slices); the designed read-out in play with a sure contrast on bright ground (F-08).
+
+**Tests:** `save.test.ts` covers Q11, `queen.test.ts` Q17, as far as the systems exist. `e2e/menu.spec.ts` and `e2e/save.spec.ts` cover the parts of Q13 and Q14 about the start screen, question, reload, broken and blocked storage.
 
 ## 10. Architecture
 

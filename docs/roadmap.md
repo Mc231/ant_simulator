@@ -6,7 +6,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 
 | Id | What | State | Spec |
 |---|---|---|---|
-| F-03 | Saving and the main menu in a simple form: Continue, New colony, Settings, keys | being built | [chapter-1](specs/chapter-1.md) §9, slice 2 |
+| B-06 | Growth: slower brood; helpers carry home the meat you throw down | being built | [decision 11](decisions.md), [chapter-1](specs/chapter-1.md) §3 |
 
 ## Next: chapter 1, "The Hungry Queen" (approved)
 
@@ -27,6 +27,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | Darkness in the nest, how hard ticks are | Play a while, say what is too much |
 | Smoothness | Set the screen to 60 Hz first (System Settings, Displays); it was at 30 Hz, which limits every program |
 | F-02 Queen Orsa, nurse Tilly, eggs and young | Go down into the nest, follow the map to Queen and Nursery. Bring meat from the beetle: she lays, after 100 s a new ant is born. [Pictures](pictures/f-02-nest-lives.jpg) |
+| F-03 Saving and main menu | Start the game, play, press Esc, close the page, open it again and press Continue. By hand only: click to look with the mouse, then Esc and Continue. [Pictures](pictures/f-03-menu.jpg) |
 | Vision | Read [vision](vision.md), correct what is wrong |
 
 ## Later (wanted, no approved spec yet)
@@ -58,7 +59,6 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | B-02 | Files are 185 MB; goal 120 MB | medium, needed for F-11 |
 | B-03 | Scent signs and the guiding line on `F` do not work in the nest yet | medium |
 | B-04 | View rolls a lot when walking over stones with the automatic camera | small |
-| B-06 | Growth: slower brood, helpers fetch dropped meat ([decision 11](decisions.md)). Built after F-03, before F-04 | **next** |
 | B-07 | One frame in twenty takes 16 to 17 ms in the queen's room and the nursery (goal 16.6); it was so before the characters came in, cause unknown | small |
 | B-05 | Code of the nest and the fighting has had no independent review yet | medium, in F-08 at the latest |
 
@@ -75,6 +75,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | Automatic camera | 2026-12-23 |
 | F-01 Forest runs faster: a frame costs 11.5 instead of 17 ms, running gives 141 instead of 93 pictures a second (without the limit of the screen) | 2026-12-23 |
 | F-02 The nest lives: queen, nurse, brood, caretakers; the colony grows | 2026-12-24 |
+| F-03 Saving, simple main menu, settings; the queen has a solid body; browser tests with real keys | 2026-12-24 |
 
 ## How to use it
 

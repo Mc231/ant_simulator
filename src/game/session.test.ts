@@ -26,7 +26,7 @@ describe('store', () => {
   it('feeds a hungry ant, one unit per press', () => {
     const r = inStore(); expect(press(r)).toEqual([]); expect(r.notice).toBe('full'); expect(r.prompt).toBeNull(); ticks(r, 60); expect(r.notice).toBeNull();
     r.energy.value = 20; expect(r.prompt).toBe('eat'); ticks(r, 20, { ...NO_INPUT, bite: true }); expect(r.store.total).toBe(4); expect(r.energy.value).toBeCloseTo(69.9, 1);
-    r.tick(NO_INPUT); r.store.units.length = 0; expect(press(r)).toEqual([]); expect(r.notice).toBe('empty');
+    r.tick(NO_INPUT); while (r.store.take()); expect(press(r)).toEqual([]); expect(r.notice).toBe('empty');
   });
   it('picks up a piece on the floor before eating', () => { const r = inStore(); r.energy.value = 20; r.food.drop(store, 'meat'); expect(press(r)).toEqual(['pickup', 'deliver']); expect(r.energy.value).toBeLessThan(21); });
 });

@@ -48,6 +48,8 @@ const wrap = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 export class Colony {
   readonly ants: Nestmate[];
   deliveries = 0;
+  /** Nestmates that have died so far. */
+  losses = 0;
   /** What came in during the last tick. */
   delivered: FoodKind[] = [];
   /** Who the helpers fight. */
@@ -109,7 +111,7 @@ export class Colony {
     this.alarmTime++;
     for (const a of this.ants) if (a.health <= 0 && lives(a)) {
       if (a.carrying) this.food.drop({ x: a.x, y: this.heightAt(a.x, a.z), z: a.z }, a.carrying);
-      a.carrying = null; a.body = true;
+      a.carrying = null; a.body = true; this.losses++;
       this.enter(a, 'dead');
     }
     for (const a of this.ants) { a.time++; this[a.state](a); }

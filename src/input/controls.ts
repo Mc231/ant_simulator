@@ -13,9 +13,16 @@ export class Controls {
   private called = false;
   private sprayed = false;
   private button = false;
+  private on = false;
+  /** Esc was pressed in play, or the browser took the mouse back, which is all it tells of an Esc while it held it. */
+  onLeave: () => void = () => { /* nobody asked yet */ };
 
   constructor(private readonly view: HTMLElement) {
     addEventListener('keydown', (e) => {
+      if (!this.on) return;
+      if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) this.onLeave(); return; }
+      // It would move the focus out of the picture.
+      if (e.code === 'Tab') e.preventDefault();
       if (e.code === 'KeyQ' && !e.repeat) this.dropped = true;
       if (e.code === 'KeyC' && !e.repeat) this.climbed = true;
       if (e.code === 'KeyR' && !e.repeat) this.called = true;
@@ -26,16 +33,34 @@ export class Controls {
       this.keys.add(e.code);
     });
     addEventListener('keyup', (e) => { this.keys.delete(e.code); });
-    addEventListener('blur', () => { this.keys.clear(); this.button = false; });
+    addEventListener('blur', () => { this.clear(); });
+    document.addEventListener('pointerlockchange', () => {
+      if (!this.on && this.locked) document.exitPointerLock();
+      else if (this.on && !this.locked) this.onLeave();
+    });
     view.addEventListener('contextmenu', (e) => { e.preventDefault(); });
-    addEventListener('mousedown', (e) => { if (e.button === 2) this.button = this.sprayed = true; });
+    addEventListener('mousedown', (e) => { if (this.on && e.button === 2) this.button = this.sprayed = true; });
     addEventListener('mouseup', (e) => { if (e.button === 2) this.button = false; });
-    view.addEventListener('click', () => { void view.requestPointerLock(); });
+    view.addEventListener('click', () => { if (this.on) void this.lock(); });
     addEventListener('mousemove', (e) => { if (this.locked) { this.dx += e.movementX; this.dy += e.movementY; } });
-    view.addEventListener('wheel', (e) => { e.preventDefault(); this.wheel += e.deltaY; }, { passive: false });
+    view.addEventListener('wheel', (e) => { e.preventDefault(); if (this.on) this.wheel += e.deltaY; }, { passive: false });
   }
 
   get locked(): boolean { return document.pointerLockElement === this.view; }
+
+  /** Whether keys and mouse steer the ant. Off while a page is open. */
+  get active(): boolean { return this.on; }
+  set active(on: boolean) { this.on = on; this.clear(); if (!on && this.locked) document.exitPointerLock(); }
+
+  /** Asks for the mouse. The browser refuses without a key or click just before, and shortly after an Esc. */
+  async lock(): Promise<boolean> { try { await this.view.requestPointerLock(); return true; } catch { return false; } }
+
+  /** Forgets everything held or pressed. */
+  private clear(): void {
+    this.keys.clear();
+    this.dx = this.dy = this.wheel = 0;
+    this.button = this.dropped = this.switched = this.toggled = this.climbed = this.called = this.sprayed = false;
+  }
 
   private down(...codes: string[]): number { return codes.some((c) => this.keys.has(c)) ? 1 : 0; }
 

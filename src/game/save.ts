@@ -1,0 +1,150 @@
+import { DT, LAYOUT, type FoodKind } from '../sim/config';
+import { COUNT } from '../sim/nestmates';
+import { KINDS, pileOf, PILE } from '../sim/store';
+import type { Session } from './session';
+
+/** What is kept of a colony (chapter-1 §9.2). Later parts of the game add their fields here with a default for older saves. */
+export interface SaveData {
+  seed: number;
+  /** Seconds played, since the last progress, and the longest time without any. */
+  playS: number; gapS: number; longestGapS: number;
+  /** Counts, and the kinds that lie on the visible pile in their order. */
+  store: Record<FoodKind, number> & { pile: FoodKind[] };
+  nestmates: number;
+  /** Whole seconds, oldest first. */
+  brood: { age: number }[];
+  /** Seconds since the queen last laid, or that the safety net has waited. */
+  eggTimer: number; energy: number; health: number;
+  sources: Record<string, { left: number; empty: number }>;
+  /** `deaths` counts nestmates and ants of the player. */
+  counters: { births: number; deaths: number; playerDeliveries: number; nestmateDeliveries: number; ticksKilled: number; ticksKilledWithHelp: number };
+}
+
+export const SAVE_KEY = 'ant.save', CHAPTER_KEY = 'ant.chapter', BROKEN_KEYS = ['ant.save.broken', 'ant.save.broken2'] as const;
+const VERSION = 1, LONG = 1e7, RIPE = 100, EMPTY = 3600, MOST = 2 ** 53 - 1, PLACES = 4;
+
+type Fields = Record<string, unknown>;
+const isObject = (v: unknown): v is Fields => typeof v === 'object' && v !== null && !Array.isArray(v);
+const fields = (v: unknown): Fields => (isObject(v) ? v : {});
+const isNumber = (v: unknown): v is number => typeof v === 'number' && !Number.isNaN(v);
+/** Brought into the range; what is no number gets the default. */
+const real = (v: unknown, lo: number, hi: number, or: number) => (isNumber(v) ? Math.min(hi, Math.max(lo, v)) : or);
+const whole = (v: unknown, lo: number, hi: number, or: number) => Math.floor(real(v, lo, hi, or));
+
+/** Makes valid data of whatever was read. @returns null if nothing can be made of it */
+export function repair(v: unknown): SaveData | null {
+  if (!isObject(v) || !isNumber(v.nestmates)) return null;
+  const nestmates = whole(v.nestmates, 0, COUNT, 0), gapS = real(v.gapS, 0, LONG, 0);
+  const store = fields(v.store), counts = { fruit: whole(store.fruit, 0, MOST, 0), seed: whole(store.seed, 0, MOST, 0), meat: whole(store.meat, 0, MOST, 0) };
+  const pile = (Array.isArray(store.pile) ? store.pile : []).slice(0, PILE).filter((k): k is FoodKind => KINDS.includes(k as FoodKind));
+  const ages = (Array.isArray(v.brood) ? v.brood : []).map((y: unknown) => fields(y).age).filter(isNumber).map((a) => whole(a, 0, RIPE, 0)).sort((a, b) => b - a);
+  const sources = fields(v.sources), counters = fields(v.counters), n = (k: string) => whole(counters[k], 0, MOST, 0);
+  return {
+    seed: whole(v.seed, 0, 2 ** 32 - 1, 1),
+    playS: real(v.playS, 0, LONG, 0), gapS, longestGapS: Math.max(gapS, real(v.longestGapS, 0, LONG, 0)),
+    store: { ...counts, pile: pileOf(counts, pile) },
+    nestmates,
+    brood: ages.slice(0, Math.min(PLACES, COUNT - nestmates)).map((age) => ({ age })),
+    eggTimer: real(v.eggTimer, 0, 30, 0), energy: real(v.energy, 0, 100, 100), health: real(v.health, 20, 100, 100),
+    sources: Object.fromEntries(LAYOUT.sources.map(({ id, units }) => {
+      const s = fields(sources[id]), left = whole(s.left, 0, units, units);
+      return [id, { left, empty: left ? 0 : whole(s.empty, 0, EMPTY, 0) }];
+    })),
+    counters: { births: n('births'), deaths: n('deaths'), playerDeliveries: n('playerDeliveries'), nestmateDeliveries: n('nestmateDeliveries'), ticksKilled: n('ticksKilled'), ticksKilledWithHelp: n('ticksKilledWithHelp') },
+  };
+}
+
+/** What is to be kept of a running game. */
+export function snapshot(run: Session): SaveData {
+  const { store, colony, brood, enemy } = run;
+  return repair({
+    seed: run.seed, playS: run.seconds, gapS: run.gap * DT, longestGapS: run.longestGap * DT,
+    store: { fruit: store.count('fruit'), seed: store.count('seed'), meat: store.count('meat'), pile: store.shown },
+    nestmates: colony.alive, brood: brood.ages.map((age) => ({ age })), eggTimer: brood.timer(run.ants), energy: run.energy.value, health: run.health.value,
+    sources: Object.fromEntries(run.food.sources.map((s) => [s.id, { left: s.left, empty: s.empty }])),
+    counters: { births: run.births, deaths: run.lost, playerDeliveries: run.playerDeliveries, nestmateDeliveries: colony.deliveries, ticksKilled: enemy.killed, ticksKilledWithHelp: enemy.killedWithHelp },
+  } satisfies { [K in keyof SaveData]: unknown })!;
+}
+
+export type Reading = { kind: 'none' } | { kind: 'colony'; data: SaveData }
+  /** Not readable. `kept`: a copy of it exists, so that it may be replaced. */
+  | { kind: 'broken'; kept: boolean };
+type Shelf = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+/** The one saved colony. */
+export class SaveBook {
+  /** What is there must not be replaced: it could not be read, and no copy could be made. */
+  private guarded = false;
+
+  /** @param shelf null if there is no storage */
+  constructor(private readonly shelf: Shelf | null) {}
+
+  read(): Reading {
+    let text: string | null;
+    this.guarded = false;
+    try { text = this.shelf?.getItem(SAVE_KEY) ?? null; } catch { return { kind: 'none' }; }
+    if (text === null) return { kind: 'none' };
+    try {
+      const v: unknown = JSON.parse(text), data = isObject(v) && v.version === VERSION ? repair(v.data) : null;
+      if (data) return { kind: 'colony', data };
+    } catch { /* no JSON */ }
+    this.guarded = !this.copy(text);
+    return { kind: 'broken', kept: !this.guarded };
+  }
+
+  /** The second copy may be replaced, the first never. The same text is not copied twice. */
+  private copy(text: string): boolean {
+    try {
+      const [first, second] = BROKEN_KEYS, there = this.shelf!.getItem(first);
+      if (there === text) return true;
+      const key = there === null ? first : second;
+      this.shelf!.setItem(key, text);
+      return this.shelf!.getItem(key) === text;
+    } catch { return false; }
+  }
+
+  /** The player agreed to lose the save that can neither be read nor copied. */
+  giveUp(): void { this.guarded = false; }
+
+  /** @returns whether it is written; otherwise the old save is as it was */
+  write(data: SaveData): boolean {
+    if (!this.shelf || this.guarded) return false;
+    try { this.shelf.setItem(SAVE_KEY, JSON.stringify({ version: VERSION, data })); } catch { return false; }
+    // Only a copy for reading; the next save makes up for one that fails. The end of the chapter and side quests come with the quests.
+    const { playS, longestGapS, counters: { births, deaths } } = data;
+    try { this.shelf.setItem(CHAPTER_KEY, JSON.stringify({ version: VERSION, data: { chapterDone: false, playS, longestGapS, sideDone: 0, births, deaths } })); } catch { /* see above */ }
+    return true;
+  }
+
+  /** The colony has died out. */
+  clear(): void { try { this.shelf?.removeItem(SAVE_KEY); } catch { /* blocked: there is nothing to delete */ } }
+}
+
+/** Ticks between two saves when nothing happens. */
+const EVERY = Math.round(30 / DT);
+
+/** Decides when a running game is saved. */
+export class Autosave {
+  private last: number;
+  private known: number;
+  private due = false;
+
+  constructor(private readonly book: Pick<SaveBook, 'write'>, private readonly run: Session) { this.last = run.ticks; this.known = this.turns; }
+
+  private get turns(): number { return this.run.births + this.run.lost; }
+
+  /** After every tick. @returns whether it could be saved, or null if it was not the time for it */
+  step(): boolean | null {
+    const { run } = this;
+    if (this.turns !== this.known || run.battle === 'coming') this.due = true;
+    return this.due || run.ticks - this.last >= EVERY ? this.now() : null;
+  }
+
+  /** Saves at once, where that is allowed: when the page is hidden, or play is left. */
+  now(): boolean | null {
+    const { run } = this;
+    if (!run.savable || (run.ticks === this.last && !this.due)) return null;
+    this.last = run.ticks; this.known = this.turns; this.due = false;
+    return this.book.write(snapshot(run));
+  }
+}

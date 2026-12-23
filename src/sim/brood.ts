@@ -24,6 +24,8 @@ export interface BroodEvent { kind: 'laid' | 'hatched' | 'born'; id: number; sta
 
 const secs = (s: number) => Math.round(s / DT);
 const LASTS: Record<Stage, number> = { egg: secs(30), larva: secs(40), cocoon: secs(30) };
+/** Age at the beginning of each stage, and at which a cocoon is ripe. */
+const BEFORE: Record<Stage, number> = { egg: 0, larva: LASTS.egg, cocoon: LASTS.egg + LASTS.larva }, RIPE = BEFORE.cocoon + LASTS.cocoon;
 const RHYTHM = secs(15), FREE = secs(30), FEW = 5;
 /** Ants, the player's included, and brood together. */
 export const MOST = 60;
@@ -72,7 +74,7 @@ export class Brood {
     }
     if (this.laying) this.rested++;
     if (this.rested >= RHYTHM && this.room(ants) && this.store.payEgg()) { this.lay(); this.rested = 0; }
-    this.needed = ants < FEW && !this.young.length && !this.store.affords ? this.needed + 1 : 0;
+    this.needed = this.starves(ants) ? this.needed + 1 : 0;
     if (this.needed >= FREE) { this.lay(); this.needed = 0; }
   }
 
@@ -90,7 +92,11 @@ export class Brood {
     return !!y;
   }
 
-  private get free(): number { const n = this.second ? this.places.length : NURSERY.length; return this.places.findIndex((_, i) => i < n && !this.young.some((y) => y.place === i)); }
+  /** Whether only a free egg can save the colony. */
+  private starves(ants: number): boolean { return ants < FEW && !this.young.length && !this.store.affords; }
+  /** How many young there are places for now. */
+  get size(): number { return this.second ? this.places.length : NURSERY.length; }
+  private get free(): number { const n = this.size; return this.places.findIndex((_, i) => i < n && !this.young.some((y) => y.place === i)); }
   private room(ants: number): boolean { return this.free >= 0 && ants + this.young.length < MOST; }
   private lay(): void {
     const place = this.free, y: Young = { id: this.nextId++, stage: 'egg', time: 0, progress: 0, place, at: this.places[place] };
@@ -99,6 +105,23 @@ export class Brood {
   }
   private leave(y: Young): void { this.young.splice(this.young.indexOf(y), 1); this.tell('born', y); }
   private tell(kind: BroodEvent['kind'], y: Young): void { this.events.push({ kind, id: y.id, stage: y.stage, at: y.at }); }
+
+  /** Age of the young in whole seconds, oldest first. One that waits in its cocoon does not get older. */
+  get ages(): number[] { return this.young.map((y) => Math.floor(Math.min(y.time + BEFORE[y.stage], RIPE) * DT + 1e-9)).sort((a, b) => b - a); }
+  /** Seconds the queen has rested since she last laid for food; while the safety net is needed, those that it has waited. @param ants as for `step` */
+  timer(ants: number): number { return (this.starves(ants) ? this.needed : Math.min(this.rested, RHYTHM)) * DT; }
+
+  /** Goes on from what `ages` and `timer` gave. @param ants living ants, the player's included */
+  restore(ages: readonly number[], timer: number, ants: number): void {
+    this.young.length = 0;
+    ages.slice(0, this.size).forEach((s, place) => {
+      const age = Math.min(secs(s), RIPE), stage: Stage = age < BEFORE.larva ? 'egg' : age < BEFORE.cocoon ? 'larva' : 'cocoon', time = age - BEFORE[stage];
+      this.young.push({ id: this.nextId++, stage, time, progress: time / LASTS[stage], place, at: this.places[place] });
+    });
+    const net = this.starves(ants);
+    this.needed = net ? Math.min(secs(timer), FREE - 1) : 0;
+    this.rested = net ? RHYTHM : Math.min(secs(timer), RHYTHM);
+  }
 
   /** Numbers that decide what happens next, for the fingerprint of the session. */
   get state(): number[] { return [this.rested, this.needed, +this.laying, +this.second, ...this.young.flatMap((y) => [y.id, STAGES.indexOf(y.stage), y.time, y.place])]; }

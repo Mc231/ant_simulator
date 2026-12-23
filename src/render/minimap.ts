@@ -10,17 +10,17 @@ const FOOD: Record<FoodKind, { colour: string; name: string }> = { fruit: { colo
 const INK = '#f6f1e4', WAY = '#ffd45e';
 
 /** The round map in the corner, drawn on a small canvas of its own over the game. */
-export function createMinimap(run: Session, nest: Nest): { update(dt: number, ahead: Vec3, up: Vec3): void } {
+export function createMinimap(game: () => Session, nest: Nest, parent: HTMLElement): { update(dt: number, ahead: Vec3, up: Vec3): void } {
   const canvas = document.createElement('canvas'), g = canvas.getContext('2d')!, view = new MapView(), k = 1.4 * Math.min(2, devicePixelRatio || 1);
   canvas.width = canvas.height = SIZE * k;
   canvas.style.cssText = `position:fixed;right:20px;top:16px;width:clamp(200px,27vh,350px);height:auto;aspect-ratio:1;pointer-events:none`;
   canvas.dataset.testid = 'minimap';
   canvas.setAttribute('role', 'img');
-  document.body.append(canvas);
+  parent.append(canvas);
   let wait = 0;
 
   const draw = () => {
-    const p = run.body.position, inside = run.inside, range = inside ? RANGE.nest : RANGE.out;
+    const run = game(), p = run.body.position, inside = run.inside, range = inside ? RANGE.nest : RANGE.out;
     const at = (q: Vec2) => { const m = view.project(q, p, range); return { x: m.x * R, y: m.y * R }; };
     const disc = (x: number, y: number, r: number, fill: string) => { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = fill; g.fill(); };
     const line = (points: readonly Vec2[], colour: string, width: number) => { g.beginPath(); for (const q of points) { const m = at(q); g.lineTo(m.x, m.y); } g.strokeStyle = colour; g.lineWidth = width; g.stroke(); };

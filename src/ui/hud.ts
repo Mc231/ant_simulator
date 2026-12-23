@@ -1,0 +1,62 @@
+import type { Session } from '../game/session';
+import type { Locomotion } from '../sim/locomotion';
+import { HEALTH } from '../sim/tick';
+import { h } from './dom';
+import { DYING, ENDED, HINT, MESSAGE, NOTICE, PROMPT, WARNING } from './texts';
+
+const SHORT = 0.7, LONG = 3, HINTED = 10;
+
+/** What is written over the picture in play. Plain until the designed one is built. */
+export class Hud {
+  readonly root = h('div', { class: 'ui hud hidden' });
+  private readonly status = this.line('status');
+  private readonly prompt = this.line('prompt');
+  private readonly warning = this.line('warning');
+  private readonly blow = this.line('blow');
+  private readonly words = this.line('message');
+  private readonly hint = this.line('hint', HINT);
+  private readonly edge = h('div', { class: 'edge' });
+  private readonly dot = h('div', { class: 'dot' });
+  /** For screen readers; it stays there while pages are open. */
+  private readonly live = h('p', { class: 'sr', role: 'status', 'aria-live': 'polite', testid: 'live' });
+  private blowLeft = 0;
+  private wordsLeft = 0;
+  private hintLeft = HINTED;
+  private hurt = 0;
+
+  constructor() {
+    this.root.prepend(this.edge, this.dot);
+    document.body.append(this.root, h('div', { class: 'ui', role: 'presentation' }, this.live));
+    this.live.parentElement!.style.pointerEvents = 'none';
+  }
+
+  private line(name: string, text = ''): HTMLElement { const p = h('p', { class: name, testid: name }, text); this.root.append(p); return p; }
+
+  set shown(on: boolean) { this.root.classList.toggle('hidden', !on); }
+
+  /** A short word on what the player just did. */
+  flash(text: string, bright = true): void { this.blow.textContent = text; this.blow.style.color = bright ? 'var(--amber)' : '#d6d0c0'; this.blowLeft = SHORT; }
+  /** Something that happened to the colony. */
+  tell(text: keyof typeof MESSAGE | { text: string }): void { this.words.textContent = this.live.textContent = typeof text === 'string' ? MESSAGE[text] : text.text; this.wordsLeft = LONG; }
+
+  /** What rarely changes; a few times a second are enough. */
+  read(run: Session, walk: Locomotion, lurks: boolean, ticksHint: boolean): void {
+    const put = (e: HTMLElement, s: string) => { if (e.textContent !== s) e.textContent = s; }, loaded = run.mandibles.carrying, foe = run.target;
+    put(this.status, `Health ${Math.ceil(run.health.value)}   Energy ${Math.round(run.energy.value)}   Food in the nest ${run.store.total}   Ants ${run.ants}   Young ${run.brood.young.length}   Acid ${run.combat.sprays}`);
+    put(this.warning, run.enemy.attached && !run.dying ? WARNING.ridden : lurks ? WARNING.lurks : ticksHint ? WARNING.ticks : '');
+    const near = Math.hypot(walk.position.x, walk.position.z) < 6;
+    const answer = foe && !loaded ? PROMPT.enemy(Math.ceil((foe.health / HEALTH) * 100)) : run.prompt ? PROMPT[run.prompt] : walk.stem ? PROMPT.letGo : walk.within ? PROMPT.climb : loaded && !run.inside && near ? PROMPT.carry : '';
+    put(this.prompt, run.ended ? ENDED(Math.floor(run.seconds / 60), run.playerDeliveries + run.colony.deliveries) : run.dying ? DYING : run.notice ? NOTICE[run.notice] : answer);
+  }
+
+  /** Every picture. @param fed a tick feeds on the player @param aims shows the dot to aim with */
+  draw(dt: number, time: number, fed: boolean, aims: boolean, still: boolean): void {
+    this.blowLeft -= dt; this.wordsLeft -= dt; this.hintLeft -= dt;
+    this.blow.style.opacity = String(Math.max(0, Math.min(1, this.blowLeft * 4)));
+    this.words.style.opacity = String(Math.max(0, Math.min(1, this.wordsLeft * 4)));
+    this.hint.classList.toggle('hidden', this.hintLeft <= 0);
+    this.hurt += ((fed ? 1 : 0) - this.hurt) * (1 - Math.exp(-dt / 0.12));
+    this.edge.style.opacity = String(this.hurt * (still ? 0.8 : 0.8 + 0.2 * Math.sin(time * 6)));
+    this.dot.classList.toggle('hidden', !aims);
+  }
+}

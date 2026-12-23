@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu';
 import { HALF } from '../sim/config';
 import { gradient } from '../sim/nest';
+import { QUEEN_HEIGHT, queenLooks } from '../sim/queen';
 import { add, cross, flatten, len, norm, scale, sub, vec, type Vec3 } from '../sim/vec';
 import { createBrood, type BroodItem, type BroodStage } from './brood';
-import { createCaretakers, createNurse, createQueen, NURSE_HEIGHT, QUEEN_HEIGHT, type CaretakerWalk, type Pose } from './characters';
-import { queenLight, queenLooks } from './nest-people';
+import { createCaretakers, createNurse, createQueen, NURSE_HEIGHT, type CaretakerWalk, type Pose } from './characters';
+import { queenLight } from './nest-people';
 import { createStage } from './stage';
 import { createClimbWorld } from './surface';
 import { createWorld } from './world';

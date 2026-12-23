@@ -1,0 +1,16 @@
+import { createServer, type AddressInfo } from 'node:net';
+import { defineConfig } from '@playwright/test';
+
+/** A port that nobody uses. Workers read this file again and must get the same one, so it is kept in the environment. */
+const free = () => new Promise<number>((done, fail) => { const s = createServer(); s.once('error', fail); s.listen(0, '127.0.0.1', () => { const { port } = s.address() as AddressInfo; s.close(() => { done(port); }); }); });
+
+// E2E_URL tests a server that is already running, for example http://localhost:5199. Only a dev server has the hook window.__ant.
+if (!process.env.E2E_URL) process.env.E2E_PORT ??= String(await free());
+const port = process.env.E2E_PORT, baseURL = process.env.E2E_URL ?? `http://localhost:${port}`;
+
+export default defineConfig({
+  testDir: 'e2e', workers: 1, timeout: 45_000, expect: { timeout: 10_000 }, reporter: 'list', forbidOnly: true,
+  // Headed, so that WebGPU uses the real graphics card.
+  use: { baseURL, channel: 'chrome', headless: false, viewport: { width: 1280, height: 720 }, trace: 'retain-on-failure' },
+  webServer: process.env.E2E_URL ? undefined : { command: `npx vite --port ${port} --strictPort`, url: baseURL, env: { VITE_CACHE: 'node_modules/.vite-e2e' }, timeout: 60_000 },
+});

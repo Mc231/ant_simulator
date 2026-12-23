@@ -7,6 +7,7 @@ import { Food, Mandibles, type Prompt } from '../sim/food';
 import { Health } from '../sim/health';
 import { isInside, Nest } from '../sim/nest';
 import { Colony, STATES } from '../sim/nestmates';
+import { queenBody, type Capsule } from '../sim/queen';
 import { Rng } from '../sim/rng';
 import { ScentField, ScentLayer } from '../sim/scent';
 import { Store } from '../sim/store';
@@ -14,6 +15,7 @@ import { Combat, headOf, targetOf, type Clear } from '../sim/combat';
 import type { Stem } from '../sim/stems';
 import { Ticks, type Tick } from '../sim/tick';
 import { norm, UP, vec, type Vec3 } from '../sim/vec';
+import type { SaveData } from './save';
 
 export interface PlayerInput {
   /** Wanted direction in the world, length 0 to 1. */
@@ -37,6 +39,8 @@ export interface Body {
   climb?(): void;
   /** Lets go of whatever it holds. */
   release?(): void;
+  /** Solid bodies to slide along. */
+  avoid?(solid: readonly Capsule[]): void;
   /** Goes on somewhere else, standing on the ground below that place. */
   place(p: Vec3): void;
 }
@@ -61,12 +65,22 @@ export interface SessionOptions {
   clear?: Clear;
   /** Whether the queen lays for food from the start. Quest M1 will switch it on instead (`brood.laying`). */
   laying?: boolean;
+  /** A saved colony to go on with; its seed counts then, not `seed`. */
+  from?: SaveData;
 }
 
 /** One session of the game, advanced in ticks of 1/30 s. It goes on until the colony has died out. */
 export class Session {
   ticks = 0;
   ended = false;
+  /** Of the whole game; the random numbers of a loaded one begin at another place. */
+  readonly seed: number;
+  births = 0;
+  /** Ticks since the last progress, and the most there ever were (chapter-1 §9.3). */
+  gap = 0;
+  longestGap = 0;
+  /** A boss fight, during which nothing is saved. `coming` for the last tick before it, which is saved. See `startBattle`. */
+  battle: 'none' | 'coming' | 'on' = 'none';
   inside = false;
   /** Ticks since the player's ant died; 0 while it lives. */
   dying = 0;
@@ -79,7 +93,7 @@ export class Session {
   energy = new Energy();
   health = new Health();
   readonly scent = new ScentField();
-  readonly store = new Store();
+  readonly store: Store;
   readonly mandibles = new Mandibles();
   readonly food: Food;
   readonly colony: Colony;
@@ -108,21 +122,51 @@ export class Session {
   private noticeLeft = 0;
 
   constructor(o: SessionOptions) {
-    const layout = o.layout ?? LAYOUT;
+    const layout = o.layout ?? LAYOUT, { from } = o;
+    this.seed = from?.seed ?? o.seed;
+    this.ticks = from ? Math.round(from.playS / DT) : 0;
+    const lot = this.seed + this.ticks, out = Math.floor((from?.nestmates ?? 0) / 3);
+    this.store = new Store(from?.store, from?.store.pile);
     this.body = o.body;
     this.nest = o.nest;
     this.soil = o.soil ?? (() => 0);
     this.food = new Food(layout.sources, o.heightOf);
-    this.colony = new Colony(o.home ?? new HomeField(layout.obstacles), this.scent, this.food, new Rng(o.seed), this.soil);
+    this.colony = new Colony(o.home ?? new HomeField(layout.obstacles), this.scent, this.food, new Rng(lot), this.soil, from && { searching: out, idle: from.nestmates - out });
     this.clear = o.clear ?? (() => true);
     const home = this.colony.home;
-    this.enemy = new Ticks(o.blades ?? [], { soil: this.soil, blocked: (x, z) => home.isBlocked(x, z) }, this.food, new Rng(o.seed + 1));
+    this.enemy = new Ticks(o.blades ?? [], { soil: this.soil, blocked: (x, z) => home.isBlocked(x, z) }, this.food, new Rng(lot + 1));
     // Without a nest there is no inside, but the young need a place all the same.
     const nest = o.nest ?? new Nest(this.soil(0, 0));
     this.brood = new Brood(nest, this.store, o.laying);
-    this.caretakers = new Caretakers(nest, new Rng(o.seed + 2), this.brood.places);
+    this.caretakers = new Caretakers(nest, new Rng(lot + 2), this.brood.places);
+    if (o.nest) this.body.avoid?.([queenBody(o.nest)]);
+    if (from) this.restore(from);
     this.inside = isInside(this.depth);
   }
+
+  /** Everything of a saved colony that is not made anew. */
+  private restore(d: SaveData): void {
+    const c = d.counters;
+    this.gap = Math.round(d.gapS / DT); this.longestGap = Math.round(d.longestGapS / DT);
+    this.energy.value = d.energy; this.health.value = d.health;
+    this.births = c.births; this.colony.losses = c.deaths;
+    this.playerDeliveries = c.playerDeliveries; this.colony.deliveries = c.nestmateDeliveries;
+    this.enemy.killed = c.ticksKilled; this.enemy.killedWithHelp = c.ticksKilledWithHelp;
+    for (const s of this.food.sources) if (d.sources[s.id]) Object.assign(s, d.sources[s.id]);
+    this.brood.restore(d.brood.map((y) => y.age), d.eggTimer, this.ants);
+    this.body.place(this.home);
+  }
+
+  /** Where an ant of the player begins. */
+  private get home(): Vec3 { return this.nest?.at('G') ?? { x: 0, y: 0, z: 0 }; }
+  /** Whether the colony may be saved now. */
+  get savable(): boolean { return this.ticks > 0 && !this.ended && !this.dying && this.battle !== 'on'; }
+  /** All ants that have died: nestmates and those of the player. */
+  get lost(): number { return this.colony.losses + this.deaths; }
+
+  /** To be called inside a tick: the fight begins with the next one, so that this one can still be saved. */
+  startBattle(): void { if (this.battle === 'none') this.battle = 'coming'; }
+  endBattle(): void { this.battle = 'none'; }
 
   get seconds(): number { return this.ticks * DT; }
   /** Ants alive, the player's own included. */
@@ -141,6 +185,7 @@ export class Session {
     this.events = [];
     if (this.ended) return;
     this.ticks++;
+    if (this.battle === 'coming') this.battle = 'on';
     const input = this.dying ? NO_INPUT : wish;
     const moving = Math.hypot(input.move.x, input.move.y, input.move.z) > 0;
     const sprint = moving && input.sprint && !this.energy.tired;
@@ -176,6 +221,11 @@ export class Session {
     this.caretakers.step(p);
     this.scent.step();
     this.fate();
+    const born = this.events.filter((e) => e === 'born').length;
+    this.births += born;
+    // Quests will count as progress too.
+    this.gap = born ? 0 : this.gap + 1;
+    this.longestGap = Math.max(this.longestGap, this.gap);
   }
 
   /** Free eggs laid at once, as the reward of a quest. Belongs inside a tick, or its events are lost. @returns how many had room */
@@ -273,7 +323,7 @@ export class Session {
     this.combat = new Combat();
     this.held = this.fought = false;
     this.sprinting = 0;
-    this.body.place(this.nest?.at('G') ?? { x: 0, y: 0, z: 0 });
+    this.body.place(this.home);
     this.inside = isInside(this.depth);
     this.events.push('takeover');
   }

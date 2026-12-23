@@ -1,0 +1,42 @@
+import { expect, test as base, type Page } from '@playwright/test';
+
+/** The hook of the dev server, as far as the tests use it. */
+interface Hook {
+  run: {
+    ticks: number; ants: number; ended: boolean; seed: number; playerDeliveries: number;
+    colony: { giveUp(): boolean }; brood: { layFree(n: number, ants: number): number }; health: { value: number }; store: { total: number; add(k: string): void };
+    body: { position: { x: number; y: number; z: number }; place(p: object): void }; mandibles: { carrying: string | null };
+  };
+  world: { nest: { at(n: string): object } };
+  view: { auto: boolean; pitch: number };
+  shell: { state: string };
+  go(x: number, z: number): void;
+}
+declare global { interface Window { __ant: Hook } }
+
+/** A small picture: here only what happens counts, not how it looks. */
+const SMALL = 'scale=0.4&taps=4';
+
+export class Game {
+  readonly faults: string[] = [];
+  constructor(readonly page: Page) { page.on('pageerror', (e) => this.faults.push(e.message)); }
+
+  async open(query = ''): Promise<void> {
+    await this.page.goto(`/?${SMALL}${query}`);
+    await expect(this.page.getByTestId('loading')).toHaveCount(0, { timeout: 40_000 });
+  }
+  id(name: string) { return this.page.getByTestId(name); }
+  async press(...keys: string[]): Promise<void> { for (const k of keys) await this.page.keyboard.press(k); }
+  async focused(name: string): Promise<void> { await expect(this.id(name)).toBeFocused(); }
+  ask<T>(f: (a: Hook) => T): Promise<T> { return this.page.evaluate(`(${f.toString()})(window.__ant)`) as Promise<T>; }
+  async playing(on = true): Promise<void> { await expect.poll(() => this.ask((a) => a.shell.state === 'play')).toBe(on); }
+  /** Lets the rules run on for so many ticks. */
+  async run(ticks: number): Promise<void> { const from = await this.ask((a) => a.run.ticks); await expect.poll(() => this.ask((a) => a.run.ticks)).toBeGreaterThanOrEqual(from + ticks); }
+  kept(key: string): Promise<string | null> { return this.page.evaluate((k) => localStorage.getItem(k), key); }
+  async colony(): Promise<{ seed: number; playS: number; nestmates: number; store: Record<string, number>; counters: Record<string, number>; brood: object[] }> { return JSON.parse((await this.kept('ant.save'))!).data; }
+}
+
+export const test = base.extend<{ game: Game }>({
+  game: async ({ page }, use) => { const g = new Game(page); await use(g); expect(g.faults).toEqual([]); },
+});
+export { expect };

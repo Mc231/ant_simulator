@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, float, Fn, mix, positionGeometry, positionLocal, smoothstep, uniform, vec3 } from 'three/tsl';
 import { Gait, LEGS, type Frame, type Leg, type Plant } from '../sim/gait';
+import { QUEEN_HEIGHT } from '../sim/queen';
 import { add, len, lerp, norm, sub, vec, type Vec3 } from '../sim/vec';
 import { createAnt, type AntModel } from './ant';
 import { broodShapes } from './brood';
@@ -15,8 +16,8 @@ import { reliefNormal, type N } from './tsl-util';
 // `plant` finds the floor for a foot (`ClimbWorld.plant`). Without it the character stands on a plane below its root.
 
 const FLAT: Surface = { height: () => 0, normal: () => new THREE.Vector3(0, 1, 0) };
-/** Height of the body centre above the floor, as in the rules (chapter-1 §5). */
-export const QUEEN_HEIGHT = 0.5, NURSE_HEIGHT = 0.155;
+/** Height of the nurse's body centre above the floor, as in the rules (chapter-1 §5). */
+export const NURSE_HEIGHT = 0.155;
 const QUEEN: AntModel = { file: '/queen.glb', scale: 0.22, stance: 2.27 };
 const TILLY = 0.84;
 /** Strips of skin on the queen's gaster: middle and half width, along the body from its joint. The same as in queen.py. */

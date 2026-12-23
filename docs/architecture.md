@@ -17,6 +17,8 @@ A layer imports only from the layers below it. `npm run lint` checks this.
 - Plain TypeScript without libraries. Vectors are plain `{ x, y, z }` (`vec.ts`), y up, 1 unit = 1 cm.
 - `Session` (`game/session.ts`) is the whole game. Once per step (30 per second) the shell calls `tick(input)`, then reads the state and the `events` of that step.
 - `sim/brood.ts` (queen's laying, young) changes the game; `sim/caretakers.ts` only supplies walkers to draw, but runs in the core with its own `Rng`, so that a port shows the same nest.
+- `game/save.ts`: what is kept of a colony (`SaveData`, `repair`, `snapshot`), the one place it is kept in (`SaveBook`), and when (`Autosave`). `SessionOptions.from` builds a session from it. A new system adds its fields with a default, so that older saves load.
+- Solid bodies that nobody climbs (the queen) are capsules in `sim/queen.ts`; `Locomotion` slides along them.
 - Nothing in it reads a clock, the screen or an unseeded random number. Same seed and inputs give the same game.
 
 ## What a shell must provide
@@ -24,16 +26,37 @@ A layer imports only from the layers below it. `npm run lint` checks this.
 | Interface | Where | What it is |
 |---|---|---|
 | `World` | `sim/locomotion.ts` | `ray` against everything solid, `terrain` height, optional `stems` to climb |
-| `Body` | `game/session.ts` | The player's body; `render/play.ts` builds it from `Locomotion` |
+| `Body` | `game/session.ts` | The player's body; `PlayerBody` (`game/body.ts`) makes it from `Locomotion` |
 | `PlayerInput` | `game/session.ts` | What the player wants in this step, whatever device it comes from. Touch and gamepad fill the same structure |
 | `SessionOptions` | `game/session.ts` | Seed, heights, nest, blades of grass, free line of sight |
-| storage | `game/storage.ts` | An object with the methods of the browser's `localStorage`, or null |
+| storage | `game/storage.ts`, `game/save.ts` | An object with the methods of the browser's `localStorage`, or null |
 
 A shell's frame: collect input → run as many steps as time has passed (`FixedClock`) → draw between the last two states → show what `events` report.
 
 ## What a shell only shows
 
 Legs (`Gait` works out where the feet stand), camera (`FollowCamera` works out where it is), daylight, map, hints: the core supplies numbers, the shell draws them.
+
+## Screens (`src/ui`)
+
+Plain DOM and one style sheet, no framework.
+
+| File | What it does |
+|---|---|
+| `shell.ts` | Leads from page to page and into the game, saves, holds the settings in use. States: `loading`, `title`, `paused`, `play`; the rules run only in `play` |
+| `menu.ts` | Start screen, question, settings; keyboard and focus |
+| `hud.ts` | What is written over the picture in play, and the live region |
+| `notices.ts` | Loading, no WebGPU, failed files, lost graphics |
+| `texts.ts` | Every text |
+
+- `render/play.ts` puts world, shell and rules together. Another colony replaces the `Session` without loading anew, so views ask for the present one (`() => run`) and never keep it.
+- `Controls.active` is off while a page is open; switching it forgets held keys and gives the mouse back.
+
+## Addresses and tests with real keys
+
+- `/` start screen. **`/?play`** a new colony (seed 1) at once, without reading or writing a save: for scripts and measurements, also `/?play&gpu`. `scale=`, `taps=` lighten the picture. `?view=`, `?set=` and `?scene=nest-life` are the look tests.
+- The dev server offers `window.__ant` (session, body, camera, world, shell); a build does not.
+- `npm run e2e` runs `e2e/` in the installed Chrome with a window, so that the real graphics card draws. It starts its own server on a free port with its own cache; `E2E_URL=http://localhost:5199 npm run e2e` uses a running one. A window steered by a test does not get the mouse lock, so that is played in the test.
 
 ## How the forest stays fast
 
@@ -54,8 +77,9 @@ These are in the shell today but belong to the core. Each is moved when the code
 |---|---|---|
 | Shape of the ground and places of the grass blades | `render/terrain.ts`, `render/world.ts` | The rules use both. A port would have to get exactly the same world |
 | Ground reads its small relief from pictures | `render/terrain.ts`, `render/ground.ts` | Should become a data file |
-| `PlayerBody` and the order of a frame | `render/play.ts` | Every shell would repeat them |
-| Texts on the screen | `render/play.ts` | Should be one table, also for translation |
+| The order of a frame | `render/play.ts` | Every shell would repeat it |
+| Texts on the screen | `ui/texts.ts` | One table now, but a port needs it too |
+| Which page leads where | `ui/shell.ts` | Every shell would repeat it |
 
 ## Porting
 

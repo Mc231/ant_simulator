@@ -15,6 +15,8 @@ export interface TickView {
   group: THREE.Group;
   /** Remembers where the ticks were, once per simulation tick. */
   tick(): void;
+  /** Forgets all ticks, for another game. */
+  clear(): void;
   /** @param rider the player's body, for a tick on its back */
   draw(dt: number, alpha: number, time: number, eye: Vec3, rider: Frame): void;
 }
@@ -95,7 +97,8 @@ export async function createTicks(all: () => readonly Tick[]): Promise<TickView>
     }
   };
   tick();
-  return { group, tick, draw };
+  const clear = () => { for (const b of bodies.values()) group.remove(b.root); bodies.clear(); tick(); };
+  return { group, tick, clear, draw };
 }
 
 /** Drops of acid: a short cone that flies along the view and falls. */

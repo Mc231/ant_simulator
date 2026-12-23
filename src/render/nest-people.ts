@@ -2,9 +2,10 @@ import * as THREE from 'three/webgpu';
 import type { Session } from '../game/session';
 import type { Nest } from '../sim/nest';
 import { gradient } from '../sim/nest';
+import { QUEEN_HEIGHT, queenLooks } from '../sim/queen';
 import { add, flatten, len, norm, scale, sub, UP, vec, type Vec3 } from '../sim/vec';
 import { createBrood, type BroodItem } from './brood';
-import { createCaretakers, createNurse, createQueen, NURSE_HEIGHT, QUEEN_HEIGHT, type CaretakerWalk, type Pose } from './characters';
+import { createCaretakers, createNurse, createQueen, NURSE_HEIGHT, type CaretakerWalk, type Pose } from './characters';
 import type { ClimbWorld } from './surface';
 
 export interface NestPeople {
@@ -28,12 +29,6 @@ const FADE = [9, 15];
 
 const along = (d: Vec3, ahead: number, up: number, aside = 0): Vec3 => vec(d.x * ahead + d.z * aside, up, d.z * ahead - d.x * aside);
 
-/** Where the queen looks: at the tunnel that the shortest way from the entrance comes through. */
-export function queenLooks(nest: Nest): Vec3 {
-  const way = nest.route('E', 'Q'), before = way[way.length - 2], door = nest.tunnels.filter((t) => t.from === 'Q' || t.to === 'Q').findIndex((t) => t.from === before || t.to === before);
-  return norm(flatten(sub(nest.mouths('Q')[door][0], nest.at('Q')), UP));
-}
-
 /** The faint light of the queen's room: it comes from above and behind her, so that her outline shows. */
 export function queenLight(nest: Nest): { at: THREE.Vector3; share(eye: Vec3): number } {
   const p = add(nest.at('Q'), along(queenLooks(nest), -1.6, 0.9));
@@ -44,9 +39,9 @@ export function queenLight(nest: Nest): { at: THREE.Vector3; share(eye: Vec3): n
   };
 }
 
-/** The queen, the nurse, the young and the caretakers, as the session has them. */
-export async function createNestPeople(nest: Nest, ground: ClimbWorld, run: Session): Promise<NestPeople> {
-  const { plant } = ground, { brood: young, caretakers } = run;
+/** The queen, the nurse, the young and the caretakers, as the present session has them. The places of the young are the same in every session. */
+export async function createNestPeople(nest: Nest, ground: ClimbWorld, game: () => Session): Promise<NestPeople> {
+  const { plant } = ground, { brood: young, caretakers } = game();
   const [queen, nurse, brood, care] = await Promise.all([createQueen(plant), createNurse(plant), createBrood(young.places.length), createCaretakers(caretakers.all.length, plant)]);
   const group = new THREE.Group(), N = nest.at('N');
   group.add(queen.root, nurse.root, brood.group, care.group);
@@ -67,7 +62,7 @@ export async function createNestPeople(nest: Nest, ground: ClimbWorld, run: Sess
 
   // The young lie on the slope of the floor.
   const slopes = young.places.map((p) => norm(add(scale(gradient((q) => nest.distance(q), p, 0.2), -1), UP, 0.6)));
-  const items = (): BroodItem[] => young.young.map((y) => ({ id: y.id, stage: y.stage, progress: y.progress, at: y.at, up: slopes[y.place] }));
+  const items = (): BroodItem[] => game().brood.young.map((y) => ({ id: y.id, stage: y.stage, progress: y.progress, at: y.at, up: slopes[y.place] }));
 
   /** Whether nothing but air, or only the edge of a wall, lies between the eye and a point. */
   const clear = (eye: Vec3, p: Vec3): boolean => {
@@ -83,11 +78,11 @@ export async function createNestPeople(nest: Nest, ground: ClimbWorld, run: Sess
   const points = (o: THREE.Object3D, list: Vec3[]) => list.map((p) => add(vec(o.position.x, o.position.y, o.position.z), p));
   const ofQueen = points(queen.root, [along(toDoor, 1.2, 0), along(toDoor, 0, 0.4), along(toDoor, -1.5, 0.2), along(toDoor, 0, 0, 0.9), along(toDoor, 0, 0, -0.9)]), ofNurse = points(nurse.root, [along(toBeds, 0.4, 0), along(toBeds, -0.3, 0.1)]);
 
-  const pose = (i: number): Pose => { const { position, heading, up } = caretakers.all[i]; return { position, heading, up }; };
+  const pose = (i: number): Pose => { const { position, heading, up } = game().caretakers.all[i]; return { position, heading, up }; };
   const walks: CaretakerWalk[] = caretakers.all.map((c, i) => ({ from: pose(i), to: pose(i), speed: c.speed }));
   const tick = () => {
-    walks.forEach((w, i) => { w.from = w.to; w.to = pose(i); w.speed = caretakers.all[i].speed; });
-    if (queen.root.visible && run.events.includes('laid')) queen.lay();
+    walks.forEach((w, i) => { w.from = w.to; w.to = pose(i); w.speed = game().caretakers.all[i].speed; });
+    if (queen.root.visible && game().events.includes('laid')) queen.lay();
   };
 
   // For the first pictures: one of each kind of young, deep in the soil.
@@ -101,7 +96,7 @@ export async function createNestPeople(nest: Nest, ground: ClimbWorld, run: Sess
     if (!warming && frames++ % LOOK === 0) {
       queen.root.visible = ofQueen.some((p) => clear(eye, p));
       nurse.root.visible = ofNurse.some((p) => clear(eye, p));
-      brood.group.visible = young.young.some((y) => clear(eye, add(y.at, UP, 0.15))) || (brood.group.visible && clear(eye, N));
+      brood.group.visible = game().brood.young.some((y) => clear(eye, add(y.at, UP, 0.15))) || (brood.group.visible && clear(eye, N));
       seen = walks.map((w) => clear(eye, w.to.position));
     }
     if (queen.root.visible) queen.draw(dt, time);

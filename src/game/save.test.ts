@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest';
+import { FlatBody } from '../sim/fixtures';
+import { Nest } from '../sim/nest';
+import { Autosave, BROKEN_KEYS, CHAPTER_KEY, repair, SAVE_KEY, SaveBook, snapshot, type SaveData } from './save';
+import { NO_INPUT, Session } from './session';
+
+const nest = new Nest(0);
+const session = (from?: SaveData, seed = 7) => new Session({ seed, body: new FlatBody(12, 0), nest, from });
+const ticks = (r: Session, n: number) => { for (let i = 0; i < n; i++) r.tick(NO_INPUT); return r; };
+/** A shelf in memory that can refuse to work. */
+const shelf = (init: Record<string, string> = {}) => {
+  const kept = new Map(Object.entries(init)), refuse = { read: false, write: [] as string[] };
+  return { kept, refuse, getItem: (k: string) => { if (refuse.read) throw new Error('blocked'); return kept.get(k) ?? null; }, setItem: (k: string, v: string) => { if (refuse.write.includes(k)) throw new Error('full'); kept.set(k, v); }, removeItem: (k: string) => { if (refuse.write.includes(k)) throw new Error('blocked'); kept.delete(k); } };
+};
+const wrap = (data: unknown, version = 1) => JSON.stringify({ version, data });
+const least = { nestmates: 12 }, plain = repair(least)!;
+
+describe('repair', () => {
+  it('fills every missing field with its default', () => {
+    expect(plain).toEqual({
+      seed: 1, playS: 0, gapS: 0, longestGapS: 0, store: { fruit: 0, seed: 0, meat: 0, pile: [] }, nestmates: 12, brood: [], eggTimer: 0, energy: 100, health: 100,
+      sources: { F1: { left: 12, empty: 0 }, F2: { left: 14, empty: 0 }, F3: { left: 20, empty: 0 } }, counters: { births: 0, deaths: 0, playerDeliveries: 0, nestmateDeliveries: 0, ticksKilled: 0, ticksKilledWithHelp: 0 },
+    });
+  });
+  it('gives the default to fields of the wrong type', () => {
+    expect(repair({ ...least, seed: '5', playS: null, gapS: [], longestGapS: NaN, store: 'x', brood: 4, eggTimer: {}, energy: true, health: '3', sources: [1], counters: 7 })).toEqual(plain);
+    expect(repair({ ...least, store: { fruit: 'a', pile: 'b' }, brood: [3, null, { age: 'x' }, {}], sources: { F1: 3, F2: { left: 'x', empty: 'y' } }, counters: { births: '1' } })).toEqual(plain);
+  });
+  it('brings numbers into range and rounds down where whole ones are asked for', () => {
+    const low = repair({ seed: -3, playS: -1, gapS: -1, longestGapS: -5, store: { fruit: -1, seed: -2, meat: -3 }, nestmates: -4, brood: [{ age: -9 }], eggTimer: -1, energy: -1, health: -1, sources: { F1: { left: -1, empty: -7 } }, counters: { births: -1 } })!;
+    expect(low).toEqual({ ...plain, seed: 0, nestmates: 0, brood: [{ age: 0 }], energy: 0, health: 20, sources: { ...plain.sources, F1: { left: 0, empty: 0 } } });
+    const text = '{"seed":1e999,"playS":1e999,"gapS":2.5,"longestGapS":1e9,"store":{"fruit":2.9,"seed":1e300,"meat":1e999},"nestmates":1e999,"eggTimer":99,"energy":100.5,"health":55.5,"sources":{"F1":{"left":99},"F2":{"left":0,"empty":9999},"F3":{"left":7.7,"empty":50}},"counters":{"deaths":3.9}}';
+    const high = repair(JSON.parse(text))!;
+    expect(high).toMatchObject({ seed: 2 ** 32 - 1, playS: 1e7, gapS: 2.5, longestGapS: 1e7, nestmates: 60, eggTimer: 30, energy: 100, health: 55.5, sources: { F1: { left: 12, empty: 0 }, F2: { left: 0, empty: 3600 }, F3: { left: 7, empty: 0 } }, counters: { deaths: 3 } });
+    expect([high.store.fruit, high.store.seed, high.store.meat, high.store.pile.length]).toEqual([2, 2 ** 53 - 1, 2 ** 53 - 1, 60]);
+  });
+  it('lets the counts decide about the pile', () => {
+    const pile = (store: object) => repair({ ...least, store })!.store.pile;
+    expect(pile({ fruit: 1, seed: 1, meat: 1, pile: ['meat', 'stone', 'fruit', 'fruit', 3] })).toEqual(['meat', 'fruit', 'seed']); expect(pile({ meat: 1, fruit: 2 })).toEqual(['fruit', 'fruit', 'meat']);
+    expect(pile({ fruit: 100, meat: 9, pile: ['meat'] })).toEqual(['meat', ...Array<string>(59).fill('fruit')]);
+  });
+  it('sorts the brood and cuts it to its places and to 60 with the nestmates, youngest first', () => {
+    const brood = [5, 200, 40, 31.9, 7].map((age) => ({ age }));
+    expect(repair({ ...least, brood })!.brood.map((b) => b.age)).toEqual([100, 40, 31, 7]); expect(repair({ nestmates: 58, brood })!.brood.map((b) => b.age)).toEqual([100, 40]); expect(repair({ nestmates: 60, brood })!.brood).toEqual([]);
+  });
+  it('changes nothing when done again', () => { for (const v of [least, { nestmates: 59.5, brood: [{ age: 3 }], gapS: 9, store: { fruit: 80, pile: ['fruit'] }, sources: { F1: { left: 0, empty: 9 } } }]) { const once = repair(v); expect(repair(once)).toEqual(once); expect(repair(JSON.parse(JSON.stringify(once)))).toEqual(once); } });
+  it('rejects only what has no number of nestmates', () => { for (const v of [null, 3, 'x', [], {}, { nestmates: '12' }, { nestmates: null }]) expect(repair(v)).toBeNull(); expect(repair({ nestmates: 0 })).not.toBeNull(); });
+});
+
+describe('round trip', () => {
+  const rich = () => {
+    const r = ticks(session(), 460); r.store.add('meat'); r.brood.layFree(2, 13); ticks(r, 1000); r.energy.value = 61.5; r.health.value = 44; r.playerDeliveries = 9; r.colony.deliveries = 4; r.enemy.killed = 3; r.enemy.killedWithHelp = 1; r.deaths = 1; r.colony.losses = 2;
+    [r.food.sources[0].left, r.food.sources[1].left, r.food.sources[2].left] = [0, 7, 20]; return ticks(r, 40);
+  };
+  it('gives the same save again', () => {
+    const r = rich(), a = snapshot(r), b = session(a); expect(snapshot(b)).toEqual(a); expect(a).toMatchObject({ seed: 7, nestmates: 12, eggTimer: 15, sources: { F1: { left: 0, empty: 40 }, F2: { left: 7, empty: 0 }, F3: { left: 20, empty: 0 } }, counters: { deaths: 3, playerDeliveries: 9 } });
+    expect(a.brood).toEqual([{ age: 35 }, { age: 34 }, { age: 34 }]); expect(b.brood.young.map((y) => [y.stage, y.place])).toEqual([['larva', 0], ['larva', 1], ['larva', 2]]); expect(b.ticks).toBe(1500); expect(b.gap).toBe(r.gap);
+  });
+  it('begins in the guard room with a third of the nestmates out, all healthy', () => {
+    const b = session(repair({ nestmates: 23, health: 31 })!), of = (s: string) => b.colony.ants.filter((a) => a.state === s);
+    expect(b.body.position).toEqual(nest.at('G')); expect(b.inside).toBe(true); expect([of('searching').length, of('idle').length, of('unborn').length]).toEqual([7, 16, 37]); expect(b.health.value).toBe(31); expect(b.ants).toBe(24);
+    expect(Math.hypot(of('searching')[3].x, of('searching')[3].z)).toBeCloseTo(8); expect(b.colony.ants.every((a) => a.health === 20)).toBe(true); expect(b.savable).toBe(false);
+  });
+  it('is deterministic after loading, and goes on with other random numbers than at the start', () => {
+    const a = snapshot(rich()), run = (d: SaveData) => ticks(session(structuredClone(d)), 600).hash();
+    expect(run(a)).toBe(run(a)); expect(run({ ...a, playS: a.playS + 1 })).not.toBe(run(a)); expect(run({ ...a, seed: 8 })).not.toBe(run(a));
+  });
+  it('keeps every age of the young, up to the ripe one that waits', () => {
+    const d = repair({ nestmates: 5, brood: [{ age: 100 }, { age: 70 }, { age: 69 }, { age: 30 }] })!, b = session(d); expect(b.brood.young.map((y) => [y.stage, y.time])).toEqual([['cocoon', 900], ['cocoon', 0], ['larva', 1170], ['larva', 0]]); expect(snapshot(b).brood).toEqual(d.brood); b.tick(NO_INPUT); expect(b.events).toContain('born'); expect(b.births).toBe(1);
+  });
+  it('goes on waiting for the free egg of a starving colony', () => {
+    const poor = (eggTimer: number) => session(repair({ nestmates: 0, eggTimer })!); const b = poor(20); expect(b.ants).toBe(1); expect(snapshot(b).eggTimer).toBeCloseTo(20); ticks(b, 299); expect(b.brood.young).toHaveLength(0); b.tick(NO_INPUT); expect(b.brood.young).toHaveLength(1);
+    const c = poor(30); c.tick(NO_INPUT); expect(c.brood.young).toHaveLength(1);
+  });
+  it('keeps a store of 6000', () => { const d = repair({ nestmates: 1, store: { fruit: 1000, seed: 5000, meat: 0 } })!, b = session(d); expect(b.store.total).toBe(6000); expect(snapshot(b)).toEqual(d); });
+});
+
+describe('figures', () => {
+  it('measure the time without a birth, across a reload', () => {
+    const r = ticks(session(repair({ nestmates: 5, brood: [{ age: 99 }], gapS: 50, longestGapS: 60 })!), 29); expect(r.gap).toBe(1529); r.tick(NO_INPUT); expect(r.births).toBe(1); expect(r.gap).toBe(0); expect(r.longestGap).toBe(1800); ticks(r, 60);
+    const again = session(snapshot(r)); ticks(again, 1800); expect(again.gap).toBe(1860); expect(again.longestGap).toBe(1860);
+  });
+  it('are copied from the save that was written', () => {
+    const s = shelf(), book = new SaveBook(s), d = repair({ ...least, playS: 12.5, longestGapS: 4, counters: { births: 2, deaths: 1 } })!; expect(book.write(d)).toBe(true);
+    expect(JSON.parse(s.kept.get(CHAPTER_KEY)!)).toEqual({ version: 1, data: { chapterDone: false, playS: 12.5, longestGapS: 4, sideDone: 0, births: 2, deaths: 1 } });
+    s.refuse.write = [CHAPTER_KEY]; expect(book.write({ ...d, playS: 20 })).toBe(true); expect(JSON.parse(s.kept.get(CHAPTER_KEY)!).data.playS).toBe(12.5); s.refuse.write = [SAVE_KEY]; expect(book.write({ ...d, playS: 30 })).toBe(false); expect(JSON.parse(s.kept.get(CHAPTER_KEY)!).data.playS).toBe(12.5);
+  });
+});
+
+describe('book', () => {
+  it('reads what it wrote, and nothing from an empty shelf or without one', () => {
+    const s = shelf(), book = new SaveBook(s); expect(book.read()).toEqual({ kind: 'none' }); book.write(plain); expect(book.read()).toEqual({ kind: 'colony', data: plain }); expect(new SaveBook(null).read()).toEqual({ kind: 'none' }); expect(new SaveBook(null).write(plain)).toBe(false);
+    book.clear(); expect(book.read()).toEqual({ kind: 'none' }); new SaveBook(null).clear();
+  });
+  it.each(['{', '5', 'null', '[]', wrap(least, 2), wrap(null), wrap([]), wrap({}), wrap({ nestmates: 'twelve' })])('keeps a copy of the broken save %s', (text) => {
+    const s = shelf({ [SAVE_KEY]: text }), book = new SaveBook(s); expect(book.read()).toEqual({ kind: 'broken', kept: true }); expect(s.kept.get(BROKEN_KEYS[0])).toBe(text); expect(s.kept.get(SAVE_KEY)).toBe(text); expect(book.write(plain)).toBe(true);
+  });
+  it('never replaces the first copy, replaces the second, and copies nothing twice', () => {
+    const s = shelf({ [SAVE_KEY]: 'a' }), book = new SaveBook(s), copies = () => BROKEN_KEYS.map((k) => s.kept.get(k)); book.read(); book.read(); expect(copies()).toEqual(['a', undefined]);
+    for (const t of ['b', 'c']) { s.kept.set(SAVE_KEY, t); expect(book.read()).toEqual({ kind: 'broken', kept: true }); expect(copies()).toEqual(['a', t]); }
+  });
+  it('guards a broken save that cannot be copied until the player gives it up', () => {
+    const s = shelf({ [SAVE_KEY]: 'x' }), book = new SaveBook(s); s.refuse.write = [...BROKEN_KEYS]; expect(book.read()).toEqual({ kind: 'broken', kept: false }); expect(book.write(plain)).toBe(false); expect(s.kept.get(SAVE_KEY)).toBe('x'); book.giveUp(); expect(book.write(plain)).toBe(true);
+    const silent = { ...shelf({ [SAVE_KEY]: 'x' }), setItem: () => { /* does nothing */ } }; expect(new SaveBook(silent).read()).toEqual({ kind: 'broken', kept: false });
+  });
+  it('leaves the old save as it is when writing fails, and lives with a blocked shelf', () => {
+    const s = shelf({ [SAVE_KEY]: 'old' }), book = new SaveBook(s); s.refuse.write = [SAVE_KEY]; expect(book.write(plain)).toBe(false); book.clear(); expect(s.kept.get(SAVE_KEY)).toBe('old'); s.refuse.read = true; expect(book.read()).toEqual({ kind: 'none' });
+  });
+});
+
+describe('when it is saved', () => {
+  const watched = (from?: SaveData) => { const run = session(from), written: SaveData[] = []; let works = true; const auto = new Autosave({ write: (d) => { if (works) written.push(d); return works; } }, run); return { run, auto, written, fail: (f: boolean) => { works = !f; }, go: (n: number) => { const said: (boolean | null)[] = []; for (let i = 0; i < n; i++) { run.tick(NO_INPUT); said.push(auto.step()); } return said; } }; };
+  it('is not before the first tick, then every 30 s', () => { const w = watched(); expect(w.auto.now()).toBeNull(); w.go(899); expect(w.written).toHaveLength(0); expect(w.go(1)).toEqual([true]); w.go(900); expect(w.written.map((d) => d.playS)).toEqual([30, 60]); });
+  it('is at once when asked, but not twice for the same tick', () => { const w = watched(); w.go(5); expect(w.auto.now()).toBe(true); expect(w.auto.now()).toBeNull(); w.go(899); expect(w.written).toHaveLength(1); w.go(1); expect(w.written).toHaveLength(2); });
+  it('is at every birth and every death of a nestmate', () => { const w = watched(repair({ nestmates: 5, brood: [{ age: 99 }] })!); w.go(30); expect(w.written.map((d) => d.nestmates)).toEqual([6]); w.run.colony.ants[0].health = 0; w.go(1); expect(w.written.map((d) => [d.nestmates, d.counters.deaths])).toEqual([[6, 0], [5, 1]]); });
+  it('waits with the death of the player until it goes on as another ant', () => {
+    const w = watched(); w.go(5); w.run.health.value = 0; w.go(1); expect(w.run.dying).toBe(1); expect(w.auto.now()).toBeNull(); w.go(74); expect(w.written).toHaveLength(0); w.go(1); expect(w.run.events).toContain('takeover'); expect(w.written).toHaveLength(1); expect(w.written[0]).toMatchObject({ nestmates: 11, health: 100, counters: { deaths: 1 } });
+  });
+  it('is never after the colony has died out', () => { const w = watched(repair({ nestmates: 0 })!); w.go(1); w.run.health.value = 0; w.go(80); expect(w.run.ended).toBe(true); expect(w.auto.now()).toBeNull(); expect(w.written).toHaveLength(0); });
+  it('is in the last tick before a boss fight, not during it, and again after it', () => {
+    const w = watched(); w.go(10); w.run.tick(NO_INPUT); w.run.startBattle(); expect(w.auto.step()).toBe(true); expect(w.written.at(-1)!.playS).toBeCloseTo(11 / 30); w.go(1); w.run.startBattle(); expect(w.run.battle).toBe('on'); expect(w.run.savable).toBe(false); w.go(1000); expect(w.auto.now()).toBeNull(); expect(w.written).toHaveLength(1);
+    w.run.endBattle(); w.go(1); expect(w.written).toHaveLength(2);
+  });
+  it('says when it fails, and tries again 30 s later', () => { const w = watched(); w.fail(true); expect(w.go(900).at(-1)).toBe(false); expect(w.go(899).every((s) => s === null)).toBe(true); w.fail(false); expect(w.go(1)).toEqual([true]); });
+});

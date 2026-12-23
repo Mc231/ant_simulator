@@ -18,8 +18,8 @@ export const CREW = 6, PACE = 3;
 /** Rooms they work in. */
 export const HAUNTS: readonly NodeId[] = ['S', 'Q', 'N', 'G'];
 const STAND_MIN = 2, STAND_MAX = 5;
-/** They go round the middle of a room, where the queen, the nurse and the food are, on a ring at this share of its size. */
-const RING = 0.65, SPOTS = 24, BEND = (20 * Math.PI) / 180;
+/** They go round the middle of a room, where the queen, the nurse and the food are, on a ring at this share of its size. The queen needs more room. */
+const ring = (room: NodeId) => (room === 'Q' ? 0.73 : 0.65), SPOTS = 24, BEND = (20 * Math.PI) / 180;
 /** Points to walk by hang this high over the floor, so that they draw a walker up out of a tunnel that ends in it. */
 const LIFT = 0.5;
 /** Angle that a standing place keeps from a tunnel, and distance from brood and from each other. */
@@ -81,7 +81,7 @@ export class Caretakers {
   }
 
   private angleOf(room: NodeId, p: Vec3): number { const h = NODES[room].half!, q = sub(p, this.nest.at(room)); return Math.atan2(q.z / h.z, q.x / h.x); }
-  private onRing(room: NodeId, a: number): Vec3 { const h = NODES[room].half!; return this.nest.floor(room, h.x * RING * Math.cos(a), h.z * RING * Math.sin(a)); }
+  private onRing(room: NodeId, a: number): Vec3 { const h = NODES[room].half!; return this.nest.floor(room, h.x * ring(room) * Math.cos(a), h.z * ring(room) * Math.sin(a)); }
 
   /** Round the ring of a room the short way. */
   private round(room: NodeId, from: number, to: number): Mark[] {

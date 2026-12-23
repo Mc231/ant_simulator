@@ -54,6 +54,7 @@ Racing is a separate mode for later. Desktop Chrome first, mobile or another eng
 |---|---|
 | Play | `npm run dev` |
 | Check before every commit | `npm run typecheck`, `npm run lint`, `npm run test:coverage` |
+| Real keys in Chrome, about a minute, opens windows | `npm run e2e` |
 | Build | `npm run build` |
 
 Units: 1 unit = 1 cm. Work is committed step by step; nothing is pushed or published without the owner's go-ahead.

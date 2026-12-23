@@ -1,4 +1,5 @@
 import { DT, HALF } from './config';
+import { fromAxis, wayOut, type Capsule } from './queen';
 import { closest, grabbable, outward, reachOf, spotAt, type Stem } from './stems';
 import { add, angleTo, carry, dot, flatten, len, lerp, norm, rotate, scale, sub, towards, UP, vec, type Vec3 } from './vec';
 
@@ -27,6 +28,8 @@ const FOOTPRINT = 0.28;
 const STEP_OFF = 0.3, TIP = 0.93;
 /** Fastest turn round a blade, and how directly sideways the ant must want to go to turn at all. */
 const ROUND = 3.5 * DT, SIDEWAYS = 0.35;
+/** Most by which somebody inside a solid body is pushed out of it in one tick. */
+const GENTLE = 1.5 * DT;
 
 /** An ant's body walking over any surface at any slope. */
 export class Locomotion {
@@ -37,6 +40,8 @@ export class Locomotion {
   going: Vec3;
   /** The blade of grass the ant holds, how far up it is, and on which side. */
   stem: Stem | null = null;
+  /** Solid bodies that the ant slides along and cannot climb. */
+  solid: readonly Capsule[] = [];
   private rise = 0;
   private angle = 0;
   private headsUp = true;
@@ -66,8 +71,10 @@ export class Locomotion {
     if (!face) this.going = this.heading;
     else if (moving) this.going = norm(want);
     this.ramp(moving ? maxSpeed : 0);
+    const before = this.position;
     if (this.falling) this.drop();
     else this.walk(this.speed * DT);
+    if (!this.falling) for (const c of this.solid) this.keepOut(c, before);
     const edge = (v: number) => Math.min(EDGE, Math.max(-EDGE, v));
     if (!this.falling) this.position = vec(edge(this.position.x), this.position.y, edge(this.position.z));
   }
@@ -127,6 +134,16 @@ export class Locomotion {
     const here = spotAt(m, this.rise), c = spotAt(m, Math.max(0, this.rise + dot(sub(p, here.centre), here.along)));
     const side = outward(c, this.angle + Math.PI / 2), most = reachOf(c, this.angle + Math.PI / 2) * 0.92, a = dot(sub(p, c.centre), side);
     return add(add(c.centre, side, Math.max(-most, Math.min(most, a))), outward(c, this.angle), c.thick * Math.abs(Math.cos(this.angle)));
+  }
+
+  /** Slides along a solid body instead of entering it; whoever is inside already comes out slowly and never gets deeper. */
+  private keepOut(c: Capsule, before: Vec3): void {
+    const reach = Math.min(c.radius, len(fromAxis(c, before)) + GENTLE);
+    for (let i = 0; i < 4 && len(fromAxis(c, this.position)) < reach - 1e-6; i++) {
+      const p = add(this.position, wayOut(c, this.position, this.up, reach)), floor = this.world.ray(add(p, this.up, 0.3), scale(this.up, -1), 1);
+      this.position = floor ? add(p, this.up, Math.max(-0.12, Math.min(0.12, 0.3 + STANCE - floor.distance))) : p;
+    }
+    this.safe = { ...this.safe, position: this.position };
   }
 
   private startFall(): void { this.falling = true; this.fall = 0; this.fallTicks = 0; }

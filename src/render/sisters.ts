@@ -24,24 +24,24 @@ export interface Sisters {
 
 interface Walker { gait: Gait; from: Vec3; to: Vec3; headFrom: number; headTo: number; up: Vec3; seen: number }
 
-/** All nestmates, posed one after the other with a single jointed ant, whose parts are then drawn for all of them together. */
-export async function createSisters(ground: Surface, ants: readonly Nestmate[], soft: (x: number, z: number) => number): Promise<Sisters> {
-  const puppet = await createAnt(ground), group = new THREE.Group(), parts: THREE.Mesh[] = [];
+/** All nestmates, posed one after the other with a single jointed ant, whose parts are then drawn for all of them together. @param all those of the present game, always as many */
+export async function createSisters(ground: Surface, all: () => readonly Nestmate[], soft: (x: number, z: number) => number): Promise<Sisters> {
+  const most = all().length, puppet = await createAnt(ground), group = new THREE.Group(), parts: THREE.Mesh[] = [];
   puppet.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) parts.push(m); });
   const triangles = (m: THREE.Mesh) => (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3;
   // The fine hairs only show on ants right in front of the eyes.
   const isHair = (m: THREE.Mesh) => (m.material as THREE.MeshPhysicalMaterial).color.r > 0.2 && (m.material as THREE.MeshPhysicalMaterial).color.r < 0.3;
-  const used = parts.filter((m) => !isHair(m)), all = used.reduce((n, m) => n + triangles(m), 0);
+  const used = parts.filter((m) => !isHair(m)), total = used.reduce((n, m) => n + triangles(m), 0);
   const crowd = new Crowd(used.map((m) => ({
     material: m.material as THREE.NodeMaterial,
     shapes: DETAIL.map((budget, level) => {
-      const want = Math.max(level ? 60 : 200, Math.round((triangles(m) / all) * budget));
+      const want = Math.max(level ? 60 : 200, Math.round((triangles(m) / total) * budget));
       return m.geometry.index && triangles(m) > want ? simplified(m.geometry, want) : m.geometry;
     }),
-  })), ants.length);
+  })), most);
   group.add(...crowd.meshes);
   const food = KINDS.map((kind) => {
-    const { geometry: g, material } = carried(kind), im = new THREE.InstancedMesh(simplified(g.index ? g : indexed(g), 1500), material, ants.length);
+    const { geometry: g, material } = carried(kind), im = new THREE.InstancedMesh(simplified(g.index ? g : indexed(g), 1500), material, most);
     im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 0;
     group.add(im);
     return im;
@@ -53,13 +53,13 @@ export async function createSisters(ground: Surface, ants: readonly Nestmate[], 
   const plant = (p: Vec3): Vec3 => vec(p.x, soft(p.x, p.z) + 0.004, p.z);
   const slope = (x: number, z: number): Vec3 => norm(vec(soft(x - 0.3, z) - soft(x + 0.3, z), 0.6, soft(x, z - 0.3) - soft(x, z + 0.3)));
   const facing = (h: number, up: Vec3): Vec3 => { const x = Math.cos(h), z = Math.sin(h); return norm(vec(x, -(x * up.x + z * up.z) / up.y, z)); };
-  const walkers: Walker[] = ants.map((a) => {
+  const walkers: Walker[] = all().map((a) => {
     const at = vec(a.x, 0, a.z), up = slope(a.x, a.z);
     return { gait: new Gait(puppet.home, { position: place(a.x, a.z), up, heading: facing(a.heading, up), speed: 0 }, plant), from: at, to: at, headFrom: a.heading, headTo: a.heading, up, seen: 0 };
   });
 
   const tick = () => {
-    ants.forEach((a, i) => {
+    all().forEach((a, i) => {
       const w = walkers[i], jumped = Math.hypot(a.x - w.to.x, a.z - w.to.z) > 0.6;
       w.from = jumped ? vec(a.x, 0, a.z) : w.to; w.to = vec(a.x, 0, a.z);
       w.headFrom = jumped ? a.heading : w.headTo; w.headTo = a.heading;
@@ -83,13 +83,13 @@ export async function createSisters(ground: Surface, ants: readonly Nestmate[], 
       if (a.carrying) { const kind = KINDS.indexOf(a.carrying); food[kind].setMatrixAt(pieces[kind]++, held.multiplyMatrices(head.matrixWorld, grip)); }
       puppet.root.scale.setScalar(0.1);
     };
-    ants.forEach((a, i) => {
+    all().forEach((a, i) => {
       const w = walkers[i];
       if (hidden(a)) { w.seen = 0; return; }
       const p = lerp(w.from, w.to, alpha), far = Math.hypot(p.x - eye.x, p.z - eye.z);
       if (far > FAR) return;
-      // Grow in within a third of a second, instead of popping up beside the entrance.
-      w.seen = Math.min(1, w.seen + dt * 3);
+      // Grow in within a third of a second, instead of popping up beside the entrance. Behind a page time stands still, and all are there.
+      w.seen = dt ? Math.min(1, w.seen + dt * 3) : 1;
       w.up = norm(lerp(w.up, slope(p.x, p.z), 1 - Math.exp(-dt / 0.1)));
       const speed = (Math.hypot(w.to.x - w.from.x, w.to.z - w.from.z)) * 30, heading = facing(w.headFrom + (w.headTo - w.headFrom) * alpha, w.up);
       const frame: Frame = { position: place(p.x, p.z), up: w.up, heading, speed };
