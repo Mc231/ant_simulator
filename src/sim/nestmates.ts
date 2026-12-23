@@ -5,7 +5,8 @@ import type { Rng } from './rng';
 import type { Tick } from './tick';
 import { ScentLayer, TRAIL_THRESHOLD, type ScentField } from './scent';
 
-export type State = 'idle' | 'searching' | 'following' | 'lost' | 'biting' | 'returning' | 'resting' | 'helping' | 'dead';
+export const STATES = ['idle', 'searching', 'following', 'lost', 'biting', 'returning', 'resting', 'helping', 'dead', 'unborn'] as const;
+export type State = (typeof STATES)[number];
 
 export interface Nestmate extends Vec2 {
   state: State;
@@ -24,17 +25,24 @@ export interface Nestmate extends Vec2 {
   struck: number;
 }
 
-export const COUNT = 40;
+/** Places for nestmates. Those without a living ant or a body are `unborn` and exist for no rule. */
+export const COUNT = 60;
+/** How many ants a new game begins with. */
+export const START = { searching: 5, idle: 7 };
 const SPEED = 4, CARRY_SPEED = 2.8, HOME_RANGE = 25;
 const SENSOR = 1.2, SENSOR_ANGLE = (40 * Math.PI) / 180;
 const TURN = 2 * Math.PI * DT, WANDER = ((40 * Math.PI) / 180) * Math.sqrt(DT);
 const secs = (s: number) => Math.round(s / DT);
 const LOSE = secs(5), LOST_MIN = secs(2), BITE = secs(2), REST = secs(3), RECRUIT = secs(1.5);
-const PERSONAL = 0.8;
+const PERSONAL = 0.8, FULL = 20;
+/** How long a body lies there. */
+export const BODY = secs(20);
 /** Helpers: how many, how far they hear, and how they fight. */
 const CALLED = 6, AT_LEAST = 3, HEARS = 25, HELP_SPEED = 6, HELP = secs(20), WAIT = secs(3), AROUND = 6, CLOSE = 0.6, STAND = 1, HELP_BITE = secs(1), HELP_DAMAGE = 4;
 const CALLABLE: readonly State[] = ['searching', 'following', 'lost', 'returning'];
 
+const lives = (a: Nestmate) => a.state !== 'dead' && a.state !== 'unborn';
+const fresh = (state: State): Nestmate => ({ state, x: 0, z: 0, heading: 0, carrying: null, time: 0, noScent: 0, source: null, layer: new ScentLayer(0.15), health: FULL, body: false, struck: 0 });
 const wrap = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
 export class Colony {
@@ -49,24 +57,31 @@ export class Colony {
   private clock = 0;
   private readonly entrance: number[] = [];
 
-  constructor(readonly home: HomeField, private readonly scent: ScentField, private readonly food: Food, private readonly rng: Rng, private readonly heightAt: (x: number, z: number) => number = () => 0) {
+  constructor(readonly home: HomeField, private readonly scent: ScentField, private readonly food: Food, private readonly rng: Rng, private readonly heightAt: (x: number, z: number) => number = () => 0, start = START) {
     this.ants = Array.from({ length: COUNT }, (_, i) => {
-      const out = i < 10, a = (i / 10) * 2 * Math.PI;
-      return { state: out ? 'searching' : 'idle', x: out ? 8 * Math.cos(a) : 0, z: out ? 8 * Math.sin(a) : 0, heading: a, carrying: null, time: 0, noScent: 0, source: null, layer: new ScentLayer(0.15), health: 20, body: false, struck: 0 };
+      if (i >= start.searching) return fresh(i < start.searching + start.idle ? 'idle' : 'unborn');
+      const a = (i / start.searching) * 2 * Math.PI;
+      return { ...fresh('searching'), x: 8 * Math.cos(a), z: 8 * Math.sin(a), heading: a };
     });
     home.dist.forEach((d, c) => { if (d >= 4 && d <= 6) this.entrance.push(c); });
   }
 
-  get alive(): number { return this.ants.filter((a) => a.state !== 'dead').length; }
+  get alive(): number { return this.ants.filter(lives).length; }
+
+  /** A new idle ant in the lowest free place. @returns false if living ants and bodies fill them all */
+  birth(): boolean {
+    const a = this.ants.find((b) => b.state === 'unborn');
+    if (a) Object.assign(a, fresh('idle'));
+    return !!a;
+  }
 
   /** Gives one ant away to the player: idle, else resting, else the one nearest to the nest. */
   giveUp(): boolean {
-    const near = this.ants.filter((a) => a.state !== 'dead').sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0];
+    const near = this.ants.filter(lives).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0];
     const a = this.ants.find((b) => b.state === 'idle') ?? this.ants.find((b) => b.state === 'resting') ?? near;
     if (!a) return false;
     if (a.carrying) this.food.drop({ x: a.x, y: this.heightAt(a.x, a.z), z: a.z }, a.carrying);
-    a.carrying = null;
-    this.enter(a, 'dead');
+    Object.assign(a, fresh('unborn'));
     return true;
   }
 
@@ -92,7 +107,7 @@ export class Colony {
   step(): void {
     this.delivered = [];
     this.alarmTime++;
-    for (const a of this.ants) if (a.health <= 0 && a.state !== 'dead') {
+    for (const a of this.ants) if (a.health <= 0 && lives(a)) {
       if (a.carrying) this.food.drop({ x: a.x, y: this.heightAt(a.x, a.z), z: a.z }, a.carrying);
       a.carrying = null; a.body = true;
       this.enter(a, 'dead');
@@ -134,7 +149,10 @@ export class Colony {
     return { angle, value };
   }
 
-  protected dead(): void { /* no longer part of the colony */ }
+  /** The body lies there for a while, then its place is free for a birth. */
+  protected dead(a: Nestmate): void { if (a.time >= BODY) Object.assign(a, fresh('unborn')); }
+
+  protected unborn(): void { /* does not exist */ }
 
   protected idle(): void { /* waits in the nest for recruitment */ }
 
@@ -221,7 +239,7 @@ export class Colony {
     const step = speed * DT;
     // Lean away from the nearest ant in front.
     for (const b of this.ants) {
-      if (b === a || b.state === 'idle' || b.state === 'resting' || b.state === 'dead') continue;
+      if (b === a || b.state === 'idle' || b.state === 'resting' || !lives(b)) continue;
       const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
       if (d >= PERSONAL) continue;
       const side = wrap(Math.atan2(dz, dx) - a.heading);

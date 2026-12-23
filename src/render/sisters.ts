@@ -48,7 +48,7 @@ export async function createSisters(ground: Surface, ants: readonly Nestmate[], 
   });
   const head = puppet.root.getObjectByName('head')!, grip = new THREE.Matrix4().compose(new THREE.Vector3(0, -0.32, -2.55), new THREE.Quaternion(), new THREE.Vector3(10, 10, 10)), held = new THREE.Matrix4();
 
-  const hidden = (a: Nestmate) => a.state === 'idle' || a.state === 'resting' || (a.state === 'dead' && !(a.body && a.time < 600));
+  const hidden = (a: Nestmate) => a.state === 'idle' || a.state === 'resting' || a.state === 'unborn' || (a.state === 'dead' && !(a.body && a.time < 600));
   const place = (x: number, z: number): Vec3 => vec(x, soft(x, z) + STANCE, z);
   const plant = (p: Vec3): Vec3 => vec(p.x, soft(p.x, p.z) + 0.004, p.z);
   const slope = (x: number, z: number): Vec3 => norm(vec(soft(x - 0.3, z) - soft(x + 0.3, z), 0.6, soft(x, z - 0.3) - soft(x, z + 0.3)));

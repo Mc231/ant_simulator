@@ -10,8 +10,8 @@ import { UP, vec } from './vec';
 
 const home = new HomeField([]);
 const world = (out: Partial<Nestmate>[] = []) => {
-  const food = new Food(OPEN.sources), c = new Colony(home, new ScentField(), food, new Rng(1));
-  c.ants.forEach((a) => { Object.assign(a, { state: 'idle', x: 0, z: 0 }); }); out.forEach((o, i) => { Object.assign(c.ants[i], { state: 'searching' }, o); });
+  const food = new Food(OPEN.sources), c = new Colony(home, new ScentField(), food, new Rng(1), undefined, { searching: 0, idle: 40 });
+  c.ants.forEach((a) => { if (a.state !== 'unborn') Object.assign(a, { state: 'idle', x: 0, z: 0 }); }); out.forEach((o, i) => { Object.assign(c.ants[i], { state: 'searching' }, o); });
   return { c, food };
 };
 const tick = (id: number, x: number, z: number, state: TickState = 'crawling') => { const t = new Tick(id, grass(50, 50), { soil: () => 0, blocked: () => false }, new Food([])); Object.assign(t, { state, position: vec(x, 0.1, z), heading: vec(1, 0, 0), up: UP }); return t; };

@@ -41,6 +41,14 @@ characters give the reason, and a boss ends the chapter. The chapter takes 20 to
   the player. Only without ants and brood the colony has died out (colony spec §7).
 - **Seen in the nest:** the queen in Q, Tilly and the brood in N (later also D), 6 caretakers as in colony spec §4.5. Caretakers are not counted.
 
+**As built (rules, slice 1):**
+- "Ants" in both limits (60, fewer than 5) includes the player while it lives. The two pieces of fruit and seed are chosen one after the other, so 1 fruit and 1 seed also pay.
+- 15 s is the least time between two paid eggs; if she could not pay or had no place, she lays as soon as she can. The time starts when laying is switched on.
+- The safety net also works before M1 is done; its 30 s start again whenever it is not needed. Free eggs too need a place and keep the limit of 60.
+- The last brood that becomes the player gives the events `born` and `takeover`. The place taken over is free at once; the player's old body lies there for the 2.5 s of dying, as before.
+- Until quests exist the queen lays from the start (`SessionOptions.laying`). M1 will set `brood.laying` and call `layFree(3)`, M2 will set `brood.second`.
+- Caretakers go round the middle of rooms on a ring and stand at least 1.2 from brood places. In a tunnel they keep to one side of the floor, and opposite the player when that one is near.
+
 ## 4. Digging
 
 - Room D starts as today with half axes 1.4. Quest M2 widens it in 3 stages, after 4, 8 and 12 loads, to 1.9 × 1.4 × 1.9, 2.4 × 1.5 × 2.4 and 3.0 × 1.6 × 2.8 around the same centre.

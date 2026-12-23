@@ -206,7 +206,7 @@ export class Tick {
   }
 }
 
-const outside = (h: Helper) => h.state !== 'idle' && h.state !== 'resting' && h.state !== 'dead';
+const outside = (h: Helper) => h.state !== 'idle' && h.state !== 'resting' && h.state !== 'dead' && h.state !== 'unborn';
 
 const APART = 20, FAR_FROM_PLAYER = 30, LONG = 9, HOME = 20, SIDE = 90, AGAIN = secs(180), RETRY = secs(5);
 /** Blades of grass on which a tick can live. */

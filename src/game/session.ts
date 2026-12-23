@@ -1,10 +1,12 @@
+import { Brood } from '../sim/brood';
+import { Caretakers } from '../sim/caretakers';
 import { cellOf, DT, HALF, LAYOUT, type FoodKind, type Layout, type SourceDef } from '../sim/config';
 import { Energy, HUNGRY, type Effort } from '../sim/energy';
 import { HomeField } from '../sim/flow';
 import { Food, Mandibles, type Prompt } from '../sim/food';
 import { Health } from '../sim/health';
-import { isInside, type Nest } from '../sim/nest';
-import { Colony } from '../sim/nestmates';
+import { isInside, Nest } from '../sim/nest';
+import { Colony, STATES } from '../sim/nestmates';
 import { Rng } from '../sim/rng';
 import { ScentField, ScentLayer } from '../sim/scent';
 import { Store } from '../sim/store';
@@ -40,7 +42,7 @@ export interface Body {
 }
 
 export type GameEvent = 'bite' | 'pickup' | 'drop' | 'deliver' | 'nestmate-deliver' | 'eat' | 'die' | 'takeover' | 'ended'
-  | 'strike' | 'clank' | 'spray' | 'alarm' | 'attached' | 'shaken' | 'tick-dead';
+  | 'strike' | 'clank' | 'spray' | 'alarm' | 'attached' | 'shaken' | 'tick-dead' | 'laid' | 'born';
 /** Short answers to a key press that could not do anything. */
 export type Notice = 'empty' | 'full' | 'loaded' | 'no-acid' | null;
 
@@ -57,6 +59,8 @@ export interface SessionOptions {
   blades?: readonly Stem[];
   /** Whether nothing solid lies between two points. */
   clear?: Clear;
+  /** Whether the queen lays for food from the start. Quest M1 will switch it on instead (`brood.laying`). */
+  laying?: boolean;
 }
 
 /** One session of the game, advanced in ticks of 1/30 s. It goes on until the colony has died out. */
@@ -79,6 +83,10 @@ export class Session {
   readonly mandibles = new Mandibles();
   readonly food: Food;
   readonly colony: Colony;
+  /** Eggs, larvae and cocoons. Quest M1 will switch `laying` on, quest M2 `second`. */
+  readonly brood: Brood;
+  /** Only for the picture. */
+  readonly caretakers: Caretakers;
   readonly body: Body;
   readonly nest?: Nest;
   /** The ticks. */
@@ -109,6 +117,10 @@ export class Session {
     this.clear = o.clear ?? (() => true);
     const home = this.colony.home;
     this.enemy = new Ticks(o.blades ?? [], { soil: this.soil, blocked: (x, z) => home.isBlocked(x, z) }, this.food, new Rng(o.seed + 1));
+    // Without a nest there is no inside, but the young need a place all the same.
+    const nest = o.nest ?? new Nest(this.soil(0, 0));
+    this.brood = new Brood(nest, this.store, o.laying);
+    this.caretakers = new Caretakers(nest, new Rng(o.seed + 2), this.brood.places);
     this.inside = isInside(this.depth);
   }
 
@@ -159,8 +171,18 @@ export class Session {
     this.colony.enemies = this.enemy.all;
     this.colony.step();
     for (const k of this.colony.delivered) { this.store.add(k); this.events.push('nestmate-deliver'); }
+    this.brood.step(this.ants, () => this.colony.birth());
+    for (const { kind } of this.brood.events) if (kind !== 'hatched') this.events.push(kind);
+    this.caretakers.step(p);
     this.scent.step();
     this.fate();
+  }
+
+  /** Free eggs laid at once, as the reward of a quest. Belongs inside a tick, or its events are lost. @returns how many had room */
+  layFree(count: number): number {
+    const laid = this.brood.layFree(count, this.ants);
+    for (let i = 0; i < laid; i++) this.events.push('laid');
+    return laid;
   }
 
   /** Calls nestmates for help. */
@@ -241,7 +263,11 @@ export class Session {
     }
     if (++this.dying <= DYING) return;
     this.dying = 0;
-    if (!this.colony.giveUp()) { this.ended = true; this.events.push('ended'); return; }
+    if (!this.colony.giveUp()) {
+      // The last hope of the colony hatches early.
+      if (this.brood.hatchOldest()) this.events.push('born');
+      else { this.ended = true; this.events.push('ended'); return; }
+    }
     this.energy = new Energy();
     this.health = new Health();
     this.combat = new Combat();
@@ -258,9 +284,10 @@ export class Session {
     const add = (v: number) => { h = Math.imul(h ^ Math.round(v * 1e4), 16777619); };
     const p = this.body.position;
     [this.ticks, p.x, p.y, p.z, this.energy.value, this.health.value, this.store.total, this.dying, cellOf(p.x, p.z)].forEach(add);
-    for (const a of this.colony.ants) { add(a.x); add(a.z); add(a.heading); }
+    for (const a of this.colony.ants) { add(a.x); add(a.z); add(a.heading); add(a.health); add(STATES.indexOf(a.state)); }
     for (const s of this.food.sources) add(s.left);
     for (const t of this.enemy.all) { add(t.position.x); add(t.position.y); add(t.position.z); add(t.health); }
+    this.brood.state.forEach(add); this.caretakers.state.forEach(add);
     this.scent.cells.forEach(add);
     return (h >>> 0).toString(16);
   }

@@ -7,11 +7,13 @@ import { Rng } from './rng';
 import { ScentField } from './scent';
 import { OPEN } from './fixtures';
 
+/** The numbers of the forager spec, which most of these tests were written for. */
+const FORTY = { searching: 10, idle: 30 };
 const homes = new Map<Layout, HomeField>();
 const homeOf = (l: Layout) => homes.get(l) ?? homes.set(l, new HomeField(l.obstacles)).get(l)!;
 const world = (layout: Layout = OPEN, seed = 1, home = homeOf(layout)) => {
   const scent = new ScentField(), food = new Food(layout.sources);
-  return { home, scent, food, colony: new Colony(home, scent, food, new Rng(seed)) };
+  return { home, scent, food, colony: new Colony(home, scent, food, new Rng(seed), undefined, FORTY) };
 };
 const trail = (s: ScentField, x0: number, x1: number, v = 1, z = 0.5) => { for (let x = x0; x <= x1; x++) s.cells[cellOf(x + 0.5, z)] = v; };
 /** One ant alone, with everyone else kept in the nest. */
@@ -37,7 +39,11 @@ describe('home field', () => {
 });
 
 describe('start', () => {
-  it('has 10 searching on a circle of 8 and 30 idle', () => {
+  it('has 5 searching on a circle of 8 and 7 idle, and 48 places that do not exist yet', () => {
+    const w = world(), c = new Colony(w.home, w.scent, w.food, new Rng(1)), n = (s: Nestmate['state']) => c.ants.filter((a) => a.state === s).length;
+    expect([c.ants.length, c.alive, n('searching'), n('idle'), n('unborn')]).toEqual([60, 12, 5, 7, 48]);
+  });
+  it('takes other numbers: 10 and 30', () => {
     const { ants } = world().colony;
     expect(ants.filter((a) => a.state === 'searching').every((a) => Math.abs(Math.hypot(a.x, a.z) - 8) < 1e-9)).toBe(true);
     expect(ants.filter((a) => a.state === 'searching')).toHaveLength(10); expect(ants.filter((a) => a.state === 'idle')).toHaveLength(30);
@@ -141,8 +147,28 @@ it('delivers nothing in 600 s without a trail', () => {
 });
 
 it('gives away an idle ant, then a resting one, then the one nearest to the nest with its load dropped', () => {
-  const w = world(), c = w.colony; c.ants.forEach((a, i) => Object.assign(a, { state: 'searching', x: 50 + i, z: 0 })); Object.assign(c.ants[5], { state: 'resting' }); Object.assign(c.ants[9], { state: 'idle' });
-  c.giveUp(); expect(c.ants[9].state).toBe('dead'); c.giveUp(); expect(c.ants[5].state).toBe('dead'); expect(c.alive).toBe(38);
-  c.ants[7].x = 20; c.ants[7].carrying = 'seed'; c.giveUp(); expect(c.ants[7].state).toBe('dead'); expect(w.food.loose[0]).toMatchObject({ x: 20, kind: 'seed' });
+  const w = world(), c = w.colony; c.ants.slice(0, 40).forEach((a, i) => Object.assign(a, { state: 'searching', x: 50 + i, z: 0 })); Object.assign(c.ants[5], { state: 'resting' }); Object.assign(c.ants[9], { state: 'idle' });
+  c.giveUp(); expect(c.ants[9].state).toBe('unborn'); c.giveUp(); expect(c.ants[5].state).toBe('unborn'); expect(c.alive).toBe(38);
+  c.ants[7].x = 20; c.ants[7].carrying = 'seed'; c.giveUp(); expect(c.ants[7].state).toBe('unborn'); expect(w.food.loose[0]).toMatchObject({ x: 20, kind: 'seed' });
   const p = { ...c.ants[7] }; c.step(); expect(c.ants[7].x).toBe(p.x); while (c.giveUp()); expect(c.alive).toBe(0);
+});
+
+describe('places', () => {
+  const start = () => { const w = world(), c = new Colony(w.home, w.scent, w.food, new Rng(1)); return { ...w, c }; };
+  it('gives the lowest free place to a birth: idle, healthy, nothing left of the one before', () => {
+    const { c, food } = start(); expect(c.birth()).toBe(true); expect(c.ants[12].state).toBe('idle'); expect(c.alive).toBe(13);
+    Object.assign(c.ants[3], { carrying: 'seed', source: food.sources[0], noScent: 7, struck: 5, health: 0 }); c.step();
+    expect(c.ants[3]).toMatchObject({ state: 'dead', body: true, time: 1 }); for (let i = 0; i < 598; i++) c.step(); expect(c.ants[3].state).toBe('dead'); c.birth(); expect(c.ants[13].state).toBe('idle');
+    c.step(); expect(c.ants[3].state).toBe('unborn'); expect(c.birth()).toBe(true);
+    expect(c.ants[3]).toMatchObject({ state: 'idle', x: 0, z: 0, heading: 0, carrying: null, time: 0, noScent: 0, source: null, health: 20, body: false, struck: 0 });
+  });
+  it('is full with 60, bodies included, and never runs out over many births and deaths', () => {
+    const { c } = start(); while (c.birth()); expect(c.alive).toBe(60); c.ants[59].health = 0; c.step(); expect(c.alive).toBe(59); expect(c.birth()).toBe(false);
+    let born = 0; for (let round = 0; round < 8; round++) { for (let i = 0; i < 10; i++) c.ants[50 + i].health = 0; for (let i = 0; i < 600; i++) c.step(); while (c.birth()) born++; expect(c.alive).toBe(60); } expect(born).toBeGreaterThan(70);
+  });
+  it('leaves the unborn out of alarm, recruitment and takeover', () => {
+    const { c, scent } = start(); c.ants.slice(0, 12).forEach((a) => { a.state = 'resting'; a.time = -1e9; }); trail(scent, 3, 18);
+    for (let i = 0; i < 90; i++) c.step(); expect(c.alarm({ x: 10, z: 0 })).toBe(0); expect(c.ants.slice(12).every((a) => a.state === 'unborn')).toBe(true);
+    let n = 0; while (c.giveUp()) n++; expect(n).toBe(12);
+  });
 });

@@ -8,7 +8,7 @@ import { ScentField, ScentLayer } from './scent';
 
 /** The player walks home once, carrying (3.5 units/s) and laying scent; then 180 s pass. */
 function deliveries(layout: Layout, home: HomeField, source: SourceDef, seed: number): number {
-  const scent = new ScentField(), colony = new Colony(home, scent, new Food(layout.sources), new Rng(seed)), layer = new ScentLayer(0.6);
+  const scent = new ScentField(), colony = new Colony(home, scent, new Food(layout.sources), new Rng(seed), undefined, { searching: 10, idle: 30 }), layer = new ScentLayer(0.6);
   const p = { x: source.x, z: source.z };
   const tick = () => { colony.step(); scent.step(); };
   for (let i = 0; i < 5000 && Math.hypot(p.x, p.z) > 4; i++) { const d = home.direction(p); p.x += d.x * 3.5 * DT; p.z += d.z * 3.5 * DT; layer.lay(scent, p.x, p.z); tick(); }

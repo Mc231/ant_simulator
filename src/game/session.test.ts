@@ -7,13 +7,13 @@ import { grass } from '../sim/fixtures';
 import { UP, vec } from '../sim/vec';
 import { NO_INPUT, Session, type PlayerInput } from './session';
 
-const make = (x = 0, z = 0) => new Session({ seed: 1, body: new FlatBody(x, z), layout: OPEN });
+const make = (x = 0, z = 0) => new Session({ seed: 1, body: new FlatBody(x, z), layout: OPEN, laying: false });
 const go = (x: number, z = 0, more: Partial<PlayerInput> = {}): PlayerInput => ({ ...NO_INPUT, move: { x, y: 0, z }, ...more });
 const ticks = (r: Session, n: number, i: PlayerInput = NO_INPUT) => { for (let k = 0; k < n; k++) r.tick(i); };
 
 const nest = new Nest(0), store = nest.at('S');
 /** In the middle of the food store, where the soil is at height 0. */
-const inStore = () => { const body = new FlatBody(store.x, store.z); body.position = { ...store }; return new Session({ seed: 1, body, layout: OPEN, nest }); };
+const inStore = () => { const body = new FlatBody(store.x, store.z); body.position = { ...store }; return new Session({ seed: 1, body, layout: OPEN, nest, laying: false }); };
 const press = (r: Session) => { r.tick({ ...NO_INPUT, bite: true }); const e = [...r.events]; r.tick(NO_INPUT); return e; };
 
 describe('store', () => {
@@ -37,9 +37,9 @@ describe('death', () => {
     const r = make(50); r.energy.value = 0; ticks(r, 30); expect(r.health.value).toBeCloseTo(98); const n = inStore(); n.health.value = 50; ticks(n, 30); expect(n.health.value).toBeCloseTo(52); n.energy.value = 0; ticks(n, 30); expect(n.health.value).toBeCloseTo(50);
   });
   it('drops its load, ignores the keys for 2.5 s and goes on as a fresh ant in the guard room', () => {
-    const r = inStore(); r.body.position = { x: 30, y: 0, z: 0 }; r.mandibles.carrying = 'meat'; starve(r); expect(r.events).toEqual(['die']); expect(r.food.loose[0].kind).toBe('meat'); expect(r.ants).toBe(40);
+    const r = inStore(); r.body.position = { x: 30, y: 0, z: 0 }; r.mandibles.carrying = 'meat'; starve(r); expect(r.events).toEqual(['die']); expect(r.food.loose[0].kind).toBe('meat'); expect(r.ants).toBe(12);
     ticks(r, 74, go(1)); expect(r.body.position.x).toBe(30); expect(r.dying).toBeGreaterThan(0); r.tick(NO_INPUT); expect(r.events).toEqual(['takeover']);
-    expect([r.health.value, r.energy.value, r.deaths, r.deathsEarly, r.ants, r.inside]).toEqual([100, 100, 1, 1, 40, true]); expect(r.body.position).toEqual(nest.at('G'));
+    expect([r.health.value, r.energy.value, r.deaths, r.deathsEarly, r.ants, r.inside]).toEqual([100, 100, 1, 1, 12, true]); expect(r.body.position).toEqual(nest.at('G'));
   });
   it('cannot be undone by eating or healing on the same tick', () => { const r = inStore(); r.health.value = 0; r.energy.value = 10; r.tick({ ...NO_INPUT, bite: true }); expect(r.events).toContain('die'); expect(r.health.value).toBe(0); });
   it('ends the session when no ant is left', () => {
@@ -101,3 +101,23 @@ describe('fighting', () => {
   it('counts the dead and lets the player take the meat', () => { const { r, t } = duel(50.9); t.health = 1; ticks(r, 9, E); expect(r.events).toContain('tick-dead'); expect(r.enemy.killed).toBe(1); ticks(r, 3); expect(r.prompt).toBe('take'); ticks(r, 30, E); expect(r.mandibles.carrying).toBe('meat'); });
 });
 
+
+describe('growth', () => {
+  const colony = (laying?: boolean) => new Session({ seed: 1, body: new FlatBody(50, 0), layout: OPEN, laying });
+  const until = (r: Session, e: string, most: number) => { for (let i = 0; i < most; i++) { r.tick(NO_INPUT); if (r.events.includes(e as never)) return true; } return false; };
+  it('begins with 13 ants, tells of eggs and births, and lets the newcomer live', () => {
+    const r = colony(); expect(r.ants).toBe(13); ticks(r, 449); expect(r.brood.young).toHaveLength(0); r.tick(NO_INPUT); expect(r.events).toEqual(['laid']); expect(r.store.total).toBe(2);
+    ticks(r, 2999); expect(r.ants).toBe(13); r.tick(NO_INPUT); expect(r.events).toEqual(['born']); expect(r.ants).toBe(14); expect(r.brood.young).toHaveLength(0);
+  });
+  it('waits for the quest when told to, whose reward is 3 free eggs', () => { const r = colony(false); ticks(r, 500); expect(r.brood.young).toHaveLength(0); expect(r.layFree(3)).toBe(3); expect(r.events).toEqual(['laid', 'laid', 'laid']); expect(r.store.total).toBe(5); expect(r.layFree(3)).toBe(1); });
+  it('counts the player for the limit of 60', () => { const r = colony(false); while (r.colony.birth()); expect(r.ants).toBe(61); expect(r.layFree(1)).toBe(0); r.colony.giveUp(); expect(r.layFree(1)).toBe(0); r.colony.giveUp(); expect(r.layFree(2)).toBe(1); });
+  it('goes on as the oldest of the brood when nobody else lives, and ends without any', () => {
+    const r = colony(false); while (r.colony.giveUp()); r.layFree(2); r.health.value = 0; r.tick(NO_INPUT); expect(r.events).toContain('die'); expect(until(r, 'takeover', 75)).toBe(true);
+    expect(r.events).toEqual(['born', 'takeover']); expect(r.brood.young.map((y) => y.id)).toEqual([1]); expect([r.ants, r.ended, r.health.value]).toEqual([1, false, 100]);
+    r.brood.young.length = 0; r.health.value = 0; expect(until(r, 'ended', 76)).toBe(true); expect(r.ended).toBe(true);
+  });
+  it('prefers a living nestmate to the brood', () => { const r = colony(false); r.layFree(1); r.health.value = 0; expect(until(r, 'takeover', 80)).toBe(true); expect(r.events).toEqual(['takeover']); expect(r.brood.young).toHaveLength(1); expect(r.ants).toBe(12); });
+  it('has brood and caretakers in its fingerprint', () => {
+    const a = colony(), b = colony(); expect(a.hash()).toBe(b.hash()); b.brood.second = true; expect(a.hash()).not.toBe(b.hash()); b.brood.second = false; b.caretakers.all[0].position = vec(0, 0, 0); expect(a.hash()).not.toBe(b.hash());
+  });
+});

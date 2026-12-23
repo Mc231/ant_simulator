@@ -29,6 +29,14 @@ export interface Tunnel { from: NodeId; to: NodeId; points: Vec3[]; radius: numb
 /** Low lumps in the walls. */
 const relief = (p: Vec3) => RELIEF * 0.5 * (Math.sin(p.x * 3.1 + p.y * 1.7) * Math.sin(p.z * 2.9 - p.y * 2.3) + Math.sin(p.x * 6.3 - p.z * 4.1 + 1) * Math.sin(p.y * 5.7 + p.z * 2.2));
 
+/** Distance from the middle of a room as a share of the way to its wall. @param q from the middle @param h half axes */
+const share = (q: Vec3, h: Vec3) => Math.hypot(q.x / h.x, q.y / h.y, q.z / h.z);
+/** Distance to the smooth wall of a room, negative inside. */
+function toWall(q: Vec3, h: Vec3): number {
+  const a = share(q, h), g = Math.hypot(q.x / h.x ** 2, q.y / h.y ** 2, q.z / h.z ** 2);
+  return g < 1e-6 ? -Math.min(h.x, h.y, h.z) : (a * (a - 1)) / g;
+}
+
 /** The labyrinth under the mound. @param y0 height of the soil at the entrance */
 export class Nest {
   readonly tunnels: Tunnel[];
@@ -63,8 +71,7 @@ export class Nest {
     for (const n of NODE_IDS) {
       const h = NODES[n].half;
       if (!h) continue;
-      const q = sub(p, this.at(n)), a = Math.hypot(q.x / h.x, q.y / h.y, q.z / h.z), g = Math.hypot(q.x / h.x ** 2, q.y / h.y ** 2, q.z / h.z ** 2);
-      d = Math.min(d, g < 1e-6 ? -Math.min(h.x, h.y, h.z) : (a * (a - 1)) / g);
+      d = Math.min(d, toWall(sub(p, this.at(n)), h));
     }
     for (const t of this.tunnels) {
       if (len(sub(p, t.middle)) - t.around > d) continue;
@@ -105,13 +112,28 @@ export class Nest {
 
   /** Direction of the tunnel at a place, from its first room to its second; null in rooms and outside. */
   along(p: Vec3): Vec3 | null {
-    for (const n of NODE_IDS) { const h = NODES[n].half, q = sub(p, this.at(n)); if (h && Math.hypot(q.x / h.x, q.y / h.y, q.z / h.z) < 1) return null; }
+    for (const n of NODE_IDS) { if (this.inRoom(n, p)) return null; }
     let best: Vec3 | null = null, least = Infinity;
     for (const t of this.tunnels) for (let i = 0; i < PIECES; i++) {
       const a = t.points[i], s = sub(t.points[i + 1], a), k = Math.min(1, Math.max(0, dot(sub(p, a), s) / dot(s, s))), d = len(sub(p, add(a, s, k))) - t.radius[i];
       if (d < least) { least = d; best = scale(s, 1 / len(s)); }
     }
     return least < 0.1 ? best : null;
+  }
+
+  inRoom(n: NodeId, p: Vec3, half = NODES[n].half): boolean { return !!half && share(sub(p, this.at(n)), half) < 1; }
+
+  /** Point on the floor of a room, beside its middle. @param half size of the room, if it is not today's */
+  floor(n: NodeId, dx: number, dz: number, half = NODES[n].half!): Vec3 {
+    const c = this.at(n), at = (y: number) => vec(c.x + dx, c.y + y, c.z + dz);
+    let hollow = 0, soil = -half.y - 2 * RELIEF;
+    for (let i = 0; i < 24; i++) { const y = (hollow + soil) / 2, p = at(y); if (toWall(sub(p, c), half) + relief(p) < 0) hollow = y; else soil = y; }
+    return at(hollow);
+  }
+
+  /** Points of every tunnel that ends in a room, from the wall of the room on. */
+  mouths(n: NodeId, half = NODES[n].half): Vec3[][] {
+    return this.tunnels.filter((t) => t.from === n || t.to === n).map((t) => (t.from === n ? t.points : [...t.points].reverse()).filter((p) => !this.inRoom(n, p, half)));
   }
 
   inStore(p: Vec3): boolean { return len(sub(p, this.at('S'))) <= STORE_REACH; }

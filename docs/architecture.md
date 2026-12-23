@@ -16,6 +16,7 @@ A layer imports only from the layers below it. `npm run lint` checks this.
 
 - Plain TypeScript without libraries. Vectors are plain `{ x, y, z }` (`vec.ts`), y up, 1 unit = 1 cm.
 - `Session` (`game/session.ts`) is the whole game. Once per step (30 per second) the shell calls `tick(input)`, then reads the state and the `events` of that step.
+- `sim/brood.ts` (queen's laying, young) changes the game; `sim/caretakers.ts` only supplies walkers to draw, but runs in the core with its own `Rng`, so that a port shows the same nest.
 - Nothing in it reads a clock, the screen or an unseeded random number. Same seed and inputs give the same game.
 
 ## What a shell must provide
