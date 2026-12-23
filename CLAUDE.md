@@ -20,6 +20,17 @@ Racing is a separate mode for later. Desktop Chrome first, mobile or another eng
 6. **Speed is a feature.** Measure before and after every change that draws something new. Goal: 60 frames per second at 2560×1440.
 7. **Documents stay true.** A new system, interface or dependency goes into `docs/architecture.md` in the same commit; a decision that is hard to undo into `docs/decisions.md`; a new asset with its licence into `ASSETS.md`.
 
+## How we work: main session and subagents
+
+**All tasks follow the orchestrator pattern (owner's rule):** the main session passes each task to a subagent, which implements it in a fresh context.
+
+- **Main session:** talks with the owner, keeps specs and plan, cuts the work into tasks, hands them out, checks the results, commits.
+- **Subagent:** a fresh one per task (`general-purpose`, not a fork). It builds one task, tests it and reports. It does not commit, push, or start further agents.
+- **The hand-over contains:** the goal; the spec and its sections; files to read first; what is already known or ruled out; what must not change; the checks to pass; what to report (changes, measurements, open points, deviations from the spec).
+- **Never two at once** on the same files, or while one measures speed: they would falsify each other's results. Independent tasks may run at the same time.
+- **Before a commit** the main session reads the diff and runs the checks itself; a report alone is not proof.
+- What a later task needs to know goes into the spec or `docs/`, because the next subagent sees nothing else.
+
 ## Commands
 
 | | |
