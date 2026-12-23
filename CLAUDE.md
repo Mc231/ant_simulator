@@ -6,7 +6,7 @@ Racing is a separate mode for later. Desktop Chrome first, mobile or another eng
 ## Rules that always apply
 
 1. **Spec first.** Every feature has a specification in `docs/specs/<feature>.md` before its code: why, behaviour, data, architecture, test plan.
-   It is reviewed independently and approved by the owner (skill `feature`, settings in `.claude/feature-workflow.md`).
+   It is reviewed independently (skill `feature`, settings in `.claude/feature-workflow.md`). The owner has approved going on without waiting, see "Decisions without waiting".
    When behaviour changes, the spec changes in the same commit. Bug fixes that change no intended behaviour need no spec.
 2. **The game can be ported.** Rules, numbers and content know nothing of the engine or the browser. See `docs/architecture.md`.
    - `src/sim`: the world and its rules. Imports nothing from outside `src/sim`.
@@ -29,6 +29,13 @@ Racing is a separate mode for later. Desktop Chrome first, mobile or another eng
 - Hold new ideas against the vision, and say so if one does not fit.
 - A finished feature moves to **Done** in the same commit; the next one moves up to **Now**.
 - When it is not known whether an idea is fun, build a rough version to play first, then write the spec.
+
+## Decisions without waiting (owner's rule, 2026-12-23)
+
+- The owner approves the suggestions made so far and wants all planned tasks (`docs/roadmap.md`) done one after the other, **without waiting for a decision**. The owner tests later and reports then.
+- Where advice or a second opinion is needed, **ask an independent reviewer** (Codex, otherwise a fresh subagent), decide, and go on.
+- Where a spec says "the owner sees", "plays" or "decides": save the pictures or the choice, note it under "For the owner to test" in the roadmap, and go on.
+- Decisions made this way are written down with their reason in `docs/decisions.md` or the spec, so that the owner can change them later.
 
 ## How we work: main session and subagents
 

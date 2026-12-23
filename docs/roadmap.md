@@ -16,16 +16,24 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | F-03 | Saving and a simple start screen | Close the game and go on later | chapter-1 §9 |
 | F-04 | Talking and quests: Old Bark, "A Hungry Queen", "The High View" | First quests | chapter-1 §5 |
 | F-05 | Digging: "Room to Grow" | A second nursery | chapter-1 §4 |
-| F-06 | "Meat for the Young", Nettle as companion | **You play up to here** | chapter-1 §5, §6 |
+| F-06 | "Meat for the Young", Nettle as companion | Playable up to here | chapter-1 §5, §6 |
+| F-10 | Sound and music: steps, wind, nest, fights | The forest can be heard | to be written |
 | F-07 | Longshadow, the spider; end of the chapter | Pictures first, then the fight | chapter-1 §7, §8 |
 | F-08 | Designed screens, tests with real keys, code review, play-test | Chapter 1 finished | chapter-1 §11, §12 |
+
+## For the owner to test (no hurry; work goes on)
+
+| What | How |
+|---|---|
+| Automatic camera | `T` switches it, `A` `D` steer |
+| Darkness in the nest, how hard ticks are | Play a while, say what is too much |
+| Vision | Read [vision](vision.md), correct what is wrong |
 
 ## Later (wanted, no approved spec yet)
 
 | Id | What | Note |
 |---|---|---|
 | F-09 | Racing as a separate mode | Draft on hold: [racing](specs/racing.md) |
-| F-10 | Sound and music | The game is silent now |
 | F-11 | Mobile: touch controls, lighter picture, smaller files | [architecture](architecture.md), "Porting" |
 | F-12 | Close the gaps between rules and graphics | [architecture](architecture.md), "Known gaps". Before F-11 |
 | F-13 | Chapter 2 | Decide after playing chapter 1 |
@@ -73,8 +81,8 @@ Just say it in the chat; Claude keeps the file.
 | "bug: the ant got stuck on a stone" | It goes to **Small things and faults** |
 | "what's next?" or "status" | Short answer from this file |
 | "move sound before saving" | The order changes |
-| "plan F-10" | A specification is written for your approval |
-| "start F-02" | A subagent builds it, if its spec is approved |
+| "plan F-10" | A specification is written and independently reviewed |
+| "start F-02" | A subagent builds it, once its spec has been reviewed |
 | "drop I-03" | It is taken off the list |
 
-An idea takes this way: **Ideas → Later → spec, approved by you → Next → Now → Done.** For ideas where nobody knows yet whether they are fun, a rough version to play comes before the spec.
+An idea takes this way: **Ideas → Later → spec, independently reviewed → Next → Now → Done.** For ideas where nobody knows yet whether they are fun, a rough version to play comes before the spec.

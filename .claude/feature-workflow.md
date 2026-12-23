@@ -10,6 +10,9 @@ Read by the global `feature` skill.
 - Spec folder: docs/specs/ ; review folder: docs/specs/reviews/<feature>/
 - Template: the sections of docs/specs/mvp-forager.md
 
+## Owner approval
+- Given in advance for everything on `docs/roadmap.md` (2026-12-23): after a passed review go on, do not wait. See `CLAUDE.md`, "Decisions without waiting".
+
 ## Reviewer
 - Preferred: codex (fallback: fresh general-purpose subagent). Extra local reviewer: none.
 

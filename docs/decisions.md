@@ -11,3 +11,5 @@ Short list of decisions that are hard to undo. Newest last. A changed decision g
 | 5 | 2026-12-23 | Rules are kept apart from engine and browser, checked by lint | Mobile, and perhaps another engine, later |
 | 6 | 2026-12-23 | Every feature starts with a reviewed specification | Owner's choice |
 | 7 | 2026-12-23 | The main session plans and checks, subagents with a fresh context implement | Owner's choice; keeps the main session clear over a long project |
+| 8 | 2026-12-23 | Planned work goes on without waiting for the owner; an independent reviewer gives advice; the owner tests later | Owner's choice |
+| 9 | 2026-12-23 | Sound comes before the spider fight | Suggested by Claude, approved by the owner: the game is silent, and sound adds much realism |
