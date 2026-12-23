@@ -5,7 +5,7 @@ interface Hook {
   run: {
     ticks: number; ants: number; ended: boolean; seed: number; playerDeliveries: number;
     colony: { giveUp(): boolean }; brood: { layFree(n: number, ants: number): number }; health: { value: number }; store: { total: number; add(k: string): void };
-    body: { position: { x: number; y: number; z: number }; place(p: object): void }; mandibles: { carrying: string | null };
+    body: { position: { x: number; y: number; z: number }; place(p: object): void }; mandibles: { carrying: string | null }; food: { loose: { kind: string; x: number; z: number }[] };
   };
   world: { nest: { at(n: string): object } };
   view: { auto: boolean; pitch: number };

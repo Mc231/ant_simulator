@@ -35,7 +35,7 @@ characters give the reason, and a boss ends the chapter. The chapter takes 20 to
   This replaces the 40 of the forager spec. The player comes on top; "ants" on screen counts both.
 - **An egg** costs 1 meat and 2 of fruit or seed, taken from the store at laying (of these two the kind there is more of; ties: fruit). The queen lays one every 15 s while the store can pay, a brood place is free,
   ants and brood together are below 60, and quest M1 is done. She never takes the last 2 units of the store.
-- **Brood:** egg 30 s, larva 40 s, cocoon 30 s, then a new idle nestmate in the lowest `unborn` slot with full health; if a body still blocks the last one, it waits. Brood needs no care in this chapter.
+- **Brood:** egg 60 s, larva 120 s, cocoon 60 s (30, 40 and 30 until 2026-12-24, [decision 11](../decisions.md)), then a new idle nestmate in the lowest `unborn` slot with full health; if a body still blocks the last one, it waits. Brood needs no care in this chapter.
   Places: 4 in the nursery N, 6 more in D from the moment M2 is `done` (§5), not before.
 - **Safety net:** with fewer than 5 ants in all, no brood and no way to pay, the queen lays one free egg every 30 s. If the player dies while no nestmate lives but brood exists, the oldest brood hatches at once and becomes
   the player. Only without ants and brood the colony has died out (colony spec §7).
@@ -56,6 +56,40 @@ characters give the reason, and a boss ends the chapter. The chapter takes 20 to
 - Read-out: "Young 2" after the ants in the status line, and "A new ant is born" for 3 s.
 
 **As built (Orsa's body, slice 2):** `sim/queen.ts` holds where she looks and her capsule; `Session` gives it to the body (`Body.avoid`), `Locomotion` slides along it. Whoever is inside comes out at up to 1.5 units/s and never gets deeper. The ring of the caretakers in Q is wider (0.73 of the room instead of 0.65).
+
+### 3.1 Loose food
+
+Added 2026-12-24 ([decision 11](../decisions.md)). Replaces "`Q` drops the piece where the ant stands" (forager spec §4.4) and "at the ground below the ant" for ants that die or are taken over.
+
+- **Before this** a dropped piece hung where the middle of the ant had been: in the air on a blade of grass, on the wall of a tunnel, on top of the branch. Nestmates never took one. On the beetle `E` took the piece just dropped instead of biting off the next.
+- **Where it comes to rest** is worked out at once; the flight is only shown. Above ground: straight below, if that place is free. A place is free when it is in no obstacle, can be reached on foot, is at least 5 of walking from the nest (so outside the delivery zone and the entrance),
+  at least 1.2 from an obstacle, at least 1 from the edge of the area, and at least 0.4 from every other loose piece. Otherwise the piece rolls to the nearest free place; one from which the straight way to the nest is closed within the first 20 counts as 4 farther, so that pieces from the branch all lie on its home side.
+- **In the nest** it falls to the floor below, up to 2 aside if a piece lies there. In the entrance tunnel it falls down to the first junction.
+- **The flight** is a low arc of 0.2 s and 0.07 s more per cm, at most 1 s. The player can take the piece at any moment, nestmates once it has landed.
+- **Nestmates notice** a landed piece above ground within 4, in a straight line without obstacles, while searching, following or lost. The nearest that no other nestmate is after is theirs: state `fetching`, straight there at speed 4, taken within 0.5, then `returning` with food and scent as from a source.
+  If the piece is gone they follow the trail again; after 6 s without reaching it they go home. They do not climb and do not look for far pieces: the player's trail leads them there. An alarm calls them away as others.
+- **Scent from above:** on the branch and on stones, and within 1.2 beside them, the player's scent used to land in cells that no nestmate can enter, so trails from the beetle were followed only by luck. It now runs down to the ground at their foot and goes along there without a gap, on the side on which it began (on the beetle: the side of the food).
+  If the player climbs down more than 7 from it, on the other side, the trail begins anew there.
+- **How many, how long:** 40 at most, one more removes the oldest (as before). They do not spoil. The player can pick each one up again with `E` within 1.5.
+- **Saved** as `loose` (§9.2). What an ant carries at that moment is saved as a loose piece at its place, so that nothing is lost by loading.
+- **Whose delivery:** of whoever brings it home. A piece thrown down by the player and fetched by a nestmate counts for the nestmates; every delivery counts for M1.
+
+**As built and measured (2026-12-24):** `sim/rest.ts` (where a piece lies), `sim/trail.ts` (where scent lands), `Food.drop` and `flying`, state `fetching` in `sim/nestmates.ts`, `render/loose.ts`. Loose pieces above ground are dots on the mini map.
+- From the beetle, 6 pieces are thrown down in about 8 s with today's controls (hold `E` for 1 s, `Q`, again). One trail then brings all 6 home, the last about 55 s after the player reached the nest.
+- **Not covered:** if the player climbs down the side of the branch that is turned away from the nest and goes home there, nestmates do not find the pieces on the other side.
+- Growth by simulation: real layout, flat ground, no ticks, seeds 1 to 3 (which agree to within one second), laying from the start, plants supplied, same inputs with 4 and with 10 places. Every 4 minutes the player throws down that many pieces and lays one trail; helpers bring in all of it. Births per minute count from minute 4, when the first can be.
+
+| Player | Places | Ants after 5 / 10 / 15 / 20 min | Births per minute | 13 to 20 ants | Longest time without a birth |
+|---|---|---|---|---|---|
+| passive, brings nothing | 4 or 10 | 14 / 14 / 14 / 14 | 0.06 (one egg from the first store) | never | no end |
+| average, 6 meat | 4 | 14 / 21 / 25 / 29 | 1.0 | 9.7 min | 255 s |
+| average, 6 meat | 10 | 14 / 23 / 31 / 34 | 1.3 | 6.7 min | 255 s |
+| active, 10 meat | 4 | 14 / 21 / 25 / 29 | 1.0 | 9.7 min | 255 s |
+| active, 10 meat | 10 | 14 / 27 / 41 / 53 | 2.5 | 6.7 min | 255 s |
+
+- The 255 s are the first egg (15 s) and its growing up (240 s). A pause in laying of more than 60 s with no brood left would break the 300 s of §1, unless a quest makes progress meanwhile.
+- The beetle holds 20 and refills 120 s after it is empty; that limits the average player to 26 pieces in 20 minutes instead of 30, and the active one to 50.
+- The colony of a passive player loses an ant each time the player starves, about every 12 minutes once the store is empty; it has 12 after 40 minutes. Below 5 the safety net (§3) lays free eggs.
 
 ## 4. Digging
 
@@ -170,12 +204,13 @@ After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, a
 | `playS`, `gapS`, `longestGapS` | 0 to 10⁷, decimals allowed | 0 |
 | `store` | `{ fruit, seed, meat, pile }`: counts from 0 to 2⁵³ − 1; `pile`: kinds of the first 60 units in their order, unknown entries left out | 0; `pile` built from the counts |
 | `nestmates` | 0 to 60 | reject |
-| `brood` | list of `{ age }`, 0 to 100 s, oldest first | empty |
+| `brood` | list of `{ age }`, 0 to 240 s, oldest first. Saves from before 2026-12-24 keep their seconds | empty |
 | `eggTimer`, `energy`, `health` | 0–30; 0–100; 20–100, decimals allowed | 0; 100; 100 |
 | `quests` | per id a state of §5 | `closed`; M1 `open` |
 | `m1Units`, `loads`, `s2` | 0–5; dumped 0–12; three yes or no | 0; 0; no |
 | `s1Step`, `s1TickDead` | `searching`, `freed`, `home`; yes or no | `searching`; no |
 | `sources` | per F1 to F3 `{ left, empty }`: 0 to its units; ticks since empty, 0 to 3600 | full |
+| `loose` | up to 40 `{ kind, x, y, z }`, oldest first, decimals allowed; x and z −100 to 100; what has no kind, `x` or `z` is left out, without `y` it lies above ground | empty |
 | `end` | null, or the frozen figures of §9.3: `playS`, `longestGapS`, `sideDone`, `births`, `deaths` | null; with M4 `done`: the present figures |
 | `counters` | births, deaths, player and nestmate deliveries, ticks killed, with help, `chapterSeen` | 0, no |
 
@@ -186,7 +221,7 @@ After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, a
   brood beyond the places or beyond 60 with the nestmates is cut, youngest first.
   Repairing a repaired save changes nothing. Rewards are never given by loading: those that last are worked out from the states, and M1's 3 free eggs are laid only in the tick in which M1 turns `done`.
 - **Reject** only: text that is no JSON, not this version, `data` no object, or `nestmates` missing or not a number. A number out of range is brought into range, a fraction rounded down. A save is written only while the player lives, so 0 nestmates and no brood is a valid colony of one ant.
-- **Loading:** the player starts in G; a third of the nestmates (rounded down) searching at radius 8, the rest idle, **all at full health**; Nettle by `s1Step`: `searching` at her place by the stone, with her tick unless `s1TickDead`; `freed` beside Old Bark, and the step becomes `home` in the first tick (she found the way while you slept); S1 `ready`: beside Old Bark; S1 `done`: beside the player at 60; ticks placed anew; carcasses, dropped pieces and scent are gone; soil that was not dumped is in the wall again; the hit timers and the alarm wait are 0; an open dialogue starts again.
+- **Loading:** the player starts in G; a third of the nestmates (rounded down) searching at radius 8, the rest idle, **all at full health**; Nettle by `s1Step`: `searching` at her place by the stone, with her tick unless `s1TickDead`; `freed` beside Old Bark, and the step becomes `home` in the first tick (she found the way while you slept); S1 `ready`: beside Old Bark; S1 `done`: beside the player at 60; ticks placed anew; carcasses and scent are gone; loose food lies where it lay (§3.1); soil that was not dumped is in the wall again; the hit timers and the alarm wait are 0; an open dialogue starts again.
   The random numbers continue from `seed` + `playS` in ticks. From there the game is deterministic.
 - **A rejected save** is first copied to `ant.save.broken`, or to `ant.save.broken2` if the first exists (the second may be overwritten). Only when the copy was written may `ant.save` be replaced. If no copy can be written, the start screen says so and New colony asks "The old save cannot be kept. Start anyway?". Text otherwise: "The saved colony could not be read. A copy was kept".
 - A write that fails leaves the old save as it is and shows "Saving does not work in this browser" once per visit; the game goes on.
@@ -200,7 +235,7 @@ After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, a
 ### 9.4 As built (slice 2)
 
 **Save (`game/save.ts`)**
-- In it now: `seed`, `playS`, `gapS`, `longestGapS`, `store`, `nestmates`, `brood`, `eggTimer`, `energy`, `health`, `sources`, `counters`. **Not yet:** `quests`, `m1Units`, `loads`, `s2`, `s1Step`, `s1TickDead`, `end`, `counters.chapterSeen`, and their repair rules. Each slice adds its fields to `SaveData`, `repair` and `snapshot` with the defaults of §9.2; the version stays 1, and saves written now load. Until M2 exists the brood is cut to 4 places.
+- In it now: `seed`, `playS`, `gapS`, `longestGapS`, `store`, `nestmates`, `brood`, `eggTimer`, `energy`, `health`, `sources`, `counters`. **Not yet:** `quests`, `m1Units`, `loads`, `s2`, `s1Step`, `s1TickDead`, `end`, `counters.chapterSeen`, and their repair rules. Each slice adds its fields to `SaveData`, `repair` and `snapshot` with the defaults of §9.2; the version stays 1, and saves written now load. Until M2 exists the brood is cut to 4 places. `loose` was added on 2026-12-24 (§3.1).
 - `eggTimer` is one number for two clocks: while the safety net is needed the time it has waited, otherwise the time since the last paid egg. Ages of the young are whole seconds, so a reload takes less than a second from each.
 - `counters.deaths` counts nestmates and ants of the player. `longestGapS` is at least `gapS`. A source that has food has `empty` 0. The random numbers go on from `seed` + `playS` in ticks, + 1 for the ticks, + 2 for the caretakers.
 - `Store`: while more than 60 units are there, a gap on the pile is filled with fruit, then seed, then meat, no longer in the order in which they came in. Otherwise nothing changed.
@@ -260,6 +295,7 @@ Each slice is tested, committed and playable.
 
 | Id | Criterion | Test |
 |---|---|---|
+| Q18 | Loose food (§3.1): resting places, fall, fetching, trail beside obstacles, saving; growth of the table with 4 and 10 places; nothing lost or doubled when carriers die or the game is loaded | unit `rest.test.ts`, `trail.test.ts`, `food.test.ts`, `nestmates.test.ts`, `save.test.ts`; `loose.long.test.ts`, `growth-*.long.test.ts`, `carcass.long.test.ts` |
 | Q1 | Growth: more than 60 births and deaths in one game, places given back; cost, order of kinds, last 2 units, places, stages, 60 limit, free eggs, last brood becomes the player (§3) | unit `brood.test.ts`, `session.test.ts` |
 | Q2 | Digging: stages, distance, loads, dumping by place, helpers, never more than 12, helper dies, is taken over or called away; soil is no food (§4) | unit `dig.test.ts`, `nest.test.ts` |
 | Q3 | An ant can walk through D in every stage; soil to other parts ≥ 0.8 | unit `airworld.test.ts` |

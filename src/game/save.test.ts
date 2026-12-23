@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FlatBody } from '../sim/fixtures';
+import { landed } from '../sim/food';
 import { Nest } from '../sim/nest';
 import { Autosave, BROKEN_KEYS, CHAPTER_KEY, repair, SAVE_KEY, SaveBook, snapshot, type SaveData } from './save';
 import { NO_INPUT, Session } from './session';
@@ -19,11 +20,11 @@ describe('repair', () => {
   it('fills every missing field with its default', () => {
     expect(plain).toEqual({
       seed: 1, playS: 0, gapS: 0, longestGapS: 0, store: { fruit: 0, seed: 0, meat: 0, pile: [] }, nestmates: 12, brood: [], eggTimer: 0, energy: 100, health: 100,
-      sources: { F1: { left: 12, empty: 0 }, F2: { left: 14, empty: 0 }, F3: { left: 20, empty: 0 } }, counters: { births: 0, deaths: 0, playerDeliveries: 0, nestmateDeliveries: 0, ticksKilled: 0, ticksKilledWithHelp: 0 },
+      sources: { F1: { left: 12, empty: 0 }, F2: { left: 14, empty: 0 }, F3: { left: 20, empty: 0 } }, counters: { births: 0, deaths: 0, playerDeliveries: 0, nestmateDeliveries: 0, ticksKilled: 0, ticksKilledWithHelp: 0 }, loose: [],
     });
   });
   it('gives the default to fields of the wrong type', () => {
-    expect(repair({ ...least, seed: '5', playS: null, gapS: [], longestGapS: NaN, store: 'x', brood: 4, eggTimer: {}, energy: true, health: '3', sources: [1], counters: 7 })).toEqual(plain);
+    expect(repair({ ...least, seed: '5', playS: null, gapS: [], longestGapS: NaN, store: 'x', brood: 4, loose: 'x', eggTimer: {}, energy: true, health: '3', sources: [1], counters: 7 })).toEqual(plain);
     expect(repair({ ...least, store: { fruit: 'a', pile: 'b' }, brood: [3, null, { age: 'x' }, {}], sources: { F1: 3, F2: { left: 'x', empty: 'y' } }, counters: { births: '1' } })).toEqual(plain);
   });
   it('brings numbers into range and rounds down where whole ones are asked for', () => {
@@ -40,8 +41,8 @@ describe('repair', () => {
     expect(pile({ fruit: 100, meat: 9, pile: ['meat'] })).toEqual(['meat', ...Array<string>(59).fill('fruit')]);
   });
   it('sorts the brood and cuts it to its places and to 60 with the nestmates, youngest first', () => {
-    const brood = [5, 200, 40, 31.9, 7].map((age) => ({ age }));
-    expect(repair({ ...least, brood })!.brood.map((b) => b.age)).toEqual([100, 40, 31, 7]); expect(repair({ nestmates: 58, brood })!.brood.map((b) => b.age)).toEqual([100, 40]); expect(repair({ nestmates: 60, brood })!.brood).toEqual([]);
+    const brood = [5, 500, 40, 31.9, 7].map((age) => ({ age }));
+    expect(repair({ ...least, brood })!.brood.map((b) => b.age)).toEqual([240, 40, 31, 7]); expect(repair({ nestmates: 58, brood })!.brood.map((b) => b.age)).toEqual([240, 40]); expect(repair({ nestmates: 60, brood })!.brood).toEqual([]);
   });
   it('changes nothing when done again', () => { for (const v of [least, { nestmates: 59.5, brood: [{ age: 3 }], gapS: 9, store: { fruit: 80, pile: ['fruit'] }, sources: { F1: { left: 0, empty: 9 } } }]) { const once = repair(v); expect(repair(once)).toEqual(once); expect(repair(JSON.parse(JSON.stringify(once)))).toEqual(once); } });
   it('rejects only what has no number of nestmates', () => { for (const v of [null, 3, 'x', [], {}, { nestmates: '12' }, { nestmates: null }]) expect(repair(v)).toBeNull(); expect(repair({ nestmates: 0 })).not.toBeNull(); });
@@ -54,7 +55,7 @@ describe('round trip', () => {
   };
   it('gives the same save again', () => {
     const r = rich(), a = snapshot(r), b = session(a); expect(snapshot(b)).toEqual(a); expect(a).toMatchObject({ seed: 7, nestmates: 12, eggTimer: 15, sources: { F1: { left: 0, empty: 40 }, F2: { left: 7, empty: 0 }, F3: { left: 20, empty: 0 } }, counters: { deaths: 3, playerDeliveries: 9 } });
-    expect(a.brood).toEqual([{ age: 35 }, { age: 34 }, { age: 34 }]); expect(b.brood.young.map((y) => [y.stage, y.place])).toEqual([['larva', 0], ['larva', 1], ['larva', 2]]); expect(b.ticks).toBe(1500); expect(b.gap).toBe(r.gap);
+    expect(a.brood).toEqual([{ age: 35 }, { age: 34 }, { age: 34 }]); expect(b.brood.young.map((y) => [y.stage, y.place])).toEqual([['egg', 0], ['egg', 1], ['egg', 2]]); expect(b.ticks).toBe(1500); expect(b.gap).toBe(r.gap);
   });
   it('begins in the guard room with a third of the nestmates out, all healthy', () => {
     const b = session(repair({ nestmates: 23, health: 31 })!), of = (s: string) => b.colony.ants.filter((a) => a.state === s);
@@ -66,18 +67,31 @@ describe('round trip', () => {
     expect(run(a)).toBe(run(a)); expect(run({ ...a, playS: a.playS + 1 })).not.toBe(run(a)); expect(run({ ...a, seed: 8 })).not.toBe(run(a));
   });
   it('keeps every age of the young, up to the ripe one that waits', () => {
-    const d = repair({ nestmates: 5, brood: [{ age: 100 }, { age: 70 }, { age: 69 }, { age: 30 }] })!, b = session(d); expect(b.brood.young.map((y) => [y.stage, y.time])).toEqual([['cocoon', 900], ['cocoon', 0], ['larva', 1170], ['larva', 0]]); expect(snapshot(b).brood).toEqual(d.brood); b.tick(NO_INPUT); expect(b.events).toContain('born'); expect(b.births).toBe(1);
+    const d = repair({ nestmates: 5, brood: [{ age: 240 }, { age: 180 }, { age: 179 }, { age: 60 }] })!, b = session(d); expect(b.brood.young.map((y) => [y.stage, y.time])).toEqual([['cocoon', 1800], ['cocoon', 0], ['larva', 3570], ['larva', 0]]); expect(snapshot(b).brood).toEqual(d.brood); b.tick(NO_INPUT); expect(b.events).toContain('born'); expect(b.births).toBe(1);
   });
   it('goes on waiting for the free egg of a starving colony', () => {
     const poor = (eggTimer: number) => session(repair({ nestmates: 0, eggTimer })!); const b = poor(20); expect(b.ants).toBe(1); expect(snapshot(b).eggTimer).toBeCloseTo(20); ticks(b, 299); expect(b.brood.young).toHaveLength(0); b.tick(NO_INPUT); expect(b.brood.young).toHaveLength(1);
     const c = poor(30); c.tick(NO_INPUT); expect(c.brood.young).toHaveLength(1);
+  });
+  it('keeps loose food where it lies, and what is being carried', () => {
+    const r = session(), at = (l: { kind: string; x: number; z: number }) => [l.kind, Math.round(l.x), Math.round(l.z)]; r.food.drop({ x: -64, y: 1.3, z: -48 }, 'meat'); r.food.drop(nest.at('Q'), 'seed'); ticks(r, 60); r.food.drop({ x: 30, y: 9, z: 4 }, 'fruit');
+    Object.assign(r.colony.ants[0], { state: 'returning', carrying: 'meat', x: 50, z: 5 }); r.mandibles.carrying = 'seed'; r.tick(NO_INPUT); const a = snapshot(r), b = session(JSON.parse(JSON.stringify(a)) as SaveData);
+    expect(b.food.loose.map(at)).toEqual([...r.food.loose.map(at), ['meat', 50, 5], ['seed', 12, 0]]); expect(b.food.loose.map((l) => l.inside)).toEqual([false, true, false, false, false]); expect(b.food.loose.every(landed)).toBe(true); expect(b.mandibles.carrying).toBeNull(); expect(snapshot(session(snapshot(b)))).toEqual(snapshot(b));
+  });
+  it('makes valid pieces of whatever is there, at most the newest 40', () => {
+    const loose = [{ kind: 'stone', x: 1, z: 1 }, { kind: 'meat', x: 1 }, 3, { kind: 'meat', x: 900, z: -900 }, { kind: 'seed', x: 30, y: 'low', z: 30 }], d = repair({ ...least, loose })!; expect(d.loose).toEqual([{ kind: 'meat', x: 100, y: 1000, z: -100 }, { kind: 'seed', x: 30, y: 1000, z: 30 }]); expect(repair(d)).toEqual(d);
+    const [, seed] = session(d).food.loose; expect(seed.y).toBeCloseTo(0.1); expect(seed.inside).toBe(false); expect(repair({ ...least, loose: Array.from({ length: 50 }, (_, x) => ({ kind: 'meat', x, z: 0 })) })!.loose.map((l) => l.x)).toEqual(Array.from({ length: 40 }, (_, i) => i + 10));
+  });
+  it('loads a save from before the brood grew more slowly: its ages keep their seconds', () => {
+    const { loose, ...old } = plain; expect(loose).toEqual([]); const s = shelf({ [SAVE_KEY]: wrap({ ...old, brood: [{ age: 100 }, { age: 35 }] }) }), read = new SaveBook(s).read(); expect(read.kind).toBe('colony'); if (read.kind !== 'colony') return;
+    const b = session(read.data); expect(b.brood.young.map((y) => [y.stage, y.time])).toEqual([['larva', 1200], ['egg', 1050]]); expect(b.food.loose).toEqual([]); expect(snapshot(b).brood).toEqual([{ age: 100 }, { age: 35 }]);
   });
   it('keeps a store of 6000', () => { const d = repair({ nestmates: 1, store: { fruit: 1000, seed: 5000, meat: 0 } })!, b = session(d); expect(b.store.total).toBe(6000); expect(snapshot(b)).toEqual(d); });
 });
 
 describe('figures', () => {
   it('measure the time without a birth, across a reload', () => {
-    const r = ticks(session(repair({ nestmates: 5, brood: [{ age: 99 }], gapS: 50, longestGapS: 60 })!), 29); expect(r.gap).toBe(1529); r.tick(NO_INPUT); expect(r.births).toBe(1); expect(r.gap).toBe(0); expect(r.longestGap).toBe(1800); ticks(r, 60);
+    const r = ticks(session(repair({ nestmates: 5, brood: [{ age: 239 }], gapS: 50, longestGapS: 60 })!), 29); expect(r.gap).toBe(1529); r.tick(NO_INPUT); expect(r.births).toBe(1); expect(r.gap).toBe(0); expect(r.longestGap).toBe(1800); ticks(r, 60);
     const again = session(snapshot(r)); ticks(again, 1800); expect(again.gap).toBe(1860); expect(again.longestGap).toBe(1860);
   });
   it('are copied from the save that was written', () => {
@@ -112,7 +126,7 @@ describe('when it is saved', () => {
   const watched = (from?: SaveData) => { const run = session(from), written: SaveData[] = []; let works = true; const auto = new Autosave({ write: (d) => { if (works) written.push(d); return works; } }, run); return { run, auto, written, fail: (f: boolean) => { works = !f; }, go: (n: number) => { const said: (boolean | null)[] = []; for (let i = 0; i < n; i++) { run.tick(NO_INPUT); said.push(auto.step()); } return said; } }; };
   it('is not before the first tick, then every 30 s', () => { const w = watched(); expect(w.auto.now()).toBeNull(); w.go(899); expect(w.written).toHaveLength(0); expect(w.go(1)).toEqual([true]); w.go(900); expect(w.written.map((d) => d.playS)).toEqual([30, 60]); });
   it('is at once when asked, but not twice for the same tick', () => { const w = watched(); w.go(5); expect(w.auto.now()).toBe(true); expect(w.auto.now()).toBeNull(); w.go(899); expect(w.written).toHaveLength(1); w.go(1); expect(w.written).toHaveLength(2); });
-  it('is at every birth and every death of a nestmate', () => { const w = watched(repair({ nestmates: 5, brood: [{ age: 99 }] })!); w.go(30); expect(w.written.map((d) => d.nestmates)).toEqual([6]); w.run.colony.ants[0].health = 0; w.go(1); expect(w.written.map((d) => [d.nestmates, d.counters.deaths])).toEqual([[6, 0], [5, 1]]); });
+  it('is at every birth and every death of a nestmate', () => { const w = watched(repair({ nestmates: 5, brood: [{ age: 239 }] })!); w.go(30); expect(w.written.map((d) => d.nestmates)).toEqual([6]); w.run.colony.ants[0].health = 0; w.go(1); expect(w.written.map((d) => [d.nestmates, d.counters.deaths])).toEqual([[6, 0], [5, 1]]); });
   it('waits with the death of the player until it goes on as another ant', () => {
     const w = watched(); w.go(5); w.run.health.value = 0; w.go(1); expect(w.run.dying).toBe(1); expect(w.auto.now()).toBeNull(); w.go(74); expect(w.written).toHaveLength(0); w.go(1); expect(w.run.events).toContain('takeover'); expect(w.written).toHaveLength(1); expect(w.written[0]).toMatchObject({ nestmates: 11, health: 100, counters: { deaths: 1 } });
   });

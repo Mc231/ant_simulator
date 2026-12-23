@@ -1,4 +1,6 @@
-import { DT, LAYOUT, type FoodKind } from '../sim/config';
+import { GROWS } from '../sim/brood';
+import { DT, HALF, LAYOUT, type FoodKind } from '../sim/config';
+import { MOST_LOOSE } from '../sim/food';
 import { COUNT } from '../sim/nestmates';
 import { KINDS, pileOf, PILE } from '../sim/store';
 import type { Session } from './session';
@@ -16,12 +18,16 @@ export interface SaveData {
   /** Seconds since the queen last laid, or that the safety net has waited. */
   eggTimer: number; energy: number; health: number;
   sources: Record<string, { left: number; empty: number }>;
+  /** Food on the ground and on the floors of the nest, oldest first. */
+  loose: { kind: FoodKind; x: number; y: number; z: number }[];
   /** `deaths` counts nestmates and ants of the player. */
   counters: { births: number; deaths: number; playerDeliveries: number; nestmateDeliveries: number; ticksKilled: number; ticksKilledWithHelp: number };
 }
 
 export const SAVE_KEY = 'ant.save', CHAPTER_KEY = 'ant.chapter', BROKEN_KEYS = ['ant.save.broken', 'ant.save.broken2'] as const;
-const VERSION = 1, LONG = 1e7, RIPE = 100, EMPTY = 3600, MOST = 2 ** 53 - 1, PLACES = 4;
+/** No place in the world is so high or deep; a piece without a height lies above ground. */
+const HIGH = 1000;
+const VERSION = 1, LONG = 1e7, EMPTY = 3600, MOST = 2 ** 53 - 1, PLACES = 4;
 
 type Fields = Record<string, unknown>;
 const isObject = (v: unknown): v is Fields => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -37,7 +43,8 @@ export function repair(v: unknown): SaveData | null {
   const nestmates = whole(v.nestmates, 0, COUNT, 0), gapS = real(v.gapS, 0, LONG, 0);
   const store = fields(v.store), counts = { fruit: whole(store.fruit, 0, MOST, 0), seed: whole(store.seed, 0, MOST, 0), meat: whole(store.meat, 0, MOST, 0) };
   const pile = (Array.isArray(store.pile) ? store.pile : []).slice(0, PILE).filter((k): k is FoodKind => KINDS.includes(k as FoodKind));
-  const ages = (Array.isArray(v.brood) ? v.brood : []).map((y: unknown) => fields(y).age).filter(isNumber).map((a) => whole(a, 0, RIPE, 0)).sort((a, b) => b - a);
+  const ages = (Array.isArray(v.brood) ? v.brood : []).map((y: unknown) => fields(y).age).filter(isNumber).map((a) => whole(a, 0, GROWS, 0)).sort((a, b) => b - a);
+  const loose = (Array.isArray(v.loose) ? v.loose : []).map(fields).filter((l) => KINDS.includes(l.kind as FoodKind) && isNumber(l.x) && isNumber(l.z)).slice(-MOST_LOOSE);
   const sources = fields(v.sources), counters = fields(v.counters), n = (k: string) => whole(counters[k], 0, MOST, 0);
   return {
     seed: whole(v.seed, 0, 2 ** 32 - 1, 1),
@@ -50,6 +57,7 @@ export function repair(v: unknown): SaveData | null {
       const s = fields(sources[id]), left = whole(s.left, 0, units, units);
       return [id, { left, empty: left ? 0 : whole(s.empty, 0, EMPTY, 0) }];
     })),
+    loose: loose.map((l) => ({ kind: l.kind as FoodKind, x: real(l.x, -HALF, HALF, 0), y: real(l.y, -HIGH, HIGH, HIGH), z: real(l.z, -HALF, HALF, 0) })),
     counters: { births: n('births'), deaths: n('deaths'), playerDeliveries: n('playerDeliveries'), nestmateDeliveries: n('nestmateDeliveries'), ticksKilled: n('ticksKilled'), ticksKilledWithHelp: n('ticksKilledWithHelp') },
   };
 }
@@ -57,11 +65,14 @@ export function repair(v: unknown): SaveData | null {
 /** What is to be kept of a running game. */
 export function snapshot(run: Session): SaveData {
   const { store, colony, brood, enemy } = run;
+  // What is being carried would be gone after loading: it is kept as if it lay there.
+  const carried = [...colony.ants.map((a) => ({ kind: a.carrying, x: a.x, y: HIGH, z: a.z })), { kind: run.mandibles.carrying, ...run.body.position }].filter((l) => l.kind);
   return repair({
     seed: run.seed, playS: run.seconds, gapS: run.gap * DT, longestGapS: run.longestGap * DT,
     store: { fruit: store.count('fruit'), seed: store.count('seed'), meat: store.count('meat'), pile: store.shown },
     nestmates: colony.alive, brood: brood.ages.map((age) => ({ age })), eggTimer: brood.timer(run.ants), energy: run.energy.value, health: run.health.value,
     sources: Object.fromEntries(run.food.sources.map((s) => [s.id, { left: s.left, empty: s.empty }])),
+    loose: [...run.food.loose.map(({ kind, x, y, z }) => ({ kind, x, y, z })), ...carried],
     counters: { births: run.births, deaths: run.lost, playerDeliveries: run.playerDeliveries, nestmateDeliveries: colony.deliveries, ticksKilled: enemy.killed, ticksKilledWithHelp: enemy.killedWithHelp },
   } satisfies { [K in keyof SaveData]: unknown })!;
 }

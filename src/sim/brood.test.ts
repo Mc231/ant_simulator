@@ -21,12 +21,12 @@ describe('laying', () => {
 });
 
 describe('growing up', () => {
-  it('is an egg for 30 s, a larva for 40 and a cocoon for 30', () => {
-    const { brood } = make(false); brood.layFree(1, 13); const y = brood.young[0]; steps(brood, 450); expect(y).toMatchObject({ stage: 'egg', progress: 0.5 }); expect(steps(brood, 449)).toEqual([]); expect(steps(brood, 1)).toEqual(['hatched 0 larva']); expect(y.progress).toBe(0);
-    expect(steps(brood, 1200)).toEqual(['hatched 0 cocoon']); expect(steps(brood, 899)).toEqual([]); expect(steps(brood, 1)).toEqual(['born 0 cocoon']); expect(brood.young).toHaveLength(0);
+  it('is an egg for 60 s, a larva for 120 and a cocoon for 60', () => {
+    const { brood } = make(false); brood.layFree(1, 13); const y = brood.young[0]; steps(brood, 900); expect(y).toMatchObject({ stage: 'egg', progress: 0.5 }); expect(steps(brood, 899)).toEqual([]); expect(steps(brood, 1)).toEqual(['hatched 0 larva']); expect(y.progress).toBe(0);
+    expect(steps(brood, 3600)).toEqual(['hatched 0 cocoon']); expect(steps(brood, 1799)).toEqual([]); expect(steps(brood, 1)).toEqual(['born 0 cocoon']); expect(brood.young).toHaveLength(0);
   });
   it('waits in the cocoon while no ant can be added, and gives its place back after', () => {
-    const { brood } = make(false); brood.layFree(2, 13); steps(brood, 3100, 13, no); expect(brood.young.map((y) => [y.stage, y.progress])).toEqual([['cocoon', 1], ['cocoon', 1]]);
+    const { brood } = make(false); brood.layFree(2, 13); steps(brood, 7300, 13, no); expect(brood.young.map((y) => [y.stage, y.progress])).toEqual([['cocoon', 1], ['cocoon', 1]]);
     let free = 1; expect(steps(brood, 1, 13, () => free-- > 0)).toEqual(['born 0 cocoon']); brood.layFree(1, 13); expect(brood.young.map((y) => y.place)).toEqual([1, 0]);
   });
   it('hatches the oldest at once when it is needed', () => { const { brood } = make(false); expect(brood.hatchOldest()).toBe(false); brood.layFree(2, 1); expect(brood.hatchOldest()).toBe(true); expect(brood.young.map((y) => y.id)).toEqual([1]); expect(brood.events.at(-1)?.kind).toBe('born'); });

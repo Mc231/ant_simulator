@@ -1,11 +1,11 @@
 import { cellCentre, DT, HALF, NEST_RADIUS, REACH, type FoodKind, type Vec2 } from './config';
 import type { HomeField } from './flow';
-import type { Food, Source } from './food';
+import { landed, type Food, type Piece, type Source } from './food';
 import type { Rng } from './rng';
 import type { Tick } from './tick';
 import { ScentLayer, TRAIL_THRESHOLD, type ScentField } from './scent';
 
-export const STATES = ['idle', 'searching', 'following', 'lost', 'biting', 'returning', 'resting', 'helping', 'dead', 'unborn'] as const;
+export const STATES = ['idle', 'searching', 'following', 'lost', 'biting', 'fetching', 'returning', 'resting', 'helping', 'dead', 'unborn'] as const;
 export type State = (typeof STATES)[number];
 
 export interface Nestmate extends Vec2 {
@@ -17,6 +17,8 @@ export interface Nestmate extends Vec2 {
   time: number;
   noScent: number;
   source: Source | null;
+  /** The loose piece it is after while `fetching`. */
+  piece: Piece | null;
   layer: ScentLayer;
   health: number;
   /** Died in a fight and still lies there. */
@@ -35,14 +37,16 @@ const TURN = 2 * Math.PI * DT, WANDER = ((40 * Math.PI) / 180) * Math.sqrt(DT);
 const secs = (s: number) => Math.round(s / DT);
 const LOSE = secs(5), LOST_MIN = secs(2), BITE = secs(2), REST = secs(3), RECRUIT = secs(1.5);
 const PERSONAL = 0.8, FULL = 20;
+/** How far a loose piece is noticed, from where it is taken, and when an ant that cannot get to it gives up. */
+const NOTICE = 4, TAKE = 0.5, GIVE_UP = secs(6);
 /** How long a body lies there. */
 export const BODY = secs(20);
 /** Helpers: how many, how far they hear, and how they fight. */
 const CALLED = 6, AT_LEAST = 3, HEARS = 25, HELP_SPEED = 6, HELP = secs(20), WAIT = secs(3), AROUND = 6, CLOSE = 0.6, STAND = 1, HELP_BITE = secs(1), HELP_DAMAGE = 4;
-const CALLABLE: readonly State[] = ['searching', 'following', 'lost', 'returning'];
+const CALLABLE: readonly State[] = ['searching', 'following', 'lost', 'fetching', 'returning'];
 
 const lives = (a: Nestmate) => a.state !== 'dead' && a.state !== 'unborn';
-const fresh = (state: State): Nestmate => ({ state, x: 0, z: 0, heading: 0, carrying: null, time: 0, noScent: 0, source: null, layer: new ScentLayer(0.15), health: FULL, body: false, struck: 0 });
+const fresh = (state: State): Nestmate => ({ state, x: 0, z: 0, heading: 0, carrying: null, time: 0, noScent: 0, source: null, piece: null, layer: new ScentLayer(0.15), health: FULL, body: false, struck: 0 });
 const wrap = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
 export class Colony {
@@ -158,7 +162,22 @@ export class Colony {
 
   protected idle(): void { /* waits in the nest for recruitment */ }
 
+  /** Goes for the nearest loose piece that it notices and nobody else is after. */
+  private notices(a: Nestmate): boolean {
+    let best: Piece | null = null, least = NOTICE;
+    for (const l of this.food.loose) {
+      const d = Math.hypot(l.x - a.x, l.z - a.z);
+      if (d >= least || l.inside || !landed(l) || this.ants.some((b) => b.state === 'fetching' && b.piece === l) || !this.home.open(a, l)) continue;
+      best = l; least = d;
+    }
+    if (!best) return false;
+    a.piece = best;
+    this.enter(a, 'fetching');
+    return true;
+  }
+
   protected searching(a: Nestmate): void {
+    if (this.notices(a)) return;
     if (this.sense(a).value >= TRAIL_THRESHOLD) { this.follow(a); return; }
     a.heading += this.rng.normal() * WANDER;
     if (this.home.at(a.x, a.z) >= HOME_RANGE) this.turnTo(a, this.home.direction(a));
@@ -166,6 +185,7 @@ export class Colony {
   }
 
   protected following(a: Nestmate): void {
+    if (this.notices(a)) return;
     const s = this.food.sources.find((f) => !f.raised && Math.hypot(f.x - a.x, f.z - a.z) <= REACH);
     if (s) {
       a.source = s;
@@ -180,9 +200,27 @@ export class Colony {
   }
 
   protected lost(a: Nestmate): void {
+    if (this.notices(a)) return;
     if (a.time > LOST_MIN && this.sense(a).value >= TRAIL_THRESHOLD) { this.follow(a); return; }
     if (this.home.at(a.x, a.z) <= HOME_RANGE) { this.enter(a, 'searching'); return; }
     this.turnTo(a, this.home.direction(a));
+    this.walk(a, SPEED);
+  }
+
+  /** Straight to a loose piece, which somebody else may take first. */
+  protected fetching(a: Nestmate): void {
+    const l = a.piece!;
+    if (!this.food.loose.includes(l)) { this.enter(a, 'following'); return; }
+    const d = Math.hypot(l.x - a.x, l.z - a.z);
+    if (d <= TAKE) {
+      this.food.pickUp(l);
+      a.carrying = l.kind;
+      a.layer.stop();
+      this.enter(a, 'returning');
+      return;
+    }
+    if (a.time >= GIVE_UP) { this.enter(a, 'returning'); return; }
+    this.turnTo(a, { x: l.x - a.x, z: l.z - a.z }, 3);
     this.walk(a, SPEED);
   }
 

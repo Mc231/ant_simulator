@@ -64,6 +64,7 @@ export function createMinimap(game: () => Session, nest: Nest, parent: HTMLEleme
       disc(home.x, home.y, (NEST_RADIUS / range) * R, 'rgba(150,104,58,.9)');
       g.setLineDash([1, 8]); line(way.points, WAY, 3.5); g.setLineDash([]);
       for (const a of run.colony.ants) if (a.state !== 'idle' && a.state !== 'resting' && a.state !== 'dead' && a.state !== 'unborn') { const m = at(a); disc(m.x, m.y, 2, a.carrying ? FOOD[a.carrying].colour : '#d98a5c'); }
+      for (const l of run.food.loose) if (!l.inside) { const m = at(l); disc(m.x, m.y, 2.5, FOOD[l.kind].colour); }
       // Ticks are small red crosses; one on the player's back needs no mark.
       for (const t of run.enemy.all) if (t.open) { const m = at(t.position); g.beginPath(); for (const s of [-1, 1]) { g.moveTo(m.x - 4, m.y - 4 * s); g.lineTo(m.x + 4, m.y + 4 * s); } g.lineWidth = 5; g.strokeStyle = 'rgba(8,8,5,.8)'; g.stroke(); g.lineWidth = 2.5; g.strokeStyle = '#ff5a43'; g.stroke(); }
       for (const s of run.food.sources) if (!s.once || Math.hypot(s.x - p.x, s.z - p.z) < range) place(s, s.once ? 'Meat' : FOOD[s.kind].name, FOOD[s.kind].colour, s.left > 0);

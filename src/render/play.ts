@@ -18,6 +18,7 @@ import { Shell } from '../ui/shell';
 import { FLASH } from '../ui/texts';
 import { createAnt } from './ant';
 import { carried } from './sets';
+import { createLoose } from './loose';
 import { createMinimap } from './minimap';
 import { createNestPeople, queenLight } from './nest-people';
 import { createSisters } from './sisters';
@@ -73,15 +74,10 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
 
   const now = (): Frame => ({ position: walk.position, up: walk.up, heading: walk.heading, going: walk.going, speed: walk.speed, grip: walk.grip });
   let last = now(), next = last;
-  const gait = new Gait(ant.home, next, (at, f) => (walk.stem ? walk.foothold(walk.stem, at) : ground.plant(at, f))), loose = new Map<number, THREE.Mesh>();
+  const gait = new Gait(ant.home, next, (at, f) => (walk.stem ? walk.foothold(walk.stem, at) : ground.plant(at, f))), loose = createLoose();
   const pieces = { fruit: carried('fruit'), seed: carried('seed'), meat: carried('meat') };
-  stage.lit(world.below, ant.root, ...Object.values(pieces));
-
-  const showLoose = () => {
-    const there = new Set(run.food.loose.map((l) => l.id));
-    for (const [id, m] of loose) if (!there.has(id)) { scene.remove(m); loose.delete(id); }
-    for (const l of run.food.loose) if (!loose.has(l.id)) { const m = carried(l.kind); stage.lit(m); m.position.set(l.x, l.y - 0.06, l.z); scene.add(m); loose.set(l.id, m); }
-  };
+  stage.lit(world.below, ant.root, loose.group, ...Object.values(pieces));
+  scene.add(loose.group);
 
   const [sisters, ticks, people] = await Promise.all([createSisters(world.terrain, () => run.colony.ants, ground.terrain), createTicks(() => run.enemy.all), createNestPeople(world.nest, ground, () => run)]), spray = createSpray(ground.terrain);
   scene.add(sisters.group, ticks.group, spray.mesh, people.group);
@@ -95,8 +91,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
   const begin = (from?: SaveData): Session => {
     run = colony(from);
     last = next = now();
-    for (const m of loose.values()) scene.remove(m);
-    loose.clear(); clock.clear(); ticks.clear(); ant.hold(null);
+    clock.clear(); ticks.clear(); ant.hold(null);
     // Twice, so that nobody is drawn on the way from where they were.
     for (let i = 0; i < 2; i++) { sisters.tick(); people.tick(); }
     hint = hinted(); smell.value = 0;
@@ -120,7 +115,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
       else if (e === 'tick-dead') hud.flash(FLASH.dead);
     }
     if (run.events.includes('takeover')) { last = next; lookAhead(); }
-    if (run.events.length) { ant.hold(run.mandibles.carrying ? pieces[run.mandibles.carrying] : null); showLoose(); }
+    if (run.events.length) ant.hold(run.mandibles.carrying ? pieces[run.mandibles.carrying] : null);
   };
 
   const timer = new THREE.Timer(), subject = new THREE.Vector3(), warmed = stage.warm();
@@ -174,6 +169,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     const title = shell.state === 'title' || (shell.state === 'loading' && !direct), from = title ? overNest(ground, timer.getElapsed(), still) : playing ? view : sway(view, timer.getElapsed(), still), at = title ? from.position : frame.position;
     sisters.draw(dt, a, at, lived);
     ticks.draw(dt, a, lived, at, frame);
+    loose.draw(run.food.loose, a);
     const depth = ground.terrain(at.x, at.z) - at.y, away = Math.hypot(at.x, at.y - world.nest.y0, at.z), inside = run.inside && !title;
     if (playing) map.update(dt, view.direction(0, 1, frame.up), frame.up);
     // The eyes take 1.5 s to get used to the dark or the light.

@@ -5,12 +5,14 @@ test('a colony is saved, goes on after a reload, and is replaced only after the 
   // Food with the real keys, carried home by the hook.
   await game.ask((a) => { a.go(17.1, -22.9); }); await page.keyboard.down('KeyE'); await expect.poll(() => game.ask((a) => a.run.mandibles.carrying)).toBe('fruit'); await page.keyboard.up('KeyE');
   await game.ask((a) => { a.run.body.place(a.world.nest.at('S')); a.run.brood.layFree(2, 13); }); await expect.poll(() => game.ask((a) => a.run.playerDeliveries)).toBe(1);
+  // A piece put down far from the nest lies there after the reload.
+  await game.ask((a) => { a.go(50, -8); a.run.mandibles.carrying = 'seed'; }); await game.press('KeyQ'); await expect.poll(() => game.ask((a) => a.run.food.loose.map((l) => [l.kind, Math.round(l.x), Math.round(l.z)]))).toEqual([['seed', 50, -8]]);
   await game.press('Escape'); await game.focused('start-continue'); await expect(game.id('start-continue')).toContainText('13 ants');
   const saved = await game.colony(); expect(saved).toMatchObject({ nestmates: 12, store: { fruit: 3 }, counters: { playerDeliveries: 1 } }); expect(saved.brood).toHaveLength(2);
   expect(JSON.parse((await game.kept('ant.chapter'))!).data).toMatchObject({ chapterDone: false, playS: saved.playS });
 
   await page.reload(); await game.focused('start-continue'); await expect(game.id('start-continue')).toContainText('13 ants'); await game.press('Enter'); await game.playing();
-  await expect(game.id('status')).toContainText('Food in the nest 6'); await expect(game.id('status')).toContainText('Young 2'); expect(await game.ask((a) => a.run.seed)).toBe(saved.seed); expect(await game.ask((a) => a.run.ticks / 30)).toBeGreaterThanOrEqual(saved.playS);
+  await expect(game.id('status')).toContainText('Food in the nest 6'); await expect(game.id('status')).toContainText('Young 2'); expect(await game.ask((a) => a.run.seed)).toBe(saved.seed); expect(await game.ask((a) => a.run.ticks / 30)).toBeGreaterThanOrEqual(saved.playS); expect(await game.ask((a) => a.run.food.loose.map((l) => [l.kind, Math.round(l.x), Math.round(l.z)]))).toEqual([['seed', 50, -8]]);
 
   // Cancel has the focus, and leads back to where it was asked.
   await game.press('Escape'); await game.focused('start-continue'); await game.press('Tab', 'Enter'); await game.focused('replace-no'); await expect(game.id('page-replace')).toContainText('This replaces your colony of 13 ants');

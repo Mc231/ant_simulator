@@ -104,7 +104,7 @@ export async function createSisters(ground: Surface, all: () => readonly Nestmat
         show(i, a, w, far);
         return;
       }
-      const s = a.source, feel = s && a.state === 'biting' ? vec(s.x, soft(s.x, s.z) + 0.3, s.z) : undefined;
+      const s = a.source, l = a.piece, feel = s && a.state === 'biting' ? vec(s.x, soft(s.x, s.z) + 0.3, s.z) : l && a.state === 'fetching' ? vec(l.x, l.y, l.z) : undefined;
       puppet.drive({ time: time + i * 1.7, frame, feet: w.gait.feet, feel, bite: a.state === 'biting' || (a.state === 'helping' && a.struck > 18) });
       show(i, a, w, far);
     });

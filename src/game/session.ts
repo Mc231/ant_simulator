@@ -7,6 +7,7 @@ import { Food, Mandibles, type Prompt } from '../sim/food';
 import { Health } from '../sim/health';
 import { isInside, Nest } from '../sim/nest';
 import { Colony, STATES } from '../sim/nestmates';
+import { restingPlace } from '../sim/rest';
 import { queenBody, type Capsule } from '../sim/queen';
 import { Rng } from '../sim/rng';
 import { ScentField, ScentLayer } from '../sim/scent';
@@ -14,6 +15,7 @@ import { Store } from '../sim/store';
 import { Combat, headOf, targetOf, type Clear } from '../sim/combat';
 import type { Stem } from '../sim/stems';
 import { Ticks, type Tick } from '../sim/tick';
+import { Trail } from '../sim/trail';
 import { norm, UP, vec, type Vec3 } from '../sim/vec';
 import type { SaveData } from './save';
 
@@ -112,6 +114,7 @@ export class Session {
   private readonly layer = new ScentLayer(0.6);
   private readonly soil: (x: number, z: number) => number;
   private readonly clear: Clear;
+  private readonly trail: Trail;
   private held = false;
   /** The bite key went to an enemy and does nothing else until it is let go. */
   private fought = false;
@@ -130,10 +133,11 @@ export class Session {
     this.body = o.body;
     this.nest = o.nest;
     this.soil = o.soil ?? (() => 0);
-    this.food = new Food(layout.sources, o.heightOf);
-    this.colony = new Colony(o.home ?? new HomeField(layout.obstacles), this.scent, this.food, new Rng(lot), this.soil, from && { searching: out, idle: from.nestmates - out });
+    const home = o.home ?? new HomeField(layout.obstacles), floors = { home, soil: this.soil, nest: o.nest };
+    this.trail = new Trail(home, (p) => restingPlace(vec(p.x, this.soil(p.x, p.z), p.z), floors, []).at);
+    this.food = new Food(layout.sources, o.heightOf, (p, lying) => restingPlace(p, floors, lying));
+    this.colony = new Colony(home, this.scent, this.food, new Rng(lot), this.soil, from && { searching: out, idle: from.nestmates - out });
     this.clear = o.clear ?? (() => true);
-    const home = this.colony.home;
     this.enemy = new Ticks(o.blades ?? [], { soil: this.soil, blocked: (x, z) => home.isBlocked(x, z) }, this.food, new Rng(lot + 1));
     // Without a nest there is no inside, but the young need a place all the same.
     const nest = o.nest ?? new Nest(this.soil(0, 0));
@@ -153,6 +157,7 @@ export class Session {
     this.playerDeliveries = c.playerDeliveries; this.colony.deliveries = c.nestmateDeliveries;
     this.enemy.killed = c.ticksKilled; this.enemy.killedWithHelp = c.ticksKilledWithHelp;
     for (const s of this.food.sources) if (d.sources[s.id]) Object.assign(s, d.sources[s.id]);
+    for (const l of d.loose) this.food.drop(l, l.kind, true);
     this.brood.restore(d.brood.map((y) => y.age), d.eggTimer, this.ants);
     this.body.place(this.home);
   }
@@ -211,8 +216,9 @@ export class Session {
     }
 
     const p = this.body.position;
+    if (!input.scent || this.inside || Math.max(Math.abs(p.x), Math.abs(p.z)) > HALF) this.trail.stop();
     if (!input.scent) this.layer.stop();
-    else if (Math.abs(p.x) <= HALF && Math.abs(p.z) <= HALF && this.layer.lay(this.scent, p.x, p.z)) this.playerDeposits++;
+    else if (Math.abs(p.x) <= HALF && Math.abs(p.z) <= HALF) { const at = this.inside ? p : this.trail.step(p); if (this.layer.lay(this.scent, at.x, at.z)) this.playerDeposits++; }
     this.colony.enemies = this.enemy.all;
     this.colony.step();
     for (const k of this.colony.delivered) { this.store.add(k); this.events.push('nestmate-deliver'); }
@@ -336,6 +342,7 @@ export class Session {
     [this.ticks, p.x, p.y, p.z, this.energy.value, this.health.value, this.store.total, this.dying, cellOf(p.x, p.z)].forEach(add);
     for (const a of this.colony.ants) { add(a.x); add(a.z); add(a.heading); add(a.health); add(STATES.indexOf(a.state)); }
     for (const s of this.food.sources) add(s.left);
+    for (const l of this.food.loose) { add(l.id); add(l.x); add(l.y); add(l.z); add(l.time); }
     for (const t of this.enemy.all) { add(t.position.x); add(t.position.y); add(t.position.z); add(t.health); }
     this.brood.state.forEach(add); this.caretakers.state.forEach(add);
     this.scent.cells.forEach(add);

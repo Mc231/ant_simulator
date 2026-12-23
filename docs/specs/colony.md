@@ -46,7 +46,7 @@ Everything else stays in force.
   down over 600 s as before, then stays at dusk; night and morning come with step 3.
 - Durations in this file are rounded to whole ticks of 1/30 s, half upwards.
 - **Food has a kind:** F1 `fruit`, F2 `seed`, F3 `meat`. Player, nestmates and dropped pieces carry the kind with them.
-  At most 40 dropped pieces lie around; one more removes the oldest.
+  At most 40 dropped pieces lie around; one more removes the oldest. Where they fall and who fetches them: [chapter-1.md](chapter-1.md) §3.1.
 - **Store:** counts per kind, starting with 2 fruit, 2 seed, 1 meat. Eating takes the kind with the highest count (ties: fruit,
   seed, meat).
 - **Eating:** pressing `E` inside the nest, within 2.5 of the centre of room S, not carrying: 1 unit becomes +50 energy

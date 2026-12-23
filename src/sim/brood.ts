@@ -23,9 +23,11 @@ export interface Young {
 export interface BroodEvent { kind: 'laid' | 'hatched' | 'born'; id: number; stage: Stage; at: Vec3 }
 
 const secs = (s: number) => Math.round(s / DT);
-const LASTS: Record<Stage, number> = { egg: secs(30), larva: secs(40), cocoon: secs(30) };
+const LASTS: Record<Stage, number> = { egg: secs(60), larva: secs(120), cocoon: secs(60) };
 /** Age at the beginning of each stage, and at which a cocoon is ripe. */
 const BEFORE: Record<Stage, number> = { egg: 0, larva: LASTS.egg, cocoon: LASTS.egg + LASTS.larva }, RIPE = BEFORE.cocoon + LASTS.cocoon;
+/** Seconds from the egg to the ant. */
+export const GROWS = RIPE * DT;
 const RHYTHM = secs(15), FREE = secs(30), FEW = 5;
 /** Ants, the player's included, and brood together. */
 export const MOST = 60;

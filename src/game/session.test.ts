@@ -28,7 +28,7 @@ describe('store', () => {
     r.energy.value = 20; expect(r.prompt).toBe('eat'); ticks(r, 20, { ...NO_INPUT, bite: true }); expect(r.store.total).toBe(4); expect(r.energy.value).toBeCloseTo(69.9, 1);
     r.tick(NO_INPUT); while (r.store.take()); expect(press(r)).toEqual([]); expect(r.notice).toBe('empty');
   });
-  it('picks up a piece on the floor before eating', () => { const r = inStore(); r.energy.value = 20; r.food.drop(store, 'meat'); expect(press(r)).toEqual(['pickup', 'deliver']); expect(r.energy.value).toBeLessThan(21); });
+  it('picks up a piece on the floor before eating', () => { const r = inStore(); r.body.position.y -= 1.5; r.energy.value = 20; r.food.drop(store, 'meat'); expect(press(r)).toEqual(['pickup', 'deliver']); expect(r.energy.value).toBeLessThan(21); });
 });
 
 describe('death', () => {
@@ -55,6 +55,13 @@ describe('player', () => {
   it('drops and picks up', () => {
     const r = make(19); ticks(r, 30, { ...NO_INPUT, bite: true }); r.tick({ ...NO_INPUT, drop: true }); expect(r.events).toEqual(['drop']);
     r.tick({ ...NO_INPUT, bite: true }); expect(r.events).toEqual(['pickup']);
+  });
+  it('drops from above to the ground, where a nestmate takes it once it has landed', () => {
+    const r = make(50, 0.5); r.body.position.y = 9; r.mandibles.carrying = 'meat'; r.tick({ ...NO_INPUT, drop: true }); const l = r.food.loose[0]; expect(l).toMatchObject({ x: 50, y: 0.1, z: 0.5, from: { x: 50, y: 9, z: 0.5 }, inside: false }); expect(l.flight).toBe(25);
+    const a = r.colony.ants[0]; Object.assign(a, { state: 'following', x: 48, z: 0.5, heading: 0 }); r.tick(NO_INPUT); expect(a.state).toBe('following'); ticks(r, 60); expect(a.carrying).toBe('meat'); expect(r.food.loose).toHaveLength(0); expect(r.events).toEqual([]); expect(r.playerDeliveries).toBe(0);
+  });
+  it('lays scent from the branch at its foot, where food falls', () => {
+    const r = new Session({ seed: 1, body: new FlatBody(-64, -48), nest }); r.tick({ ...NO_INPUT, scent: true }); r.food.drop(r.body.position, 'meat'); const l = r.food.loose[0]; expect(r.scent.cells[cellOf(-64, -48)]).toBe(0); expect(r.scent.cells[cellOf(l.x, l.z)]).toBeGreaterThan(0.55);
   });
   it('cannot sprint when tired', () => {
     const r = make(50); r.energy.value = 20; r.tick(go(1, 0, { sprint: true })); expect(r.body.speed).toBe(5);
@@ -107,7 +114,7 @@ describe('growth', () => {
   const until = (r: Session, e: string, most: number) => { for (let i = 0; i < most; i++) { r.tick(NO_INPUT); if (r.events.includes(e as never)) return true; } return false; };
   it('begins with 13 ants, tells of eggs and births, and lets the newcomer live', () => {
     const r = colony(); expect(r.ants).toBe(13); ticks(r, 449); expect(r.brood.young).toHaveLength(0); r.tick(NO_INPUT); expect(r.events).toEqual(['laid']); expect(r.store.total).toBe(2);
-    ticks(r, 2999); expect(r.ants).toBe(13); r.tick(NO_INPUT); expect(r.events).toEqual(['born']); expect(r.ants).toBe(14); expect(r.brood.young).toHaveLength(0);
+    ticks(r, 7199); expect(r.ants).toBe(13); r.tick(NO_INPUT); expect(r.events).toEqual(['born']); expect(r.ants).toBe(14); expect(r.brood.young).toHaveLength(0);
   });
   it('waits for the quest when told to, whose reward is 3 free eggs', () => { const r = colony(false); ticks(r, 500); expect(r.brood.young).toHaveLength(0); expect(r.layFree(3)).toBe(3); expect(r.events).toEqual(['laid', 'laid', 'laid']); expect(r.store.total).toBe(5); expect(r.layFree(3)).toBe(1); });
   it('counts the player for the limit of 60', () => { const r = colony(false); while (r.colony.birth()); expect(r.ants).toBe(61); expect(r.layFree(1)).toBe(0); r.colony.giveUp(); expect(r.layFree(1)).toBe(0); r.colony.giveUp(); expect(r.layFree(2)).toBe(1); });

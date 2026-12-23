@@ -1,13 +1,32 @@
 import { DT, REACH, type FoodKind, type SourceDef } from './config';
-import type { Vec3 } from './vec';
+import type { Rest } from './rest';
+import { lerp, type Vec3 } from './vec';
 
 export interface Source extends SourceDef { y: number; left: number; /** Ticks since it became empty. */ empty: number; /** Does not grow back. */ once?: boolean }
-export interface Piece extends Vec3 { id: number; kind: FoodKind }
+/** A loose piece, at the place where it lies or will come to rest. */
+export interface Piece extends Vec3 {
+  id: number; kind: FoodKind;
+  /** On a floor of the nest, where nestmates leave it. */
+  inside: boolean;
+  /** Where it was let go, ticks since then, and how many the fall takes. */
+  from: Vec3; time: number; flight: number;
+}
+export const landed = (p: Piece): boolean => p.time >= p.flight;
 
 const dist = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 export const BITE_SECONDS = 1;
-const REFILL = Math.round(120 / DT), AWAY = 40, MOST_LOOSE = 40;
+const REFILL = Math.round(120 / DT), AWAY = 40;
+export const MOST_LOOSE = 40;
 const BITE_TICKS = Math.round(BITE_SECONDS / DT);
+/** Seconds in the air: at least, per cm, at most. How high the arc is, per cm across and down. */
+const FLIGHT = { least: 0.2, each: 0.07, most: 1 }, ARC = { across: 0.35, down: 0.25 };
+
+/** Where a piece is to be seen, for the picture. @param alpha part of the next tick that has passed */
+export function flying(p: Piece, alpha = 0): Vec3 {
+  if (landed(p)) return p;
+  const t = Math.min(1, (p.time + alpha) / p.flight), at = lerp(p.from, p, t), high = ARC.across * Math.hypot(p.x - p.from.x, p.z - p.from.z) + ARC.down * Math.abs(p.y - p.from.y);
+  return { ...at, y: at.y + 4 * high * t * (1 - t) };
+}
 
 /** The food sources and the pieces the player has dropped. */
 export class Food {
@@ -15,8 +34,8 @@ export class Food {
   readonly loose: Piece[] = [];
   private nextId = 0;
 
-  /** @param heightOf height of the ground or branch at a source */
-  constructor(defs: SourceDef[], heightOf: (d: SourceDef) => number = () => 0) {
+  /** @param heightOf height of the ground or branch at a source @param rest where a piece that is let go comes to rest */
+  constructor(defs: SourceDef[], heightOf: (d: SourceDef) => number = () => 0, private readonly rest: (p: Vec3, lying: readonly Vec3[]) => Rest = (p) => ({ at: p, inside: false })) {
     this.sources = defs.map((d) => ({ ...d, y: heightOf(d), left: d.units, empty: 0 }));
   }
 
@@ -36,13 +55,17 @@ export class Food {
     return true;
   }
 
-  drop(p: Vec3, kind: FoodKind): void {
-    this.loose.push({ x: p.x, y: p.y, z: p.z, id: this.nextId++, kind });
+  /** Lets go of a piece, which falls to its place. @param lies it is there already */
+  drop(p: Vec3, kind: FoodKind, lies = false): void {
+    const { at, inside } = this.rest(p, this.loose), far = Math.hypot(at.x - p.x, at.y - p.y, at.z - p.z);
+    const flight = lies ? 0 : Math.round(Math.min(FLIGHT.most, FLIGHT.least + FLIGHT.each * far) / DT);
+    this.loose.push({ x: at.x, y: at.y, z: at.z, id: this.nextId++, kind, inside, from: { x: p.x, y: p.y, z: p.z }, time: 0, flight });
     if (this.loose.length > MOST_LOOSE) this.loose.shift();
   }
 
-  /** Empty sources grow back while the player is away. */
+  /** Pieces fall; empty sources grow back while the player is away. */
   step(player: Vec3): void {
+    for (const l of this.loose) if (!landed(l)) l.time++;
     for (const s of this.sources) {
       if (s.once) continue;
       if (s.left > 0) { s.empty = 0; continue; }

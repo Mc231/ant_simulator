@@ -172,3 +172,28 @@ describe('places', () => {
     let n = 0; while (c.giveUp()) n++; expect(n).toBe(12);
   });
 });
+
+describe('loose food', () => {
+  const lay = (w: ReturnType<typeof world>, x: number, z = 0.5, kind: 'meat' | 'seed' = 'meat') => { w.food.drop({ x, y: 0, z }, kind, true); return w.food.loose.at(-1)!; };
+  it.each(['searching', 'following', 'lost'] as const)('is fetched by one that is %s, brought home and marked with scent', (state) => {
+    const w = world(), a = solo(w, { state, x: 30, heading: 0 }), l = lay(w, 30, 4.2); steps(w, 1); expect(a.state).toBe('fetching'); expect(a.piece).toBe(l);
+    leave(w, a, 'fetching'); expect([a.state, a.carrying, w.food.loose.length]).toEqual(['returning', 'meat', 0]); steps(w, 30); expect(w.scent.sample(a.x, a.z)).toBeGreaterThan(0.05); leave(w, a, 'returning'); expect(w.colony.deliveries).toBe(1); expect(w.colony.delivered).toEqual(['meat']);
+  });
+  it('is left alone while it falls, in the nest, beyond 4, and behind an obstacle', () => {
+    const w = world(), a = solo(w, { state: 'following', x: 30, heading: 0 }), l = lay(w, 31), looks = () => { Object.assign(a, { state: 'following', x: 30, z: 0.5, noScent: 0 }); steps(w, 1); return a.state; };
+    l.flight = 5; expect(looks()).toBe('following'); l.flight = 0; l.inside = true; expect(looks()).toBe('following'); l.inside = false; expect(looks()).toBe('fetching'); l.x = 34.2; expect(looks()).toBe('following');
+    const wall: Layout = { sources: [], obstacles: [{ x: 32, z: 0.5, r: 1 }] }, v = world(wall), b = solo(v, { state: 'following', x: 30 }); lay(v, 33.9); steps(v, 1); expect(b.state).toBe('following');
+  });
+  it('is shared out: each goes for the nearest that nobody is after', () => {
+    const w = world(), a = solo(w, { state: 'searching', x: 30 }), b = Object.assign(w.colony.ants[1], { state: 'searching', time: 0, x: 30, z: 1.5 }); const near = lay(w, 31), next = lay(w, 32); steps(w, 1); expect([a.piece, b.piece]).toEqual([near, next]);
+    for (let i = 0; i < 200 && w.food.loose.length; i++) steps(w, 1); expect([a.carrying, b.carrying]).toEqual(['meat', 'meat']);
+  });
+  it('is followed no longer when the player was faster, or when it cannot be reached', () => {
+    const w = world(), a = solo(w, { state: 'searching', x: 30 }), l = lay(w, 33); steps(w, 2); w.food.pickUp(l); steps(w, 1); expect(a.state).toBe('following'); expect(a.carrying).toBeNull();
+    lay(w, 33); steps(w, 1); expect(a.state).toBe('fetching'); a.time = 180; steps(w, 1); expect(a.state).toBe('returning'); expect(a.carrying).toBeNull(); expect(w.food.loose).toHaveLength(1);
+  });
+  it('stays there when the ant is called away or dies, for another one', () => {
+    const w = world(), a = solo(w, { state: 'searching', x: 30 }), l = lay(w, 33); steps(w, 1); expect(w.colony.alarm({ x: 30, z: 5 })).toBeGreaterThan(0); expect(a.state).toBe('helping'); expect(w.food.loose).toEqual([l]);
+    a.health = 0; steps(w, 1); const b = Object.assign(w.colony.ants[1], { state: 'searching', time: 0, x: 32, z: 0.5 }); steps(w, 1); expect(b.piece).toBe(l);
+  });
+});

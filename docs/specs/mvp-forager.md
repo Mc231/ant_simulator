@@ -102,14 +102,14 @@ haul too → fill the food store before dusk.
 ### 4.4 Food and carrying
 - `E` within 1.5 units of a food source: 1.0 s bite, then the ant carries one piece worth **1 unit**. Moving or
   releasing `E` cancels the bite with no effect. Only one piece at a time; `E` does nothing while carrying.
-- `Q` drops the piece where the ant stands. The player (only) can pick it up with `E` within 1.5 units, with no bite time;
+- `Q` drops the piece where the ant stands (since 2026-12-24 it falls to the ground and nestmates fetch it: [chapter-1.md](chapter-1.md) §3.1). The player can pick it up with `E` within 1.5 units, with no bite time;
   the nearest piece wins, then the oldest.
 - Being in the delivery zone while carrying delivers at once: store +1. `Q` inside the zone has therefore no effect.
 - If a loose piece and a source are both in range, `E` takes the loose piece. An empty source shows its remains only.
 
 ### 4.5 Scent
 - Hold **Space** to lay food scent (amounts in §5). Free, and unlimited. On a raised surface it lands on the ground cell
-  straight below the ant.
+  straight below the ant; since 2026-12-24 beside a branch or stone, not under it ([chapter-1.md](chapter-1.md) §3.1).
 - Hold **F** for scent vision: the picture desaturates and trails glow. Off on release.
 
 ## 5. Colony
