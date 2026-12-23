@@ -35,7 +35,9 @@ Menus, the designed HUD and sound follow after step 2. Until then the plain text
 and there is no pause: a hidden tab stops the clock, as the backlog rule already does.
 
 **Replaced criteria of the forager spec:** A1 (win, dusk and exhaustion), A12 and A19 are replaced by C3, C8 and C12; the
-zone refill in A2 and delivery in the surface zone by the player in A3 and A10 by C3. Everything else stays in force.
+zone refill in A2 and delivery in the surface zone by the player in A3 by C3; A10 by C12. A11, A13, A14 and A18 (pause, failure
+screens, settings, sound) are **deferred** to the step for menus and sound and are not part of the gates of steps 1 and 2.
+Everything else stays in force.
 
 ## 3. The session replaces the run
 
@@ -46,8 +48,8 @@ zone refill in A2 and delivery in the surface zone by the player in A3 and A10 b
   At most 40 dropped pieces lie around; one more removes the oldest.
 - **Store:** counts per kind, starting with 2 fruit, 2 seed, 1 meat. Eating takes the kind with the highest count (ties: fruit,
   seed, meat).
-- **Eating:** `E` pressed or held inside the nest, within 2.5 of the centre of room S, not carrying: 1 unit becomes +50 energy
-  (at most 100), at most once per 1 s, only while energy is below 100. With an empty store the read-out says "The store is empty".
+- **Eating:** pressing `E` inside the nest, within 2.5 of the centre of room S, not carrying: 1 unit becomes +50 energy
+  (at most 100), one unit per press of `E`, only while energy is 75 or less. Above that the read-out says "Not hungry". With an empty store the read-out says "The store is empty".
   The free refill in the delivery zone is removed.
 - **Refill:** a source among F1 to F3 is full again 120 s after it became empty, or later at the first moment when the player is
   more than 40 away from it.
@@ -153,7 +155,7 @@ zone refill in A2 and delivery in the surface zone by the player in A3 and A10 b
 
 ### 5.4 Alarm (step 2)
 - `R`, only above ground, once per 15 s. The **alarm point** is the player's position on the ground at that moment. A new alarm replaces the
-  old one: its point and its 20 s.
+  old one: ants still helping go to `lost` first and can be called again by the rule below, so there are never more than 6.
 - **Called:** nestmates in searching, following, lost or returning, not carrying, within 25 of the point, nearest first
   (ties: lowest index), up to 6. If these are fewer than 3, idle ants by index come out at the edge of the delivery zone until 3 are called.
 - State `helping`: runs to the target at 6 units/s with the usual steering round obstacles. The target is the living enemy on the
@@ -175,10 +177,11 @@ zone refill in A2 and delivery in the surface zone by the player in A3 and A10 b
 
 | State | Behaviour | Leaves to (first that applies) |
 |---|---|---|
-| waiting | Sits at 85% of the blade's length, head down | dropping: hurt, or the player on the ground within 1.2 seen from above, or on the same blade within 2.5 |
+| waiting | Sits at 85% of its blade's length, head down | dropping: hurt, or the player on the ground within 1.2 seen from above, or on the same blade within 2.5 |
 | dropping | Falls straight down (981 units/s²) | attached: within 0.6 of the player and nobody attached yet; crawling: at the ground |
 | attached | On the player's back. 3 damage per second; speed × 0.75; cannot be hurt | flipped, 0.8 behind the player on the ground below: **shaken off** (below); crawling, at the player's place: player dead or within 6 of the entrance |
-| crawling | Within 8 of the player: straight to a point 0.3 behind them at 1.6 units/s round obstacles, ground only. Otherwise back to the root of its own blade | flipped: third armour bite within 3 s, or acid; attached: within 0.4 of the player's centre, more than 60° away from the player's heading, player on the ground, nobody attached; waiting: at the root of its blade (climbs it at 1.6 units/s; hurt or player near: dropping) |
+| crawling | Within 8 of the player: straight to a point 0.3 behind them at 1.6 units/s round obstacles, ground only. Otherwise back to the root of its own blade | flipped: third armour bite within 3 s, or acid; attached: within 0.4 of the player's centre, more than 60° away from the player's heading, player on the ground, nobody attached; climbing: at the root of its blade |
+| climbing | Goes up its own blade at 1.6 units/s | dropping: hurt, or either player distance of `waiting`; waiting: at 85% |
 | flipped | Lies on its back for 4 s | crawling |
 | dead | Curls up, lies on the ground as a source of 3 meat that does not refill | gone after 120 s or when empty |
 
@@ -186,7 +189,8 @@ zone refill in A2 and delivery in the surface zone by the player in A3 and A10 b
 - **Shaken off:** the player sprints without a break for 1.5 s; or lands after letting go of a blade; or a nestmate has been within
   1.0 for 1 s without a break.
 - Only one tick can be attached; others keep crawling round the player.
-- **Keeps away:** a crawling tick does not enter the circle of 6 round the entrance; it stops at its edge.
+- **Keeps away:** a crawling tick does not enter the circle of 6 round the entrance; it stops at its edge. One that finds itself inside
+  (after letting go there) first walks straight outwards until it is out, and does not attach on the way.
 - A crawling tick with a helping ant within 0.6 bites it once per 2 s for 5, and follows the player meanwhile. Other nestmates are left alone.
 
 ### 5.6 What the player is told (step 2, plain text for now)
@@ -202,13 +206,14 @@ zone refill in A2 and delivery in the surface zone by the player in A3 and A10 b
 
 | Key | Meaning |
 |---|---|
-| `E` | the first that is possible: bite an enemy, pick up, bite food, eat at the store. What began runs to its end |
+| `E` | the first that is possible: bite an enemy, pick up, bite food, eat at the store. A started bite at an enemy runs to its end (§5.2). A bite at food is cancelled by moving, releasing `E`, or an enemy becoming a target |
 | right mouse button, `X` | acid (step 2). The browser's menu does not open on the picture |
 | `R` | alarm (step 2) |
 | `C`, `Q`, `F`, `V`, Space, Shift, WASD | as before |
 
 ## 7. Death (step 1)
 
+- The moment damage or starvation brings health to 0, death is certain: no healing or eating later in the same tick undoes it.
 - At 0 health the player is **dying** for 2.5 s: it drops what it carries, lets go of grass, starts no action and ignores input;
   a started bite is cancelled, an attached tick drops off. Everything else goes on: nestmates, enemies, an alarm, daylight.
 - Then **takeover**: the player becomes an ant in the centre of G with 100 health, 100 energy, 3 sprays, no immunity.
@@ -227,7 +232,7 @@ zone refill in A2 and delivery in the surface zone by the player in A3 and A10 b
 | `src/sim/health.ts`, `combat.ts`, `tick.ts`, `store.ts` | Health; bite, acid, alarm; the tick; typed store |
 | `src/sim/food.ts`, `nestmates.ts` | Kinds instead of booleans; `helping`, health and death of nestmates |
 | `src/game/session.ts` | Replaces `run.ts`: order of a tick, death, takeover, refill |
-| `src/render/nest.ts` | Mesh from the same distance function (surface nets at load, at most 400k triangles), lights, rooms, signs |
+| `src/render/nest.ts` | Mesh from the same distance function (surface nets at load, at most 400k triangles). Only the part below the softened soil surface is meshed, so nothing stands above the entrance; its rim meets the cut in the terrain. Lights, rooms, signs |
 | `src/render/terrain.ts` | No shaft; pixels inside the entrance (nest volume at the soil surface) are left out |
 | `src/render/tick.ts`, `tools/blender/tick.py` | The tick's model and its movement |
 | `e2e/`, `playwright.config.ts` | Browser tests |
@@ -249,14 +254,14 @@ zone refill in A2 and delivery in the surface zone by the player in A3 and A10 b
 
 | Id | Step | Criterion | Test |
 |---|---|---|---|
-| C1 | 1 | Distances and radii of §4.1, soil between parts, depth below the soil; every room reachable; shortest ways, ties, signs; inside state at 0.5, 0.6, 0.7 | unit `nest.test.ts` |
+| C1 | 1 | Distances and radii of §4.1, no mesh above the soil and no gap at the entrance rim (0.1), soil between parts, depth below the soil; every room reachable; shortest ways, ties, signs; inside state at 0.5, 0.6, 0.7 | unit `nest.test.ts` |
 | C2 | 1 | An ant walks from the mound to S, Q, N, G, D and back out without falling or leaving the air; a fall in a room lands; lost ants return (§4.2) | unit `airworld.test.ts` |
 | C3 | 1 | Kinds kept through bite, drop, pick-up, death; 40-piece limit; delivery only in S; store order; eating, full, empty; refill at 120 s and by distance; no end at 600 s or at 30 units (§3, §4.3) | unit `session.test.ts`, `store.test.ts` |
 | C4 | 1 | Health, starvation, healing and its stop, immunity (§5.1) | unit `health.test.ts` |
 | C5 | 2 | Bite: target choice, cover, moving target, release, death, carrying, tick counts. Acid: press only, spacing, cone, cover, armour, tank inside and outside (§5.2, §5.3) | unit `combat.test.ts` |
 | C6 | 2 | Alarm: choice, limits, idle ants, underground, repeat, reach, targets, end, deaths (§5.4) | unit `alarm.test.ts` |
 | C7 | 2 | Every row and priority of the tick's table, armour at all angles, one attached, keeping away, places and replacement for seeds 1–20 and without candidates (§5.5) | unit `tick.test.ts` |
-| C8 | 1 | Dying, takeover order and ties, carried pieces, end of the colony, start again (§7) | unit `session.test.ts` |
+| C8 | 1 | Lethal damage on the tick of eating or entering the nest, dying, takeover order and ties, carried pieces, end of the colony, start again (§7) | unit `session.test.ts` |
 | C9 | 1, 2 | Order of `E` (§6) | unit `session.test.ts` |
 | C10 | 1, 2 | Same seed and inputs, same state after 18,000 ticks | unit `determinism.long.test.ts` |
 | C11 | 1 | Old and new records mixed, settings and hints unchanged, failed writes; histogram against exact values (§9) | unit `storage.test.ts`, `fps.test.ts` |
@@ -265,6 +270,11 @@ zone refill in A2 and delivery in the surface zone by the player in A3 and A10 b
 | C14 | 1, 2 | Frame rates of §1; 30 simulated minutes without growing memory (±10%) | E2E `perf.spec.ts` |
 | C15 | 1, 2 | Fixed views match approved images: entrance from outside and inside, tunnel, store with 5 and 80 units (60 shown), queen, nursery, signs, tick on a blade, crawling, flipped | E2E `visual.spec.ts` |
 | C16 | 1 | Exposure settles within 1.5 s; caretakers keep moving and are not counted; far from the entrance the other side is not drawn, near it both are | E2E `nest.spec.ts` |
+
+**Benchmark for C14:** seed 1, High, 2560×1440, first person, scripted through the test hooks. Three scenes, each 5 s of warm-up and 20 s
+of measuring, in which the view turns once round at a constant rate: (a) centre of S with 80 units in the store; (b) centre of Q;
+(c) from step 2: on the ground at (30, −36), one crawling tick with unlimited health 2 away and 6 helping ants. The targets hold for
+each scene. The memory test runs at 20 times normal speed for 90 s.
 
 New E2E tests are run twice.
 
@@ -285,3 +295,4 @@ queen's room, scent signs, the tick waiting, attached and flipped.
 | Phase | Round | Reviewer | Blockers / should / nits | Result | Link |
 |---|---|---|---|---|---|
 | spec | 1 | codex | 17 / 4 / 0 | blocked, all answered | [r1](reviews/colony/spec-r1.md) |
+| spec | 2 | codex | 2 / 5 / 0 | blocked, all answered | [r2](reviews/colony/spec-r2.md) |
