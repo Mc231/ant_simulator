@@ -58,7 +58,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | B-02 | Files are 185 MB; goal 120 MB | medium, needed for F-11 |
 | B-03 | Scent signs and the guiding line on `F` do not work in the nest yet | medium |
 | B-04 | View rolls a lot when walking over stones with the automatic camera | small |
-| B-06 | Balance: meat limits growth (nestmates cannot reach the beetle), so the second nursery would hardly be felt: in 20 simulated minutes only 1 or 2 brood places were in use. Decide in F-05, with advice from a reviewer | medium |
+| B-06 | Growth: slower brood, helpers fetch dropped meat ([decision 11](decisions.md)). Built after F-03, before F-04 | **next** |
 | B-07 | One frame in twenty takes 16 to 17 ms in the queen's room and the nursery (goal 16.6); it was so before the characters came in, cause unknown | small |
 | B-05 | Code of the nest and the fighting has had no independent review yet | medium, in F-08 at the latest |
 
