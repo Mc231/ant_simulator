@@ -12,6 +12,10 @@ const SCALE = 0.1;
 /** Height of the body centre above the feet, in model units. */
 const STANCE = 1.55;
 
+/** Which model is drawn as an ant, how large, and how high its body centre is above the feet (in units of the model). */
+export interface AntModel { file: string; scale: number; stance: number }
+const WORKER: AntModel = { file: '/ant.glb', scale: SCALE, stance: STANCE };
+
 interface LegRig { hip: number[]; coxa: number; femur: number; tibia: number; tarsus: number; foot: number[]; coxaDir: number[] }
 
 // Blender (+Y forward, +Z up) to glTF (-Z forward, +Y up).
@@ -64,8 +68,8 @@ export interface AntPose { x: number; z: number; yaw: number; phase?: number; ca
 let mats: Record<string, THREE.Material> | undefined;
 
 /** @param pose where it stands; `carry` is held in the mandibles, `feel` is a world point the antennae reach for */
-export async function createAnt(ground: Surface, pose: AntPose = { x: 0, z: 0, yaw: 0 }): Promise<Ant> {
-  const gltf = await new GLTFLoader().loadAsync('/ant.glb');
+export async function createAnt(ground: Surface, pose: AntPose = { x: 0, z: 0, yaw: 0 }, { file, scale, stance }: AntModel = WORKER): Promise<Ant> {
+  const gltf = await new GLTFLoader().loadAsync(file);
   mats ??= materials();
   const parts = new Map<string, THREE.Object3D>();
   let rig: Record<string, LegRig> = {};
@@ -82,7 +86,7 @@ export async function createAnt(ground: Surface, pose: AntPose = { x: 0, z: 0, y
 
   const root = new THREE.Group();
   root.add(gltf.scene);
-  root.scale.setScalar(SCALE);
+  root.scale.setScalar(scale);
   const n = new THREE.Vector3();
   // Average the ground over the footprint so the body follows the slope, not single crumbs.
   let sum = 0;
@@ -90,7 +94,7 @@ export async function createAnt(ground: Surface, pose: AntPose = { x: 0, z: 0, y
   for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283, x = pose.x + Math.cos(a) * 0.3, z = pose.z + Math.sin(a) * 0.32; sum += ground.height(x, z); slope.add(ground.normal(x, z)); }
   n.copy(slope).normalize();
   root.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), pose.yaw));
-  root.position.set(pose.x, sum / 12, pose.z).addScaledVector(n, STANCE * SCALE);
+  root.position.set(pose.x, sum / 12, pose.z).addScaledVector(n, stance * scale);
   root.updateMatrixWorld(true);
 
   const mtx = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
@@ -129,7 +133,7 @@ export async function createAnt(ground: Surface, pose: AntPose = { x: 0, z: 0, y
   const hold = (o: THREE.Object3D | null) => {
     if (held && held !== o) head.remove(held);
     held = o;
-    if (o) { o.scale.setScalar(1 / SCALE); o.position.set(0, -0.32, -2.55); head.add(o); }
+    if (o) { o.scale.setScalar(1 / scale); o.position.set(0, -0.32, -2.55); head.add(o); }
   };
   hold(pose.carry ?? null);
   const reach = pose.feel ? head.worldToLocal(pose.feel.clone()) : undefined;
@@ -147,7 +151,7 @@ export async function createAnt(ground: Surface, pose: AntPose = { x: 0, z: 0, y
   const update = (time: number) => {
     const t = time + (pose.phase ?? 0);
     sway.set(Math.sin(t * 0.7) * 0.05, Math.sin(t * 1.1) * 0.035, Math.sin(t * 0.43) * 0.05);
-    root.position.copy(base).add(sway.clone().multiplyScalar(SCALE).applyQuaternion(root.quaternion));
+    root.position.copy(base).add(sway.clone().multiplyScalar(scale).applyQuaternion(root.quaternion));
     legs(sway);
     head.quaternion.copy(headQ).multiply(q.setFromEuler(e.set((pose.bite ? -0.42 : -0.10) + Math.sin(t * 0.8) * 0.05, Math.sin(t * 0.5) * 0.10, 0)));
     gaster.quaternion.copy(gasterQ).multiply(q.setFromEuler(e.set(0.05 + Math.sin(t * 1.3) * 0.015, 0, 0)));
@@ -155,7 +159,7 @@ export async function createAnt(ground: Surface, pose: AntPose = { x: 0, z: 0, y
   };
   update(0);
 
-  const home = Object.fromEntries(LEGS.map((l) => { const f = rig[l].foot; return [l, { x: f[0] * SCALE, y: f[2] * SCALE, z: f[1] * SCALE * (l[0] === 'F' ? 0.9 : 1) }]; })) as Record<Leg, Vec3>;
+  const home = Object.fromEntries(LEGS.map((l) => { const f = rig[l].foot; return [l, { x: f[0] * scale, y: f[2] * scale, z: f[1] * scale * (l[0] === 'F' ? 0.9 : 1) }]; })) as Record<Leg, Vec3>;
   const none = new THREE.Vector3(), feel = new THREE.Vector3();
   const drive = ({ time: t, frame, feet: f, feel: target, bite }: Drive) => {
     Y.copy(frame.up as THREE.Vector3); Z.copy(frame.heading as THREE.Vector3).negate(); X.crossVectors(Y, Z).normalize(); Z.crossVectors(X, Y);
