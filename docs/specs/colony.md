@@ -28,6 +28,7 @@ and 4 are fixed in direction only; each gets its details in this file, and its r
 1. **Underground nest:** §3, §4, health and starvation (§5.1), death and takeover (§7), record (§9), and the E2E set-up:
    Playwright config, `npm run e2e`, hooks behind `VITE_E2E=1`.
 2. **Fighting:** §5.2 to §5.6; the tick.
+   **Replaced by [chapter-1.md](chapter-1.md)** from here on (owner, 2026-12-23):
 3. **Resources and growth:** sugar, protein and building material; new ants; digging rooms.
 4. **More enemies:** ambush spider, thieving rival ants, ground beetle as a boss.
 

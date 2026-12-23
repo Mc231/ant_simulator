@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft for review. Racing is the main game, colony the second mode (owner, 2026-12-23) |
-| Workflow phase | spec-review (see ~/.claude/skills/feature) |
+| Status | **On hold.** Draft, not reviewed. The colony is the main game; racing becomes a separate mode after chapter 1 (owner, 2026-12-23) |
+| Workflow phase | spec (see ~/.claude/skills/feature) |
 | Platform | Desktop Chrome with WebGPU, keyboard; the mouse is optional |
 | Language | English |
 | Builds on | [mvp-forager.md](mvp-forager.md) (world, movement), [colony.md](colony.md) (nest, camera world). Colony rules stay as they are |
@@ -218,7 +218,8 @@ Coverage as in the project: at least 90% of lines and branches per file in `src/
 
 ## 13. Owner decisions
 
-1. Racing is the main game, the colony the second mode (2026-12-23).
+1. The colony is the main game, racing a separate mode (2026-12-23; replaces the decision of the same day that racing is the main game).
+   The start screen in §8.2 is to be changed accordingly before the review.
 2. Automatic camera (2026-12-23).
 
 Open, with the author's recommendation: 3 laps and 5 rivals; acid against rivals: yes; ticks on the track only after the first play-test.
