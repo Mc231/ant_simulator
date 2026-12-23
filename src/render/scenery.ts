@@ -6,7 +6,7 @@ import type { Ground } from './ground';
 import { micro } from './micro';
 import { noise2, rng } from './noise';
 import { flake, strand } from './shapes';
-import { reliefNormal, type N } from './tsl-util';
+import { keepsViewClear, loadTexture, reliefNormal, type N } from './tsl-util';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const load = (id: string) => new GLTFLoader().loadAsync(`/assets/models/${id}/${id}.gltf`).then((g) => g.scene);
@@ -19,8 +19,9 @@ function meshNamed(root: THREE.Object3D, name: string): THREE.Mesh {
 }
 
 /** Leaves and moss glow when the sun is behind them. */
-function translucent(src: THREE.MeshStandardMaterial | null, tint: N, strength: number): THREE.MeshSSSNodeMaterial {
+function translucent(src: THREE.MeshStandardMaterial | null, tint: N, strength: number, makeWay = true): THREE.MeshSSSNodeMaterial {
   const m = new THREE.MeshSSSNodeMaterial();
+  if (makeWay) m.maskNode = keepsViewClear() as N;
   if (src) { m.map = src.map; m.normalMap = src.normalMap; m.roughnessMap = src.roughnessMap; m.aoMap = src.aoMap; m.metalness = 0; }
   m.side = THREE.DoubleSide;
   m.thicknessColorNode = tint;
@@ -33,7 +34,7 @@ function translucent(src: THREE.MeshStandardMaterial | null, tint: N, strength: 
 }
 
 /** A lighter copy of a scan that keeps its texture coordinates. */
-function simplified(geo: THREE.BufferGeometry, triangles: number): THREE.BufferGeometry {
+export function simplified(geo: THREE.BufferGeometry, triangles: number): THREE.BufferGeometry {
   const [index] = MeshoptSimplifier.simplify(new Uint32Array(geo.index!.array), new Float32Array(geo.attributes.position.array), 3, triangles * 3, 0.2);
   const g = geo.clone();
   g.setIndex(new THREE.BufferAttribute(index, 1));
@@ -53,6 +54,8 @@ export async function createScenery(ground: Ground, clear: [number, number, numb
   const group = new THREE.Group();
   await MeshoptSimplifier.ready;
   const [stone, branches, moss, bark, weed] = await Promise.all(['stone_01', 'dry_branches_medium_01', 'moss_01', 'bark_debris_01', 'weed_plant_02'].map(load));
+  const cutout = async (id: string) => { const t = await loadTexture(`/assets/models/${id}/textures/alpha.png`); t.flipY = false; return t; };
+  const [mossCut, weedCut] = await Promise.all([cutout('moss_01'), cutout('weed_plant_02')]);
   const rand = rng(11);
   const at = (x: number, z: number, sink: number, s: number | THREE.Vector3, q: THREE.Quaternion) =>
     new THREE.Matrix4().compose(new THREE.Vector3(x, ground.height(x, z) - sink, z), q, typeof s === 'number' ? new THREE.Vector3(s, s, s) : s);
@@ -61,7 +64,7 @@ export async function createScenery(ground: Ground, clear: [number, number, numb
     new THREE.Quaternion().setFromUnitVectors(UP, UP.clone().lerp(ground.normal(x, z), amount).normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(UP, yaw));
   const put = (src: THREE.Mesh, m: THREE.Matrix4) => {
     const o = new THREE.Mesh(src.geometry, src.material);
-    o.applyMatrix4(m); o.castShadow = o.receiveShadow = true; group.add(o);
+    o.applyMatrix4(m); o.castShadow = o.receiveShadow = true; o.userData.climb = true; group.add(o);
   };
 
   // Large pieces, placed by hand around the ant at the origin.
@@ -105,7 +108,7 @@ export async function createScenery(ground: Ground, clear: [number, number, numb
   group.add(scatter(simplified(st.geometry, 130), crumbMat, crumbs));
 
   // Curled scraps of dead leaf overlapping the soil.
-  const flakeMat = translucent(null, vec3(0.32, 0.13, 0.03), 0.5), fp: N = positionLocal;
+  const flakeMat = translucent(null, vec3(0.32, 0.13, 0.03), 0.5, false), fp: N = positionLocal;
   const side: N = fp.x.mul(17).add(fp.z.abs().mul(-15)).add(micro(fp, 5).g.mul(1.6)).sin().abs().oneMinus().pow(9);
   const vein: N = fp.z.abs().mul(-55).exp().max(side.mul(0.45));
   flakeMat.colorNode = mix(mix(vec3(0.050, 0.027, 0.015), vec3(0.150, 0.082, 0.038), hash((instanceIndex as N).add(31))), vec3(0.022, 0.013, 0.008), micro(fp, 9).g.mul(micro(fp, 26).g).mul(2.6).clamp(0, 1)).mul(vein.mul(0.45).add(0.9));
@@ -125,7 +128,7 @@ export async function createScenery(ground: Ground, clear: [number, number, numb
   // Moss cushions.
   const mossSrc = (meshNamed(moss, 'moss_01_a_LOD0').material as THREE.MeshStandardMaterial);
   const mossMat = translucent(mossSrc, vec3(0.30, 0.42, 0.05), 2.2);
-  mossMat.alphaTest = 0.45;
+  mossMat.alphaMap = mossCut; mossMat.alphaTest = 0.45;
   const kinds = 'abcdefgh'.split('').map((c) => meshNamed(moss, `moss_01_${c}_LOD0`).geometry);
   const beds: [number, number, number, number][] = [[-5.2, -5.2, 3.6, 260], [8.5, -8.5, 4.6, 260], [-9.5, 5.5, 4, 120], [2.5, -15, 6, 260], [-16, -14, 8, 260], [20, -20, 9, 260], [0, -32, 15, 380], [-6.2, 4.6, 3.4, 260], [-3.2, 9.5, 4.2, 220], [-13, 12, 7, 300]];
   const mossAt = kinds.map((): THREE.Matrix4[] => []);
@@ -182,7 +185,7 @@ export async function createScenery(ground: Ground, clear: [number, number, numb
   // Low plants in the soft background.
   const weedA = meshNamed(weed, 'weed_plant_02_a_LOD0');
   const weedMat = translucent(weedA.material as THREE.MeshStandardMaterial, vec3(0.32, 0.42, 0.06), 2.4);
-  weedMat.alphaTest = 0.5;
+  weedMat.alphaMap = weedCut; weedMat.alphaTest = 0.5;
   const spots: [string, number, number, number, number][] = [['a', -14, -17, 70, 0.4], ['b', 14, -23, 80, 2.1], ['c', -2, -26, 75, 4], ['d', 15, 2, 45, 1], ['e', -17, -3, 50, 3], ['a', -13, 14, 60, 2], ['c', -7, 18, 60, 5]];
   for (const [id, x, z, s, yaw] of spots) {
     const o = new THREE.Mesh(meshNamed(weed, `weed_plant_02_${id}_LOD0`).geometry, weedMat);

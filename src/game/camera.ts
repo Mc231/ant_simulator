@@ -2,6 +2,8 @@ import type { World } from '../sim/locomotion';
 import { add, carry, cross, flatten, len, lerp, norm, rotate, scale, sub, UP, vec, type Vec3 } from '../sim/vec';
 
 export const MIN_DISTANCE = 2, MAX_DISTANCE = 8;
+/** With less room than this behind the ant, the camera looks for a steeper view. */
+const ROOM = 1.6;
 const MARGIN = 0.2, LOW = -0.1, HIGH = 1.35, RADIANS_PER_PIXEL = 0.0025;
 
 /** Follows the ant in the ant's own frame, so that "forward" also makes sense on a wall or upside down. */
@@ -14,6 +16,7 @@ export class FollowCamera {
   position: Vec3 = vec(0, 0, 0);
   target: Vec3 = vec(0, 0, 0);
   private shown = 3.5;
+  private lift = 0;
 
   /** @param dx, dy mouse movement in pixels */
   look(dx: number, dy: number, sensitivity: number, invertY: boolean): void {
@@ -33,14 +36,18 @@ export class FollowCamera {
 
   update(dt: number, at: Vec3, antUp: Vec3, world: World): void {
     const up = norm(lerp(this.up, antUp, 1 - Math.exp(-dt / 0.22)));
-    if (len(up) > 0.5) { this.forward = norm(flatten(carry(this.forward, this.up, up), up)); this.up = up; }
+    this.forward = norm(flatten(carry(this.forward, this.up, up), up));
+    this.up = up;
     this.target = add(at, this.up, 0.12);
-    const back = add(scale(this.forward, -Math.cos(this.pitch)), this.up, Math.sin(this.pitch));
-    const hit = world.ray(this.target, back, this.distance + MARGIN);
-    const free = hit ? Math.max(0.35, hit.distance - MARGIN) : this.distance;
+    const back = (lift: number) => { const p = Math.min(HIGH, this.pitch + lift); return add(scale(this.forward, -Math.cos(p)), this.up, Math.sin(p)); };
+    const room = (lift: number) => { const hit = world.ray(this.target, back(lift), this.distance + MARGIN); return hit ? Math.max(0.35, hit.distance - MARGIN) : this.distance; };
+    let best = 0, most = room(0);
+    for (let l = 0.25; most < ROOM && l < HIGH - LOW; l += 0.25) { const r = room(l); if (r > most) { best = l; most = r; } }
+    this.lift += (best - this.lift) * (1 - Math.exp(-dt / (best > this.lift ? 0.03 : 0.4)));
+    const free = room(this.lift);
     // Come closer at once, move away gently.
     this.shown = free < this.shown ? free : this.shown + (free - this.shown) * (1 - Math.exp(-dt / 0.25));
-    this.position = add(this.target, back, this.shown);
+    this.position = add(this.target, back(this.lift), this.shown);
   }
 
   /** Straight-line distance to the ant. */

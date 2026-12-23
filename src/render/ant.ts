@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { attribute, float, positionLocal, vec3 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { LEGS, sweep, type Frame, type Leg } from '../sim/gait';
+import type { Vec3 } from '../sim/vec';
 import type { Surface } from './ground';
 import { micro } from './micro';
 import { reliefNormal, type N } from './tsl-util';
@@ -44,7 +46,16 @@ function materials(): Record<string, THREE.Material> {
   return { cuticle, eye, hair };
 }
 
-export interface Ant { root: THREE.Group; update(t: number): void }
+export interface Drive { time: number; frame: Frame; feet: Record<Leg, Vec3>; feel?: Vec3; bite?: boolean }
+export interface Ant {
+  root: THREE.Group;
+  /** Resting places of the feet for the gait, in world units: x right, y up, z forward. */
+  home: Record<Leg, Vec3>;
+  /** Idle animation on the spot. */
+  update(t: number): void;
+  /** Body, feet and antennae from the simulation. */
+  drive(d: Drive): void;
+}
 
 export interface AntPose { x: number; z: number; yaw: number; phase?: number; carry?: THREE.Object3D; bite?: boolean; feel?: THREE.Vector3 }
 
@@ -115,6 +126,17 @@ export async function createAnt(ground: Surface, pose: AntPose = { x: 0, z: 0, y
   const base = root.position.clone(), sway = new THREE.Vector3();
   if (pose.carry) { pose.carry.scale.setScalar(1 / SCALE); pose.carry.position.set(0, -0.32, -2.55); head.add(pose.carry); }
   const reach = pose.feel ? head.worldToLocal(pose.feel.clone()) : undefined;
+  const antennae = (t: number, target?: THREE.Vector3) => {
+    for (const [s, tag] of [[-1, 'L'], [1, 'R']] as const) {
+      const { across, lift } = sweep(t, s);
+      const a = new THREE.Vector3(s * 0.27, 0.33, -1.22);
+      const el = a.clone().add(new THREE.Vector3(s * (1.02 + across * 0.16), 0.72 + lift * 0.16, -0.95).normalize().multiplyScalar(1.62));
+      const tip = el.clone().add(new THREE.Vector3(s * (0.30 + across * 0.3), -0.95 + lift * 0.28, -1.45));
+      // Point at the target, but never bend backwards through the head.
+      if (target) { const d = target.clone().sub(el); d.z = Math.min(d.z, -0.35 * d.length()); tip.copy(el).add(d.normalize().multiplyScalar(2.0)).add(new THREE.Vector3(s * 0.22 + across * 0.18, lift * 0.18, 0)); }
+      aim(part(`scape_${tag}`), a, el); aim(part(`funiculus_${tag}`), el, tip);
+    }
+  };
   const update = (time: number) => {
     const t = time + (pose.phase ?? 0);
     sway.set(Math.sin(t * 0.7) * 0.05, Math.sin(t * 1.1) * 0.035, Math.sin(t * 0.43) * 0.05);
@@ -122,15 +144,25 @@ export async function createAnt(ground: Surface, pose: AntPose = { x: 0, z: 0, y
     legs(sway);
     head.quaternion.copy(headQ).multiply(q.setFromEuler(e.set((pose.bite ? -0.42 : -0.10) + Math.sin(t * 0.8) * 0.05, Math.sin(t * 0.5) * 0.10, 0)));
     gaster.quaternion.copy(gasterQ).multiply(q.setFromEuler(e.set(0.05 + Math.sin(t * 1.3) * 0.015, 0, 0)));
-    for (const [s, tag] of [[-1, 'L'], [1, 'R']] as const) {
-      const w = t * 2.1 + s * 0.9;
-      const a = new THREE.Vector3(s * 0.27, 0.33, -1.22);
-      const el = a.clone().add(new THREE.Vector3(s * (1.02 + Math.sin(w) * 0.16), 0.72 + Math.sin(w * 0.7) * 0.16, -0.95).normalize().multiplyScalar(1.62));
-      const tip = el.clone().add(new THREE.Vector3(s * (0.30 + Math.sin(w * 1.3) * 0.3), -0.95 + Math.sin(w * 1.7) * 0.28, -1.45));
-      if (reach) tip.copy(el).add(reach.clone().sub(el).normalize().multiplyScalar(2.0)).add(new THREE.Vector3(s * 0.22, Math.sin(w * 1.7) * 0.12, 0));
-      aim(part(`scape_${tag}`), a, el); aim(part(`funiculus_${tag}`), el, tip);
-    }
+    antennae(t, reach);
   };
   update(0);
-  return { root, update };
+
+  const home = Object.fromEntries(LEGS.map((l) => { const f = rig[l].foot; return [l, { x: f[0] * SCALE, y: f[2] * SCALE, z: f[1] * SCALE * (l[0] === 'F' ? 0.9 : 1) }]; })) as Record<Leg, Vec3>;
+  const none = new THREE.Vector3(), feel = new THREE.Vector3();
+  const drive = ({ time: t, frame, feet: f, feel: target, bite }: Drive) => {
+    Y.copy(frame.up as THREE.Vector3); Z.copy(frame.heading as THREE.Vector3).negate(); X.crossVectors(Y, Z).normalize(); Z.crossVectors(X, Y);
+    root.quaternion.setFromRotationMatrix(mtx.makeBasis(X, Y, Z));
+    // A slight bob and roll with the steps keeps the body from gliding.
+    const run = Math.min(1, frame.speed / 5);
+    root.position.copy(frame.position as THREE.Vector3).addScaledVector(Y, (Math.sin(t * 1.1) * 0.0035) * (1 - run));
+    root.updateMatrixWorld(true);
+    for (const l of LEGS) root.worldToLocal(feet.get(l)!.copy(f[l] as THREE.Vector3));
+    legs(none);
+    head.quaternion.copy(headQ).multiply(q.setFromEuler(e.set((bite ? -0.42 : -0.10) + Math.sin(t * 0.8) * 0.05, Math.sin(t * 0.5) * 0.10, 0)));
+    gaster.quaternion.copy(gasterQ).multiply(q.setFromEuler(e.set(0.05 + Math.sin(t * 1.3) * 0.015, Math.sin(t * 9) * 0.02 * run, 0)));
+    head.updateMatrixWorld(true);
+    antennae(t, target ? head.worldToLocal(feel.copy(target as THREE.Vector3)) : undefined);
+  };
+  return { root, home, update, drive };
 }

@@ -23,6 +23,8 @@ async function lock() {
         const g = api.gltf[res].gltf;
         add(`models/${id}/${id}.gltf`, g);
         for (const [p, f] of Object.entries(g.include ?? {})) add(`models/${id}/${p}`, f);
+        // The glTF pictures are JPGs, so cut-out leaves need their transparency separately.
+        if (api.Alpha) add(`models/${id}/textures/alpha.png`, api.Alpha[res].png);
       } else add(`hdris/${id}.hdr`, api.hdri[res].hdr);
     }
   }

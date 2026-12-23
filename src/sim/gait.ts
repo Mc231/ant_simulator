@@ -15,6 +15,8 @@ export const stride = (speed: number): number => 0.26 + 0.02 * speed;
 export const stepRate = (speed: number): number => (speed > 0.05 ? Math.max(1.5, speed / (2 * stride(speed))) : 0);
 
 const LIFT = 0.13, SETTLE_RATE = 3, RESTEP = 0.12, LOST = 1.2;
+/** A standing foot stretched further than this takes an extra quick step of its own. */
+const STRAIN = 0.12, HOP_SECONDS = 0.07;
 const ease = (t: number) => t * t * (3 - 2 * t);
 
 /** Decides where the six feet are. Standing feet stay exactly where they were put down. */
@@ -24,6 +26,8 @@ export class Gait {
   readonly feet: Record<Leg, Vec3>;
   readonly lifted: Record<Leg, boolean>;
   private readonly from: Record<Leg, Vec3>;
+  /** Progress of an extra step, 0 when there is none. */
+  private readonly hop: Record<Leg, number>;
   private last: Frame;
   private resting = true;
   /** The first half-step after standing is twice as quick, so that the standing feet do not trail a whole stride. */
@@ -36,6 +40,7 @@ export class Gait {
     this.feet = all((l) => plant(this.rest(l, frame), frame));
     this.from = all((l) => this.feet[l]);
     this.lifted = all(() => false);
+    this.hop = all(() => 0);
   }
 
   private rest(l: Leg, f: Frame, forward = 0): Vec3 {
@@ -46,7 +51,7 @@ export class Gait {
   update(dt: number, f: Frame, falling = false): void {
     if (falling || LEGS.some((l) => len(sub(this.feet[l], f.position)) > LOST)) {
       // In the air, or put somewhere else: the legs hang where they would stand.
-      for (const l of LEGS) { this.feet[l] = this.from[l] = falling ? this.rest(l, f) : this.plant(this.rest(l, f), f); this.lifted[l] = falling; }
+      for (const l of LEGS) { this.feet[l] = this.from[l] = falling ? this.rest(l, f) : this.plant(this.rest(l, f), f); this.lifted[l] = falling; this.hop[l] = 0; }
       this.last = f; this.phase = 0; this.resting = true;
       return;
     }
@@ -54,6 +59,7 @@ export class Gait {
     const spin = dt > 0 ? (len(sub(f.heading, this.last.heading)) / dt) * 0.3 : 0, effort = Math.max(f.speed, spin);
     this.last = f;
     const off = (l: Leg) => len(flatten(sub(this.feet[l], this.rest(l, f)), f.up));
+    this.relieve(dt, f, off);
     let rate = stepRate(effort);
     if (rate === 0) {
       if (this.resting) {
@@ -78,10 +84,25 @@ export class Gait {
     for (const l of LEGS) if (TRIPOD[l] === group) this.feet[l] = add(lerp(this.from[l], this.target(l, f), ease(t)), f.up, LIFT * Math.sin(Math.PI * t));
   }
 
+  /** Extra steps for standing feet that sharp turns and corners have pulled out of place. */
+  private relieve(dt: number, f: Frame, off: (l: Leg) => number): void {
+    for (const l of LEGS) {
+      if (this.hop[l] === 0) {
+        if (this.lifted[l] || off(l) <= stride(f.speed) / 2 + STRAIN) continue;
+        this.from[l] = this.feet[l];
+        this.lifted[l] = true;
+      }
+      this.hop[l] = Math.min(1, this.hop[l] + dt / HOP_SECONDS);
+      const t = this.hop[l], to = this.target(l, f);
+      this.feet[l] = t < 1 ? add(lerp(this.from[l], to, ease(t)), f.up, LIFT * 0.7 * Math.sin(Math.PI * t)) : to;
+      if (t === 1) { this.hop[l] = 0; this.lifted[l] = false; }
+    }
+  }
+
   /** Where a foot in the air will come down: half a stride ahead of its resting place. */
   private target(l: Leg, f: Frame): Vec3 { return this.plant(this.rest(l, f, f.speed > 0.05 ? stride(f.speed) / 2 : 0), f); }
 
-  private take(group: number): void { for (const l of LEGS) if (TRIPOD[l] === group) { this.from[l] = this.feet[l]; this.lifted[l] = true; } }
+  private take(group: number): void { for (const l of LEGS) if (TRIPOD[l] === group) { this.from[l] = this.feet[l]; this.lifted[l] = true; this.hop[l] = 0; } }
   private land(group: number, f: Frame): void { for (const l of LEGS) if (TRIPOD[l] === group) { this.feet[l] = this.target(l, f); this.lifted[l] = false; } }
 }
 

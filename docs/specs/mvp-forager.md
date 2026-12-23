@@ -69,6 +69,8 @@ haul too → fill the food store before dusk.
 - **Surface probes, each tick, first hit wins:** (1) forward along the heading, 0.5 units from the body centre: a hit is a
   wall or inner corner, and the ant moves onto it; (2) local down, 1 unit: normal walking; (3) from 0.5 ahead and
   0.5 below, back towards the body, 1 unit: an outer edge, and the ant wraps round it. Only climbable surfaces count.
+- *As built:* a surface tilted less than about 45° against the ant counts as a bump and is walked over, not climbed. A drop
+  of more than 0.35 counts as an edge if probe 3 finds one. The normal is averaged over five points under the body.
 - If all three miss, the ant falls along world down (981 units/s², terminal 200) until it hits a climbable surface,
   then attaches to it with no damage. If it is outside the area, more than 1 unit below the terrain, or has fallen for
   2 s, it returns to its last attached position.
@@ -159,6 +161,8 @@ haul too → fill the food store before dusk.
 
 ## 7. Look and sound
 
+- *As built:* plants between the camera and the ant fade out in a circle around it, and with less than 1.6 units of room the
+  camera rises instead of moving into the ant.
 - **Camera:** macro lens feel. Distance 2–8 units (default 3.5), vertical field of view 35°, never inside geometry.
   Physically plausible depth of field focused on the ant, with the background strongly blurred.
 - **Rendering:** three.js `WebGPURenderer` and TSL. HDR forest environment light, one sun with cascaded shadows, ambient

@@ -31,6 +31,15 @@ describe('walking', () => {
     for (let i = 1; i < 60; i++) { g.update(DT, frame(0, 0, rotate(vec(0, 0, -1), vec(0, 1, 0), i * DT * 6))); steps += LEGS.some((l) => g.lifted[l]) ? 1 : 0; }
     expect(steps).toBeGreaterThan(30);
   });
+  it('relieves a foot that a sharp turn has stretched, without sliding it', () => {
+    const circle = (a: number): Frame => ({ position: vec(0.8 * Math.cos(a), 0.155, 0.8 * Math.sin(a)), up: vec(0, 1, 0), heading: vec(-Math.sin(a), 0, Math.cos(a)), speed: 5 });
+    const g = new Gait(HOME, circle(0), flat); let slide = 0, reach = 0;
+    for (let i = 1; i < 120; i++) {
+      const before = { ...g.feet }, was = { ...g.lifted }, f = circle(i * DT * 6.28);
+      g.update(DT, f); for (const l of LEGS) { if (!was[l] && !g.lifted[l]) slide = Math.max(slide, len(sub(g.feet[l], before[l]))); reach = Math.max(reach, len(sub(g.feet[l], f.position))); }
+    }
+    expect(slide).toBeLessThanOrEqual(0.05); expect(reach).toBeLessThan(0.75);
+  });
   it('hangs its legs in a fall and stands again after being moved', () => {
     const g = new Gait(HOME, frame(0, 0), flat), high = { ...frame(0, 0), position: vec(0, 5, 0) }; g.update(DT, high, true); expect(g.feet.FL.y).toBeCloseTo(4.845); expect(g.lifted.FL).toBe(true);
     g.update(DT, frame(30, 0)); expect(g.feet.FL.y).toBe(0); expect(g.feet.FL.z).toBeCloseTo(-30.27); g.update(0, frame(30, 0)); expect(g.lifted.FL).toBe(false);

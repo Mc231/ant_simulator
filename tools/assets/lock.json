@@ -162,6 +162,12 @@
   "size": 7260
  },
  {
+  "path": "models/moss_01/textures/alpha.png",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/4k/moss_01/moss_01_alpha_4k.png",
+  "md5": "950b611470b343b16a20d1bdc500fb7d",
+  "size": 308924
+ },
+ {
   "path": "models/bark_debris_01/bark_debris_01.gltf",
   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/bark_debris_01/bark_debris_01_2k.gltf",
   "md5": "aa7f9fc9b8db9974bdf2921ff9377990",
@@ -220,6 +226,12 @@
   "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/weed_plant_02/weed_plant_02.bin",
   "md5": "31440e5d2ad17eff90fcf83f3dbe989e",
   "size": 330884
+ },
+ {
+  "path": "models/weed_plant_02/textures/alpha.png",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/2k/weed_plant_02/weed_plant_02_alpha_2k.png",
+  "md5": "47efb600ae3dc785c2978bf65f84c15b",
+  "size": 420666
  },
  {
   "path": "hdris/forest_slope.hdr",
