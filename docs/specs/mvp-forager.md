@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Status | Spec approved by the owner, 2026-12-23 |
-| Workflow phase | design-review (see ~/.claude/skills/feature) |
+| Status | Spec and design approved by the owner, 2026-12-23 |
+| Workflow phase | implementation (see ~/.claude/skills/feature) |
 | Platform | Desktop Chrome with WebGPU, keyboard and mouse |
 | Language | English |
 
@@ -279,4 +279,4 @@ All A1–A24 pass, coverage gate met, no open review blockers, `ASSETS.md` compl
 | spec | 3 | codex | 0 / 0 / 0 | pass; owner approved 2026-12-23 | [r3](reviews/mvp-forager/spec-r3.md) |
 | design | 1 | codex | 10 / 4 / 0 | blocked, all answered | [r1](reviews/mvp-forager/design-r1.md) |
 | design | 2 | codex | 5 / 5 / 1 | blocked, all answered | [r2](reviews/mvp-forager/design-r2.md) |
-| design | 3 | codex | 4 / 2 / 0 | round limit reached; D1 and D15 go to the owner | [r3](reviews/mvp-forager/design-r3.md) |
+| design | 3 | codex | 4 / 2 / 0 | round limit reached; owner approved the look and screens 2026-12-23, props (D15) improved in the world slice | [r3](reviews/mvp-forager/design-r3.md) |
