@@ -49,3 +49,6 @@ it('switches between inside and outside with a band', () => {
   expect(isInside(0.69, false)).toBe(false); expect(isInside(0.7, false)).toBe(true); expect(isInside(0.51, true)).toBe(true); expect(isInside(0.5, true)).toBe(false);
   expect(isInside(0.6)).toBe(true); expect(isInside(0.59)).toBe(false);
 });
+it('knows which way a tunnel runs, but not in rooms or outside', () => {
+  const n = new Nest(0), t = n.tunnels[0], d = n.along(t.points[8])!; expect(d.y).toBeLessThan(-0.9); expect(n.along(n.at('S'))).toBeNull(); expect(n.along({ x: 9, y: 0, z: 9 })).toBeNull();
+});

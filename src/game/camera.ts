@@ -1,5 +1,5 @@
-import type { World } from '../sim/locomotion';
-import { add, carry, cross, flatten, len, lerp, norm, rotate, scale, sub, UP, vec, type Vec3 } from '../sim/vec';
+import { STANCE, type World } from '../sim/locomotion';
+import { add, angleTo, carry, cross, dot, flatten, len, lerp, norm, rotate, scale, sub, UP, vec, type Vec3 } from '../sim/vec';
 
 export const MIN_DISTANCE = 2, MAX_DISTANCE = 8;
 /** With less room than this behind the ant, the camera looks for a steeper view. */
@@ -13,6 +13,14 @@ export type ViewMode = 'first' | 'third';
 /** Vertical field of view per mode, in degrees. */
 export const FOV: Record<ViewMode, number> = { first: 68, third: 35 };
 
+const NEUTRAL: Record<ViewMode, number> = { first: 0.08, third: 0.36 };
+/** Automatic camera: fastest turn walking and sprinting (radians per second), how soon it answers and how soon it tilts. */
+const TURN_WALK = 2.7, TURN_SPRINT = 2.1, ANSWER = 0.07, TILT = 0.3;
+/** How far it looks for walls and slopes, and how long it leaves the tilt to the mouse. */
+const WALL_AHEAD = 2.4, SLOPE_AHEAD = 1.3, HANDS_OFF = 1.5, WIDER = 7;
+/** In a tunnel: how eagerly it follows the bends, and its fastest turn. */
+const FOLLOW = 4, FOLLOW_MOST = 2.4;
+
 /** Follows the ant in the ant's own frame, so that "forward" also makes sense on a wall or upside down. */
 export class FollowCamera {
   mode: ViewMode = 'third';
@@ -24,19 +32,57 @@ export class FollowCamera {
   forward: Vec3 = vec(0, 0, -1);
   position: Vec3 = vec(0, 0, 0);
   target: Vec3 = vec(0, 0, 0);
+  /** Turns with the steering keys and tilts by itself to what lies ahead. */
+  auto = true;
+  private turning = 0;
+  private sinceMouse = HANDS_OFF;
+  private wide = 0;
   private shown = 3.5;
   private lift = 0;
 
   /** @param dx, dy mouse movement in pixels */
   look(dx: number, dy: number, sensitivity: number, invertY: boolean): void {
     const k = RADIANS_PER_PIXEL * sensitivity;
+    if (dy) this.sinceMouse = 0;
     this.forward = norm(rotate(this.forward, this.up, -dx * k));
     this.pitch = Math.min(HIGH, Math.max(this.mode === 'first' ? -1.2 : LOW, this.pitch + dy * k * (invertY ? -1 : 1)));
   }
 
   switchTo(mode: ViewMode): void {
     this.mode = mode;
-    this.pitch = mode === 'first' ? 0.08 : 0.36;
+    this.pitch = NEUTRAL[mode];
+  }
+
+  /** Field of view now; it opens a little while sprinting. */
+  get fov(): number { return FOV[this.mode] + this.wide; }
+
+  /**
+   * The automatic part, once per picture before `update`.
+   * @param steer -1 left to 1 right @param calm without the change of the field of view
+   * @param tunnel direction of the tunnel the ant walks in, either way round; followed while no key steers
+   */
+  drive(dt: number, steer: number, sprinting: boolean, at: Vec3, antUp: Vec3, world: World, calm = false, tunnel: Vec3 | null = null): void {
+    this.wide += ((this.auto && sprinting && !calm ? WIDER : 0) - this.wide) * (1 - Math.exp(-dt / 0.35));
+    if (!this.auto) { this.turning = 0; return; }
+    let want = steer * (sprinting ? TURN_SPRINT : TURN_WALK);
+    if (!steer && tunnel) {
+      const on = flatten(scale(tunnel, dot(this.forward, tunnel) < 0 ? -1 : 1), this.up);
+      if (len(on) > 0.3) want = Math.max(-FOLLOW_MOST, Math.min(FOLLOW_MOST, -FOLLOW * angleTo(this.forward, on, this.up)));
+    }
+    this.turning += (want - this.turning) * (1 - Math.exp(-dt / ANSWER));
+    this.forward = norm(rotate(this.forward, this.up, -this.turning * dt));
+    this.sinceMouse += dt;
+    if (this.sinceMouse < HANDS_OFF) return;
+    this.pitch += (NEUTRAL[this.mode] + this.slope(at, antUp, world) - this.pitch) * (1 - Math.exp(-dt / TILT));
+  }
+
+  /** How much to look down (positive) or up for what lies ahead. */
+  private slope(at: Vec3, antUp: Vec3, world: World): number {
+    const f = this.direction(0, 1, antUp), wall = world.ray(at, f, WALL_AHEAD);
+    if (wall && dot(wall.normal, antUp) < 0.7) return -0.45 * (1 - wall.distance / WALL_AHEAD);
+    const floor = world.ray(add(add(at, f, SLOPE_AHEAD), antUp, 0.5), scale(antUp, -1), 2.5);
+    if (!floor) return 0.4;
+    return Math.min(0.4, Math.max(-0.35, 0.6 * Math.atan2(floor.distance - 0.5 - STANCE, SLOPE_AHEAD)));
   }
 
   zoom(wheel: number): void { this.distance = Math.min(MAX_DISTANCE, Math.max(MIN_DISTANCE, this.distance * Math.exp(wheel * 0.001))); }
@@ -49,7 +95,9 @@ export class FollowCamera {
   }
 
   update(dt: number, at: Vec3, antUp: Vec3, world: World): void {
-    const up = norm(lerp(this.up, antUp, 1 - Math.exp(-dt / (this.mode === 'first' ? 0.09 : 0.22))));
+    // Small bumps are smoothed out more than real turns onto another surface.
+    const bump = this.auto ? Math.max(0, 1 - Math.acos(Math.min(1, dot(this.up, antUp))) / 0.35) : 0;
+    const up = norm(lerp(this.up, antUp, 1 - Math.exp(-dt / (this.mode === 'first' ? 0.09 + 0.13 * bump : 0.22))));
     this.forward = norm(flatten(carry(this.forward, this.up, up), up));
     this.up = up;
     if (this.mode === 'first') {

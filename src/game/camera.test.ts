@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { box, Boxes, FLOOR } from '../sim/fixtures';
 import { dot, vec } from '../sim/vec';
 import { FollowCamera } from './camera';
@@ -32,4 +32,28 @@ it('keeps the eyes out of a wall in front', () => { const c = new FollowCamera()
 it('turns the eyes towards the surface on a steep climb, but not on the way down', () => {
   const look = (sign: 1 | -1) => { const c = new FollowCamera(); c.switchTo('first'); c.up = vec(0, 0, 1); c.forward = vec(0, sign, 0); settle(c, vec(0, 0, 1), new Boxes([])); return c.position.z - c.target.z; };
   expect(look(1)).toBeCloseTo(Math.sin(0.5)); expect(look(-1)).toBeCloseTo(Math.sin(0.08));
+});
+
+describe('automatic camera', () => {
+  const UP = vec(0, 1, 0), AT = vec(0, 0.155, 0), first = () => { const c = new FollowCamera(); c.switchTo('first'); return c; };
+  const drive = (c: FollowCamera, n: number, steer = 0, w = new Boxes([FLOOR]), sprint = false, calm = false, at = AT) => { for (let i = 0; i < n; i++) c.drive(1 / 60, steer, sprint, at, UP, w, calm); };
+  it('turns right with the right key, slower in a sprint, and stops when it is let go', () => {
+    const a = first(), b = first(); drive(a, 30, 1); drive(b, 30, 1, undefined, true); expect(a.forward.x).toBeGreaterThan(b.forward.x); expect(b.forward.x).toBeGreaterThan(0.5);
+    drive(a, 60); const f = a.forward; drive(a, 60); expect(a.forward.x).toBeCloseTo(f.x, 5); const l = first(); drive(l, 10, -1); expect(l.forward.x).toBeLessThan(0);
+  });
+  it('looks up at a wall, down over an edge and into a slope, level on flat ground', () => {
+    const look = (w: Boxes) => { const c = first(); drive(c, 180, 0, w); return c.pitch; };
+    expect(look(new Boxes([FLOOR]))).toBeCloseTo(0.08, 2); expect(look(new Boxes([FLOOR, box(-5, 0, -3, 5, 5, -1)]))).toBeLessThan(-0.1); expect(look(new Boxes([box(-5, -9, -1, 5, 0, 5)]))).toBeCloseTo(0.48, 2);
+    expect(look(new Boxes([FLOOR, box(-5, 0, -1, 5, 0.01, 5), box(-5, -9, -9, 5, 0.3, -1.25)]))).toBeLessThan(0.08); expect(look(new Boxes([box(-5, -9, -1, 5, 0, 5), box(-5, -9, -9, 5, -1, -1)]))).toBeGreaterThan(0.3);
+  });
+  it('leaves the tilt to the mouse for a while', () => { const c = first(); c.look(0, 200, 1, false); const p = c.pitch; drive(c, 80); expect(c.pitch).toBe(p); drive(c, 200); expect(c.pitch).toBeCloseTo(0.08, 2); });
+  it('opens the view in a sprint, but not with reduced motion or by hand', () => { const c = first(); drive(c, 200, 0, undefined, true); expect(c.fov).toBeCloseTo(75, 1); drive(c, 200); expect(c.fov).toBeCloseTo(68, 1); drive(c, 100, 0, undefined, true, true); expect(c.fov).toBeCloseTo(68, 1); c.auto = false; drive(c, 100, 1, undefined, true); expect(c.fov).toBeCloseTo(68, 1); expect(c.forward.x).toBe(0); });
+  it('follows a tunnel both ways round, unless a key steers', () => {
+    const go = (tunnel: ReturnType<typeof vec>, steer = 0) => { const c = first(); for (let i = 0; i < 120; i++) c.drive(1 / 60, i < 20 ? steer : 0, false, AT, UP, new Boxes([FLOOR]), false, i < 20 && steer ? null : tunnel); return c.forward; };
+    expect(go(vec(0.6, 0, -0.8)).x).toBeCloseTo(0.6, 1); expect(go(vec(-0.6, 0, 0.8)).x).toBeCloseTo(0.6, 1); expect(go(UP).x).toBeCloseTo(0); const c = first(); drive(c, 10, -1); for (let i = 0; i < 10; i++) c.drive(1 / 60, -1, false, AT, UP, new Boxes([FLOOR]), false, vec(1, 0, -1)); expect(c.forward.x).toBeLessThan(-0.3);
+  });
+  it('smooths small bumps more than turns onto a wall', () => {
+    const turn = (up: ReturnType<typeof vec>, auto: boolean) => { const c = first(); c.auto = auto; c.update(1 / 60, AT, up, new Boxes([])); return Math.hypot(c.up.x, c.up.z); }, bump = vec(0, 0.995, 0.0999), wall = vec(0, 0, 1);
+    expect(turn(bump, true)).toBeLessThan(turn(bump, false) * 0.65); expect(turn(wall, true)).toBeCloseTo(turn(wall, false));
+  });
 });

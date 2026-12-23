@@ -115,6 +115,8 @@ export class Session {
   get seconds(): number { return this.ticks * DT; }
   /** Ants alive, the player's own included. */
   get ants(): number { return this.colony.alive + (this.dying || this.ended ? 0 : 1); }
+  /** Sprinting now. */
+  get sprints(): boolean { return this.sprinting > 0; }
   private get depth(): number { const p = this.body.position; return this.nest ? this.soil(p.x, p.z) - p.y : 0; }
   get atStore(): boolean { return this.inside && !!this.nest?.inStore(this.body.position); }
   get heading(): Vec3 { return this.body.heading ?? vec(1, 0, 0); }

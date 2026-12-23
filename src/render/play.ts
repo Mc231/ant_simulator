@@ -60,11 +60,15 @@ export async function startGame(params: URLSearchParams): Promise<void> {
   for (let c = 0; c < GRID * GRID; c++) { const p = cellCentre(c); scentData[c * 2 + 1] = ground.terrain(p.x, p.z); }
   scentMap.needsUpdate = true;
 
+  let storage: Storage | null = null;
+  try { storage = localStorage; } catch { /* blocked: the hint shows once per visit */ }
+  const save = new Save(storage, matchMedia('(prefers-reduced-motion: reduce)').matches);
   const view = new FollowCamera(), clock = new FixedClock(), controls = new Controls(stage.renderer.domElement);
   view.switchTo('first');
+  view.auto = save.settings.autoCamera;
   const start = vec(0, 0, -6), walk = new Locomotion(ground, vec(start.x, ground.terrain(start.x, start.z) + STANCE, start.z), norm(vec(18, 0, -18)));
   view.forward = walk.heading;
-  const run = new Session({ seed: 1, body: new PlayerBody(walk, ground, () => (view.mode === 'first' ? view.direction(0, 1, walk.up) : undefined)), heightOf: world.heightOf, nest: world.nest, soil: ground.terrain, blades: world.blades(),
+  const run = new Session({ seed: 1, body: new PlayerBody(walk, ground, () => (view.mode === 'first' || view.auto ? view.direction(0, 1, walk.up) : undefined)), heightOf: world.heightOf, nest: world.nest, soil: ground.terrain, blades: world.blades(),
     clear: (a, b) => { const d = sub(b, a), l = len(d); return l < 0.15 || !ground.ray(a, scale(d, 1 / l), l - 0.12); } });
   world.showFood(run.food.sources);
   world.update(start.x, start.z, true);
@@ -78,7 +82,7 @@ export async function startGame(params: URLSearchParams): Promise<void> {
   // Plain read-out until the designed one is built.
   const text = (css: string) => { const p = document.createElement('p'); p.style.cssText = `position:fixed;margin:0;color:#f6f1e4;font:16px/1.4 "Avenir Next",system-ui,sans-serif;text-shadow:0 1px 3px #000,0 0 12px #000;pointer-events:none;${css}`; document.body.append(p); return p; };
   const status = text('left:24px;top:16px;font-size:20px'), prompt = text('left:0;right:0;bottom:22%;text-align:center;font-size:20px');
-  text('left:24px;bottom:16px').textContent = 'Click, then look with the mouse. W A S D walk, Shift run, E bite, Q drop, C climb grass, Space lay scent, F smell, V view from behind. Fight: E bite, right mouse or X acid, R call for help.';
+  text('left:24px;bottom:16px').textContent = 'W S walk, A D steer, mouse looks after a click, T automatic camera on or off, Shift run, E bite, Q drop, C climb grass, Space lay scent, F smell, V view from behind. Fight: E bite, right mouse or X acid, R call for help.';
   const PROMPTS = { take: 'Hold E to bite', biting: 'Biting', pickup: 'E to pick up', eat: 'E to eat' }, NOTICES = { empty: 'The store is empty', full: 'Not hungry', loaded: 'Q to drop, then bite', 'no-acid': 'No acid left. It fills up slowly, faster in the nest' };
   addEventListener('keydown', (e) => { if (e.code === 'Enter' && run.ended) location.reload(); });
 
@@ -101,9 +105,7 @@ export async function startGame(params: URLSearchParams): Promise<void> {
   const dot = block('left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#f6f1e4;box-shadow:0 0 3px #000;opacity:.55');
   const warning = text('left:0;right:0;top:20%;text-align:center;font-size:24px'), blow = text('left:0;right:0;top:54%;text-align:center;font-size:20px;font-weight:600');
   warning.dataset.testid = 'warning'; blow.dataset.testid = 'blow';
-  let storage: Storage | null = null;
-  try { storage = localStorage; } catch { /* blocked: the hint shows once per visit */ }
-  const save = new Save(storage, matchMedia('(prefers-reduced-motion: reduce)').matches), hint = new TickHint(save.hintsDone, (done) => { save.hintsDone = done; });
+  const hint = new TickHint(save.hintsDone, (done) => { save.hintsDone = done; });
   let blowLeft = 0;
   /** A waiting tick is hard to see against the sky, but an ant smells it before it walks under it. */
   const lurks = () => !run.inside && !run.dying && run.enemy.all.some((t) => t.state === 'waiting' && Math.hypot(t.position.x - walk.position.x, t.position.z - walk.position.z) < 5);
@@ -118,12 +120,15 @@ export async function startGame(params: URLSearchParams): Promise<void> {
     const dt = Math.min(0.1, timer.getDelta()), m = controls.mouse();
     if (controls.switchView()) view.switchTo(view.mode === 'first' ? 'third' : 'first');
     const first = view.mode === 'first';
+    if (controls.toggleAuto()) { view.auto = !view.auto; save.settings = { ...save.settings, autoCamera: view.auto }; say(view.auto ? 'Automatic camera on' : 'Automatic camera off', '#f6f1e4'); }
+    // With the automatic camera left and right steer; on a blade of grass they still go round it.
+    const steers = view.auto && !walk.stem;
     view.look(m.dx, m.dy, 1, false);
     view.zoom(m.wheel);
     for (let n = clock.advance(dt); n > 0; n--) {
       const i = controls.read();
       last = next;
-      run.tick({ move: view.direction(i.right, i.ahead, walk.up), sprint: i.sprint, bite: i.bite, drop: i.drop, scent: i.scent, climb: i.climb, acid: i.acid, alarm: i.alarm, aim: first ? norm(sub(view.target, view.position)) : view.forward });
+      run.tick({ move: view.direction(steers ? 0 : i.right, i.ahead, walk.up), sprint: i.sprint, bite: i.bite, drop: i.drop, scent: i.scent, climb: i.climb, acid: i.acid, alarm: i.alarm, aim: first ? norm(sub(view.target, view.position)) : view.forward });
       next = now();
       sisters.tick();
       ticks.tick();
@@ -166,6 +171,7 @@ export async function startGame(params: URLSearchParams): Promise<void> {
     edge.style.opacity = String(hurt * (reduced ? 0.8 : 0.8 + 0.2 * Math.sin(timer.getElapsed() * 6)));
     dot.style.display = first ? '' : 'none';
     sisters.draw(dt, a, frame.position, timer.getElapsed());
+    view.drive(dt, steers ? controls.steer : 0, run.sprints, frame.position, frame.up, ground, reduced, steers && controls.ahead > 0 && Math.hypot(frame.position.x, frame.position.z) < 18 ? world.nest.along(frame.position) : null);
     view.update(dt, frame.position, frame.up, ground);
     const depth = ground.terrain(frame.position.x, frame.position.z) - frame.position.y, away = Math.hypot(frame.position.x, frame.position.y - world.nest.y0, frame.position.z);
     const inside = run.inside;
@@ -178,7 +184,7 @@ export async function startGame(params: URLSearchParams): Promise<void> {
     stage.camera.position.copy(view.position as THREE.Vector3);
     stage.camera.up.copy(view.up as THREE.Vector3);
     stage.camera.lookAt(view.target.x, view.target.y, view.target.z);
-    if (stage.camera.fov !== FOV[view.mode]) { stage.camera.fov = FOV[view.mode]; stage.camera.updateProjectionMatrix(); }
+    if (Math.abs(stage.camera.fov - view.fov) > 0.01) { stage.camera.fov = view.fov; stage.camera.updateProjectionMatrix(); }
     stage.render(subject.copy(frame.position as THREE.Vector3), first);
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__ant = { run, walk, view, gait, world, ground, go: (x: number, z: number, y?: number) => { walk.place(vec(x, (y ?? ground.terrain(x, z)) + STANCE, z), walk.heading); last = next = now(); world.update(x, z, true); } };
     document.documentElement.dataset.frames = String(++frames);

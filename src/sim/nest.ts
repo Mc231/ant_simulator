@@ -103,6 +103,17 @@ export class Nest {
     return [...first, ...rest];
   }
 
+  /** Direction of the tunnel at a place, from its first room to its second; null in rooms and outside. */
+  along(p: Vec3): Vec3 | null {
+    for (const n of NODE_IDS) { const h = NODES[n].half, q = sub(p, this.at(n)); if (h && Math.hypot(q.x / h.x, q.y / h.y, q.z / h.z) < 1) return null; }
+    let best: Vec3 | null = null, least = Infinity;
+    for (const t of this.tunnels) for (let i = 0; i < PIECES; i++) {
+      const a = t.points[i], s = sub(t.points[i + 1], a), k = Math.min(1, Math.max(0, dot(sub(p, a), s) / dot(s, s))), d = len(sub(p, add(a, s, k))) - t.radius[i];
+      if (d < least) { least = d; best = scale(s, 1 / len(s)); }
+    }
+    return least < 0.1 ? best : null;
+  }
+
   inStore(p: Vec3): boolean { return len(sub(p, this.at('S'))) <= STORE_REACH; }
 }
 

@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { Save, type RunRecord } from './storage';
 const mem = (init: Record<string, string> = {}) => { const m = new Map(Object.entries(init)); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } }; };
 const wrap = (data: unknown, version = 1) => JSON.stringify({ version, data });
-const D = { quality: 'high', sensitivity: 1, invertY: false, volume: 70, reducedMotion: false };
+const D = { quality: 'high', sensitivity: 1, invertY: false, volume: 70, reducedMotion: false, autoCamera: true };
 const run = (n: number): RunRecord => ({ result: 'won', reason: null, durationS: n, firstPlayerDeliveryS: 40, playerDeliveries: 5, nestmateDeliveries: 25, avgFps: 60, low1Fps: 50, quality: 'high', renderWidth: 2560, renderHeight: 1440, ticksKilled: 2, ticksKilledWithHelp: 1, deaths: 3, deathsFirst600S: 1 });
 
 it('starts with the defaults and the system motion preference', () => { expect(new Save(mem()).settings).toEqual(D); expect(new Save(null, true).settings.reducedMotion).toBe(true); });

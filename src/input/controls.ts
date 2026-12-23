@@ -8,6 +8,7 @@ export class Controls {
   private wheel = 0;
   private dropped = false;
   private switched = false;
+  private toggled = false;
   private climbed = false;
   private called = false;
   private sprayed = false;
@@ -19,6 +20,7 @@ export class Controls {
       if (e.code === 'KeyC' && !e.repeat) this.climbed = true;
       if (e.code === 'KeyR' && !e.repeat) this.called = true;
       if (e.code === 'KeyX' && !e.repeat) this.sprayed = true;
+      if (e.code === 'KeyT' && !e.repeat) this.toggled = true;
       if (e.code === 'KeyV' && !e.repeat) this.switched = true;
       if (e.code === 'Space') e.preventDefault();
       this.keys.add(e.code);
@@ -46,6 +48,14 @@ export class Controls {
       sprint: !!this.down('ShiftLeft', 'ShiftRight'), bite: !!this.down('KeyE'), drop, scent: !!this.down('Space'), smell: !!this.down('KeyF'), climb, acid, alarm,
     };
   }
+
+  /** Left or right, for the automatic camera. */
+  get steer(): number { return this.down('KeyD', 'ArrowRight') - this.down('KeyA', 'ArrowLeft'); }
+
+  get ahead(): number { return this.down('KeyW', 'ArrowUp') - this.down('KeyS', 'ArrowDown'); }
+
+  /** Whether the key for the automatic camera was pressed since the last call. */
+  toggleAuto(): boolean { const t = this.toggled; this.toggled = false; return t; }
 
   /** Whether the view key was pressed since the last call. */
   switchView(): boolean { const s = this.switched; this.switched = false; return s; }
