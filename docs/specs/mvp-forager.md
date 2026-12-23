@@ -104,7 +104,7 @@ haul too → fill the food store before dusk.
 - **Scent field:** one `food` field on a 200 × 200 grid (1-unit cells), values clamped to 0–1.
   - Deposit: on entering a cell, and every 0.5 s while staying in it. Player +0.6, returning nestmate +0.15.
   - Per tick, dt = 1/30 s, after deposits: `c += 0.02 · dt · (sum of 4 neighbours − 4c)`, then `c *= 0.5^(dt/60)`. Edges are
-    zero-flux. Values below 1e-6 become 0 (housekeeping only). One player pass stays followable for about 60 s (diagonal)
+    zero-flux. Values below 1e-9 become 0 (housekeeping only; the 1e-6 first planned removed about 2% of an isolated deposit and broke A4). One player pass stays followable for about 60 s (diagonal)
     to 85 s (straight).
   - Reading: sensors and thresholds use bilinear interpolation between cell centres, except where a cell is named.
 - **Way home:** a static flow field, computed once at load, gives each free cell its walking distance to the nest around

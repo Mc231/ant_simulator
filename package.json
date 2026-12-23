@@ -6,19 +6,27 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run",
+    "test:coverage": "npm run test:long & npm run test:unit; unit=$?; wait $! && exit $unit",
+    "test:unit": "vitest run --coverage --exclude '**/*.long.test.ts'",
+    "test:long": "vitest run long.test"
   },
   "dependencies": {
     "meshoptimizer": "^1.3.0",
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
     "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.17.0",
     "three-mesh-bvh": "^0.10.1",
-    "typescript": "^7.1.2",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.77.0",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"
   }

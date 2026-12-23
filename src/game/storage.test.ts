@@ -1,0 +1,19 @@
+import { expect, it } from 'vitest';
+import { Save, type RunRecord } from './storage';
+const mem = (init: Record<string, string> = {}) => { const m = new Map(Object.entries(init)); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } }; };
+const wrap = (data: unknown, version = 1) => JSON.stringify({ version, data });
+const D = { quality: 'high', sensitivity: 1, invertY: false, volume: 70, reducedMotion: false };
+const run = (n: number): RunRecord => ({ result: 'won', reason: null, durationS: n, firstPlayerDeliveryS: 40, playerDeliveries: 5, nestmateDeliveries: 25, avgFps: 60, low1Fps: 50, quality: 'high', renderWidth: 2560, renderHeight: 1440 });
+
+it('starts with the defaults and the system motion preference', () => { expect(new Save(mem()).settings).toEqual(D); expect(new Save(null, true).settings.reducedMotion).toBe(true); });
+it('keeps settings between visits', () => { const m = mem(), s = { ...D, quality: 'low', volume: 0 } as const; new Save(m).settings = s; expect(new Save(m).settings).toEqual(s); });
+it('replaces only the fields that are wrong', () => { expect(new Save(mem({ 'ant.settings': wrap({ quality: 'ultra', sensitivity: 9, invertY: 'x', volume: 20 }) })).settings).toEqual({ ...D, volume: 20 }); });
+it.each(['{', '5', 'null', wrap({ volume: 3 }, 9), wrap([1])])('ignores unreadable data %s', (t) => { expect(new Save(mem({ 'ant.settings': t, 'ant.runs': t, 'ant.hints': t, 'ant.firstRun': t })).settings).toEqual(D); });
+it('goes on for the session when storage fails', () => {
+  const bad = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('full'); } }, s = new Save(bad);
+  expect(s.settings).toEqual(D); s.settings = { ...D, volume: 5, quality: 'low' }; expect(s.settings.volume).toBe(5);
+});
+it('keeps the last 20 runs', () => { const m = mem(), s = new Save(m); for (let i = 1; i <= 25; i++) s.addRun(run(i)); expect(new Save(m).runs.map((r) => r.durationS)).toEqual(Array.from({ length: 20 }, (_, i) => i + 6)); });
+it('repairs damaged records', () => { const s = new Save(mem({ 'ant.runs': wrap([{ result: 'lost', reason: 'dusk', firstPlayerDeliveryS: -1 }, 3, {}]) })); expect(s.runs).toHaveLength(2); expect(s.runs[0]).toMatchObject({ result: 'lost', reason: 'dusk', firstPlayerDeliveryS: null, avgFps: null }); expect(s.runs[1].result).toBe('abandoned'); });
+it('stores the first run apart from the others', () => { const m = mem(), s = new Save(m); expect(s.firstRun).toBeNull(); s.firstRun = run(1); s.addRun(run(2)); expect(new Save(m).firstRun?.durationS).toBe(1); });
+it('stores finished hints', () => { const m = mem(); new Save(m).hintsDone = ['move']; expect(new Save(m).hintsDone).toEqual(['move']); expect(new Save(mem()).hintsDone).toEqual([]); });
