@@ -94,7 +94,7 @@ Something large hunts near the seeds. The old scout has seen its shadow and nobo
 | s2.start.1 | Old Bark | You know how I drew the map in my head? From above. |
 | s2.start.2 | Old Bark | Climb three tall blades to the top. I will tell you which. |
 | s2.start.3 | Old Bark | Mind what else likes to sit up there. |
-| s2.top | Old Bark | (thought) That is one more corner of the world. |
+| s2.top | Old Bark (in your memory) | That is one more corner of the world. |
 | s2.wait | Old Bark | The view is better at the top. That is what tops are for. |
 | s2.done.1 | Old Bark | Now you see it as I do. Do not let it make you slow. |
 
