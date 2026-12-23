@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft for review |
+| Status | Reviewed three times; the answers to round 3 are not reviewed again. Waits for the owner |
 | Workflow phase | spec-review (see ~/.claude/skills/feature) |
 | Platform | Desktop Chrome with WebGPU, keyboard and mouse |
 | Language | English |
@@ -88,7 +88,7 @@ characters give the reason, and a boss ends the chapter. The chapter takes 20 to
 - She fights the nearest enemy on the ground within 5 of the player: 6 on soft parts, 1 on armour, once per 0.8 s. Health 60, +2 per second in the nest.
 - At 0 she says `nettle.down`, walks home without being a target, and is back beside the player 120 s later at 60. She never dies, is not one of the 60 and is no ant to take over.
 - `G` tells her to wait where she is, and again to come. Waiting, she does not reappear and fights only what comes within 1.5 of her. Being down comes before everything; afterwards she follows, even if she was waiting. The player's death changes nothing: she goes to the new ant, or keeps waiting.
-- Against Longshadow she counts as a nestmate for all damage, holds no leg, and bites the belly.
+- Against Longshadow the damage **she does** is that of a nestmate; what she suffers stands in the table of §7. She holds no leg, and bites the belly.
 
 ## 7. Longshadow, the boss
 
@@ -97,8 +97,8 @@ characters give the reason, and a boss ends the chapter. The chapter takes 20 to
 - **Body:** a point on the ground with a front direction. Two spheres: *belly*, centre 0.9 behind the point and 0.6 up, radius 0.7; *head*, centre 0.6 in front and 0.5 up, radius 0.5. Eight *leg places* on the ground on a circle of 2.0, every 45° beginning 22.5° beside the front.
   Player, Nettle and nestmates are pushed out of the spheres sideways, to 0.2 from their surface; legs do not block.
 - **Hitting it:** as in colony spec §5.2 and §5.3, but measured to the nearest point of each sphere; the nearer sphere is hit. Nestmates that hold bite from their leg place.
-- **March:** in M4, with at least 12 nestmates alive, talking to Old Bark calls 12 of them (idle first, then the nearest) and himself: state `marching`; they follow the player in a loose column at up to 7 units/s. Fewer: `m4.few`. After 240 s without a fight they go home as `lost`; he can be asked again.
-  There is one march at a time: while it lasts he says `m4.wait` and calls nobody. A marcher that dies is not replaced; an ant that the player takes over leaves the march, and the march goes on with it if no fight was on. After a win, a loss or the time limit every marcher becomes `lost` in the same tick and is free for other work when it is home. `R` before the fight does not touch marchers.
+- **March:** in M4, with at least 12 nestmates alive, talking to Old Bark calls 12 of them (idle first, then the nearest) and himself: state `marching`; they follow the player in a loose column at up to 7 units/s. Fewer: `m4.few`. After 240 s without a fight they go home; he can be asked again.
+  There is one march at a time: while it lasts he says `m4.wait` and calls nobody. A marcher that dies is not replaced; an ant that the player takes over leaves the march, and the march goes on with it if no fight was on. After a win, a loss or the time limit every marcher changes in the same tick to a new state `homing`: it walks straight to the entrance at its normal speed, follows no scent, takes no food, answers no call of `R` or Old Bark, and becomes `idle` within 4 of the entrance. Nettle follows the player again. `R` before the fight does not touch marchers.
 - **The fight starts** when M4 is active and the player is within 10 of the hollow, with or without marchers.
 
 | Order | State | What it does | Leaves to |
@@ -112,9 +112,9 @@ characters give the reason, and a boss ends the chapter. The chapter takes 20 to
 | 6 | dead | From any state. Legs curl; a source of 30 meat that does not refill | — |
 
 - **Damage to it:** while **held**: player 8 per bite on either sphere, nestmate, Nettle and Old Bark 1 per second each. Otherwise its belly is pressed to the ground: player 1, all others 0. Acid 12 at any time; on the head it also breaks off `lifting` and stops it turning for 2 s.
-- **It recovers** 5 per second when it has not been held for 20 s. One ant alone does at most 3.2 per second (a bite of 1 every 14 ticks, acid 12 every 12 s), so it cannot win, however long it lasts.
+- **It recovers** 5 per second, up to 600, whenever it is not held and the last hold ended at least 20 s ago; before the first hold of a fight it recovers from the start. One ant alone does at most 3.2 per second (a bite of 1 every 14 ticks, acid 12 every 12 s; the three sprays in stock add 36 once), so it cannot win, however long it lasts.
 - **Marchers** in the fight run to the nearest free leg place, by index, and stay there. The others wait 4 away, beside or behind it, not in front, do no damage, and the lowest index takes the place of a holder that dies or is thrown off. During the pause between holds all keep 4 away. An ant holds only when it stands within 0.5 of its place. `R` once per 15 s shortens a running pause to 3 s from its start and sends them back. It works though it is above ground; it calls nobody else.
-- **Ends without a win:** the player is dead, in the nest, or more than 25 from the hollow for 5 s. Survivors, Old Bark and Nettle leave as they would after an alarm, the boss walks back, sleeps and is at 600 again. M4 stays active, saving works again, and `m4.lost` is said at the next talk.
+- **Ends without a win:** the player is dead, in the nest, or more than 25 from the hollow for 5 s. Survivors and Old Bark go home, the boss walks back, sleeps and is at 600 again. M4 stays active, saving works again, and `m4.lost` is said at the next talk.
 - **Old Bark** fights as a nestmate with 60 health and cannot die: at 0 he sits down until the end of the fight. After it he walks home; until he is there, he can be talked to where he is.
 - Its health shows as a bar with its name at the top centre while the fight is on.
 
@@ -125,10 +125,10 @@ After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, a
 ## 9. Screens, saving, figures
 
 ### 9.1 Screens
-- **Start screen:** name of the game, **Continue** (only with a readable save; shows quest, ants and playing time), **New colony**, **Settings**, keys. New colony with a save present asks "This replaces your colony of 23 ants" → **Replace** / **Cancel**, Cancel focused.
+- **Start screen:** name of the game, **Continue** (when a game stands in memory, otherwise only with a readable save; shows quest, ants and playing time), **New colony**, **Settings**, keys. New colony with a save present asks "This replaces your colony of 23 ants" → **Replace** / **Cancel**, Cancel focused.
 - While the start screen, the question, settings or the chapter page is open: the simulation stands still, the mouse is released, held keys are cleared, and keys go only to the page (`Tab`, arrows, `Enter`, `Esc` = Cancel or back). In play `Tab` changes the tracked quest and does not move the focus.
   **Where pages lead:** Settings and the question return to the page they were opened from. **Keep playing** and `Esc` on the chapter page return to play. `Esc` in play opens the start screen over the standing game, which stays in memory; there **Continue** (or `Esc`) goes on with exactly that game, also in the middle of a fight, and loads nothing.
-  Only after opening the page anew does Continue load the save. On the first start screen `Esc` does nothing. Closing the page during a fight loses what happened since the fight began; the start screen says so then: "In a fight the colony is not saved".
+  Only after opening the page anew does Continue load the save. On the first start screen `Esc` does nothing. Closing the page during a fight loses what happened since the last successful save, normally the one at the start of the fight; the start screen says so then: "In a fight the colony is not saved".
   In play the automatic camera needs no mouse, so a refused mouse lock changes nothing: "Click to look with the mouse".
 - **Start screen** from the chapter page or from `Esc` in play saves first, where saving is allowed.
 - First-run hint after New colony: "Your queen wants to speak to you. Follow the star" until the first talk.
@@ -146,13 +146,13 @@ After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, a
 - Text contrast at least 4.5:1, size at least 20 px; nothing is told by colour alone. Dialogue and messages are also written to a polite live region. With reduced motion: no pulsing marks, no shaking of the picture when it lands or drums, crumbs do not fly.
 
 ### 9.2 Save
-- Key `ant.save`, `{ version: 1, data }`, one place. Written at every change of a quest state or step, at every birth and death, every 30 s, and when the page is hidden. **Not** while a boss fight is on, the player is dying, or before the first tick.
+- Key `ant.save`, `{ version: 1, data }`, one place. Written at every change of a quest state or step, at every birth and death, every 30 s, when the page is hidden, and in the last tick before a boss fight starts. **Not** while a boss fight is on, the player is dying, or before the first tick.
 
 | Field | Range, whole numbers unless said | When missing or of the wrong type |
 |---|---|---|
 | `seed` | 0 to 2³² − 1 | 1 |
 | `playS`, `gapS`, `longestGapS` | 0 to 10⁷, decimals allowed | 0 |
-| `store` | list of `fruit`, `seed`, `meat`, at most 5000; unknown entries left out | empty |
+| `store` | `{ fruit, seed, meat, pile }`: counts from 0 to 2⁵³ − 1; `pile`: kinds of the first 60 units in their order, unknown entries left out | 0; `pile` built from the counts |
 | `nestmates` | 0 to 60 | reject |
 | `brood` | list of `{ age }`, 0 to 100 s, oldest first | empty |
 | `eggTimer`, `energy`, `health` | 0–30; 0–100; 20–100, decimals allowed | 0; 100; 100 |
@@ -160,14 +160,16 @@ After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, a
 | `m1Units`, `loads`, `s2` | 0–5; dumped 0–12; three yes or no | 0; 0; no |
 | `s1Step`, `s1TickDead` | `searching`, `freed`, `home`; yes or no | `searching`; no |
 | `sources` | per F1 to F3 `{ left, empty }`: 0 to its units; ticks since empty, 0 to 3600 | full |
+| `end` | null, or the frozen figures of §9.3: `playS`, `longestGapS`, `sideDone`, `births`, `deaths` | null; with M4 `done`: the present figures |
 | `counters` | births, deaths, player and nestmate deliveries, ticks killed, with help, `chapterSeen` | 0, no |
 
+- **Store:** the counts decide; `pile` only says how the visible heap is laid. After loading, the units beyond it follow in the order fruit, seed, meat; a `pile` that has more of a kind than its count loses the surplus from its end, and a short one is filled up in that order. `Store` keeps counts and pile instead of one long list, so it has no limit.
 - **Worked out, not saved,** so that it cannot contradict: `digStage` from `loads`; brood places from M2; helpers per alarm from M3; map reach from S2; Nettle as companion from S1; the boss being dead from M4 `ready` or `done`.
-- **Repair,** in this order, after bringing numbers into range: main quests: after the first that is not `done`, all later ones are `closed`; a quest that should be open by §5 and is `closed` becomes `open`; M2 `ready` or `done` sets `loads` to 12; a quest that is **`active`** and whose goal is reached becomes `ready`, a quest that is `done` always stays `done`; S1 `ready` or `done` sets `s1Step` to `home`, and `freed` or `home` sets `s1TickDead` to yes;
-  S1 not yet `active` sets `s1Step` to `searching` and `s1TickDead` to no;
+- **Repair,** in this order, after bringing numbers into range: main quests: after the first that is not `done`, all later ones are `closed`, **even if they were `done`** (this rule comes before all others); a quest that should be open by §5 and is `closed` becomes `open`; M2 `ready` or `done` sets `loads` to 12; a quest that is **`active`** and whose goal is reached becomes `ready`, one that is `done` after the first rule stays `done`; S1 `ready` or `done` sets `s1Step` to `home`, and `freed` or `home` sets `s1TickDead` to yes;
+  S1 not yet `active` sets `s1Step` to `searching` and keeps `s1TickDead`: her tick can be killed before the quest, and stays dead;
   brood beyond the places or beyond 60 with the nestmates is cut, youngest first.
   Repairing a repaired save changes nothing. Rewards are never given by loading: those that last are worked out from the states, and M1's 3 free eggs are laid only in the tick in which M1 turns `done`.
-- **Reject** only: text that is no JSON, not this version, `data` no object, or `nestmates` missing. A save is written only while the player lives, so 0 nestmates and no brood is a valid colony of one ant.
+- **Reject** only: text that is no JSON, not this version, `data` no object, or `nestmates` missing or not a number. A number out of range is brought into range, a fraction rounded down. A save is written only while the player lives, so 0 nestmates and no brood is a valid colony of one ant.
 - **Loading:** the player starts in G; a third of the nestmates (rounded down) searching at radius 8, the rest idle, **all at full health**; Nettle by `s1Step`: `searching` at her place by the stone, with her tick unless `s1TickDead`; `freed` beside Old Bark, and the step becomes `home` in the first tick (she found the way while you slept); S1 `ready`: beside Old Bark; S1 `done`: beside the player at 60; ticks placed anew; carcasses, dropped pieces and scent are gone; soil that was not dumped is in the wall again; the hit timers and the alarm wait are 0; an open dialogue starts again.
   The random numbers continue from `seed` + `playS` in ticks. From there the game is deterministic.
 - **A rejected save** is first copied to `ant.save.broken`, or to `ant.save.broken2` if the first exists (the second may be overwritten). Only when the copy was written may `ant.save` be replaced. If no copy can be written, the start screen says so and New colony asks "The old save cannot be kept. Start anyway?". Text otherwise: "The saved colony could not be read. A copy was kept".
@@ -177,14 +179,14 @@ After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, a
 
 ### 9.3 Figures
 - **Progress** is: a quest changes its state, its count or its step, or an ant is born. `gapS` runs in playing time since the last progress and is saved; `longestGapS` is the largest value it has reached, including the one that is running. Pages and hidden tabs do not count as playing time.
-- `ant.chapter`: `{ version: 1, data: { chapterDone, playS, longestGapS, sideDone, births, deaths } }`, written with every save. When M4 becomes `done`, `chapterDone` turns true and the values are frozen; keeping on playing does not change them. New colony starts it again. Nothing leaves the computer.
+- `ant.chapter`: `{ version: 1, data: { chapterDone, playS, longestGapS, sideDone, births, deaths } }`, a copy for reading only, written after every successful save **from that save** and never read by the game. When M4 becomes `done`, the values are frozen into `end` of `ant.save` in the same write; `chapterDone` is true exactly when `end` is there; keeping on playing does not change them. New colony starts it again. Nothing leaves the computer.
 
 ## 10. Architecture
 
 | Path | New or changed |
 |---|---|
 | `src/sim/brood.ts` | Queen, eggs, stages, places |
-| `src/sim/nestmates.ts` | 60 places, `unborn`, `marching`, digging helpers |
+| `src/sim/nestmates.ts` | 60 places, `unborn`, `marching`, `homing`, digging helpers |
 | `src/sim/nest.ts`, `nest-mesh.ts` | `digStage` |
 | `src/sim/dig.ts` | Loads, dumping, helpers |
 | `src/sim/spider.ts` | The boss |
@@ -223,12 +225,12 @@ Each slice is tested, committed and playable.
 | Q6 | Quest states, goals, openings, rewards, tracking (§5) | unit `quests.test.ts` |
 | Q7 | S1 and S2: places free of obstacles, the extra tick, following, three blades for seeds 1 to 20 | unit `quests.test.ts` |
 | Q8 | Nettle: following, fighting, down and back, wait, never counted or taken over (§6) | unit `companion.test.ts` |
-| Q9 | Boss: every row of the table, damage by side and state, holding, acid in the face, leap, losing, asleep before M4, march with 11 and 12 (§7); all 12 marchers: 8 places, 4 waiting, replacement; no target during and before a leap; asking twice, cleaning up after win, loss and time limit | unit `spider.test.ts` |
-| Q10 | Three scripts for seeds 1 to 10, with real movement. *Together*: 12 marchers, bites the belly while it is held, moves out of its front otherwise, `R` when it can: wins in 45 to 180 s, at least 6 marchers live. *Circling*: alone, always behind it, bites and sprays when it can: boss at 550 or more at every moment after the first 30 s, up to 600 s or death, with health and energy kept full by the test. *Careless*: 12 marchers, player stands in front: player dies | unit `spider.long.test.ts` |
-| Q11 | Round trip in every state and step of every quest and for each source full, half and empty; every range, default, repair and rejection of §9.2; both copies, failed copy, failed write; no save in a fight and again after it; loading a finished chain twice changes nothing and gives no reward twice; a colony of one ant; every step of S1; figures of §9.3 across a reload and after the end | unit `save.test.ts` |
+| Q9 | Boss: every row of the table, damage by side and state, holding, acid in the face, leap, losing, asleep before M4, march with 11 and 12 (§7); all 12 marchers: 8 places, 4 waiting, replacement; no target during and before a leap; asking twice, `homing` with scent and `R` on the way, cleaning up after win, loss and time limit | unit `spider.test.ts` |
+| Q10 | Three scripts for seeds 1 to 10, with real movement. *Together*: 12 marchers, bites the belly while it is held, moves out of its front otherwise, `R` when it can: wins in 45 to 180 s, at least 6 marchers live. *Circling*: alone, always behind it, bites and sprays when it can: boss at 540 or more at every moment, for 600 s, with health and energy kept full by the test. *Careless*: 12 marchers, player stands in front: player dies | unit `spider.long.test.ts` |
+| Q11 | Round trip in every state and step of every quest and for each source full, half and empty; every range, default, repair and rejection of §9.2; both copies, failed copy, failed write; no save in a fight and again after it; loading a finished chain twice changes nothing and gives no reward twice; a colony of one ant; every step of S1; her tick killed before the quest; `nestmates` as text; M1 active with M2 and M3 done; a store of 6000; frozen figures after playing on, and with a failed write between the two keys; the save at the start of a fight; figures of §9.3 across a reload and after the end | unit `save.test.ts` |
 | Q12 | A script finishes the main quests in 600 to 1800 simulated seconds for seeds 1 to 3, through the inputs of the session only: fetches from F1 and F2 laying scent, eats at energy 30, then digs with `R`, then meat from F3, marches and fights as in Q10 *Together*. Budget it must meet: from 13 ants to 20 are 7 births, 3 free, 4 paid = 4 meat and 8 fruit or seed, 2 in reserve, about 1 meal per 170 s, plus 3 for every ant lost. Same inputs, same state | unit `chapter.long.test.ts` |
 | Q13 | Real keys: new colony → talk to Orsa → deliver 5 → eggs are seen → reload → Continue shows the same colony | E2E `chapter.spec.ts` |
-| Q14 | Real keys with test hooks: dig one load, dump it; free Nettle; fight won; chapter page; keep playing; replace dialog by keyboard; walking to Orsa with real keys and finishing her lines; retreat from the fight into the nest, after which a save is written; `Esc` in play and in a fight, Continue from memory, settings and cancelling back to the start screen | E2E `chapter.spec.ts` |
+| Q14 | Real keys with test hooks: dig one load, dump it; free Nettle; fight won; chapter page; keep playing; replace dialog by keyboard; walking to Orsa with real keys and finishing her lines; retreat from the fight into the nest, after which a save is written; `Esc` in play and in a fight, Continue from memory also with blocked storage, settings and cancelling back to the start screen | E2E `chapter.spec.ts` |
 | Q15 | Frame rate of §1 at 30 ants outside and in the nest, and in the fight with 12 marchers | E2E `chapter-perf.spec.ts` |
 | Q16 | Fixed views match approved pictures: Orsa, Tilly with brood, Old Bark, Nettle, D before and after, the boss lifting and held, dialogue, start screen, chapter page; the same pictures give the contrast; live region, focus order and reduced motion are checked in the same file | E2E `chapter-visual.spec.ts` |
 
@@ -248,3 +250,4 @@ Coverage at least 90% of lines and branches per file in `src/sim` and `src/game`
 |---|---|---|---|---|---|
 | spec | 1 | codex | 10 / 10 / 1 | blocked, all answered | [r1](reviews/chapter-1/spec-r1.md) |
 | spec | 2 | codex | 3 / 6 / 0 | blocked, all answered | [r2](reviews/chapter-1/spec-r2.md) |
+| spec | 3 | codex | 3 / 6 / 0 | blocked; none disputed, all answered; to the owner | [r3](reviews/chapter-1/spec-r3.md) |
