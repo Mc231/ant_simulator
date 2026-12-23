@@ -1,0 +1,80 @@
+# Roadmap
+
+The one list of everything we build, plan or might build. Order = priority. How to use it: see the end.
+
+## Now (one thing at a time)
+
+| Id | What | State | Spec |
+|---|---|---|---|
+| F-01 | Forest runs faster, no stutter | being built | [chapter-1](specs/chapter-1.md) §11, slice 0 |
+
+## Next: chapter 1, "The Hungry Queen" (approved)
+
+| Id | What | You get | Spec |
+|---|---|---|---|
+| F-02 | The nest lives: queen, nurse, eggs, young; the colony grows | Pictures to look at | chapter-1 §3 |
+| F-03 | Saving and a simple start screen | Close the game and go on later | chapter-1 §9 |
+| F-04 | Talking and quests: Old Bark, "A Hungry Queen", "The High View" | First quests | chapter-1 §5 |
+| F-05 | Digging: "Room to Grow" | A second nursery | chapter-1 §4 |
+| F-06 | "Meat for the Young", Nettle as companion | **You play up to here** | chapter-1 §5, §6 |
+| F-07 | Longshadow, the spider; end of the chapter | Pictures first, then the fight | chapter-1 §7, §8 |
+| F-08 | Designed screens, tests with real keys, code review, play-test | Chapter 1 finished | chapter-1 §11, §12 |
+
+## Later (wanted, no approved spec yet)
+
+| Id | What | Note |
+|---|---|---|
+| F-09 | Racing as a separate mode | Draft on hold: [racing](specs/racing.md) |
+| F-10 | Sound and music | The game is silent now |
+| F-11 | Mobile: touch controls, lighter picture, smaller files | [architecture](architecture.md), "Porting" |
+| F-12 | Close the gaps between rules and graphics | [architecture](architecture.md), "Known gaps". Before F-11 |
+| F-13 | Chapter 2 | Decide after playing chapter 1 |
+
+## Ideas (parking list: nothing here is promised)
+
+| Id | Idea | From |
+|---|---|---|
+| I-01 | Rival ant colony, their queen as a boss | chat, 2026-12-23 |
+| I-02 | Ground beetle as a boss | chat, 2026-12-23 |
+| I-03 | A beetle who trades | chat, 2026-12-23 |
+| I-04 | A rival challenges you to a race as a side quest; winning unlocks the track | chat, 2026-12-23 |
+| I-05 | Race with ants you raised yourself | chat, 2026-12-23 |
+| I-06 | More kinds of rooms to dig | chat, 2026-12-23 |
+
+## Small things and faults
+
+| Id | What | Weight |
+|---|---|---|
+| B-01 | Loading takes 4 to 5 seconds | medium |
+| B-02 | Files are 185 MB; goal 120 MB | medium, needed for F-11 |
+| B-03 | Scent signs and the guiding line on `F` do not work in the nest yet | medium |
+| B-04 | View rolls a lot when walking over stones with the automatic camera | small |
+| B-05 | Code of the nest and the fighting has had no independent review yet | medium, in F-08 at the latest |
+
+## Done
+
+| What | When |
+|---|---|
+| Forest, walking on everything, first person | 2026-12-23 |
+| Bringing food home, scent trails, helper ants | 2026-12-23 |
+| Climbing grass | 2026-12-23 |
+| Nest to walk in, health, death and going on as a sister | 2026-12-23 |
+| Mini map | 2026-12-23 |
+| Ticks, biting, acid, calling for help | 2026-12-23 |
+| Automatic camera | 2026-12-23 |
+
+## How to use it
+
+Just say it in the chat; Claude keeps the file.
+
+| You say | What happens |
+|---|---|
+| "idea: ants can swim" | It goes to **Ideas**. Current work is not interrupted |
+| "bug: the ant got stuck on a stone" | It goes to **Small things and faults** |
+| "what's next?" or "status" | Short answer from this file |
+| "move sound before saving" | The order changes |
+| "plan F-10" | A specification is written for your approval |
+| "start F-02" | A subagent builds it, if its spec is approved |
+| "drop I-03" | It is taken off the list |
+
+An idea takes this way: **Ideas → Later → spec, approved by you → Next → Now → Done.** For ideas where nobody knows yet whether they are fun, a rough version to play comes before the spec.

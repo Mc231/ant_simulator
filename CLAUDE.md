@@ -20,6 +20,16 @@ Racing is a separate mode for later. Desktop Chrome first, mobile or another eng
 6. **Speed is a feature.** Measure before and after every change that draws something new. Goal: 60 frames per second at 2560×1440.
 7. **Documents stay true.** A new system, interface or dependency goes into `docs/architecture.md` in the same commit; a decision that is hard to undo into `docs/decisions.md`; a new asset with its licence into `ASSETS.md`.
 
+## What we build and in which order
+
+`docs/vision.md` says what the game is; **`docs/roadmap.md` is the one list of features, ideas and faults.** Read it at the start of every session and when the owner asks what is next.
+
+- The owner says "idea: ..." or "bug: ...": add it to the list with the next free id, say so in one line, and go on with the current work.
+- Work comes from **Now** and **Next**, from the top. Nothing is built that is not on the list. Something new only goes first when the owner says so.
+- Hold new ideas against the vision, and say so if one does not fit.
+- A finished feature moves to **Done** in the same commit; the next one moves up to **Now**.
+- When it is not known whether an idea is fun, build a rough version to play first, then write the spec.
+
 ## How we work: main session and subagents
 
 **All tasks follow the orchestrator pattern (owner's rule):** the main session passes each task to a subagent, which implements it in a fresh context.
@@ -43,4 +53,4 @@ Units: 1 unit = 1 cm. Work is committed step by step; nothing is pushed or publi
 
 ## Where things are
 
-`docs/architecture.md` how it is built and how to port it · `docs/decisions.md` why it is so · `docs/specs/` features · `docs/story/` characters and lines · `tools/blender/` scripts that make the models
+`docs/vision.md` what the game is · `docs/roadmap.md` what is next, ideas, faults · `docs/architecture.md` how it is built and how to port it · `docs/decisions.md` why it is so · `docs/specs/` features · `docs/story/` characters and lines · `tools/blender/` scripts that make the models
