@@ -13,13 +13,13 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | Id | What | You get | Spec |
 |---|---|---|---|
 | F-02 | The nest lives: queen, nurse, eggs, young; the colony grows | Pictures to look at | chapter-1 §3 |
-| F-03 | Saving and a simple start screen | Close the game and go on later | chapter-1 §9 |
+| F-03 | Saving and the main menu in a simple form: Continue, New colony, Settings, keys | Close the game and go on later | chapter-1 §9 |
 | F-04 | Talking and quests: Old Bark, "A Hungry Queen", "The High View" | First quests | chapter-1 §5 |
 | F-05 | Digging: "Room to Grow" | A second nursery | chapter-1 §4 |
 | F-06 | "Meat for the Young", Nettle as companion | Playable up to here | chapter-1 §5, §6 |
 | F-10 | Sound and music: steps, wind, nest, fights | The forest can be heard | to be written |
 | F-07 | Longshadow, the spider; end of the chapter | Pictures first, then the fight | chapter-1 §7, §8 |
-| F-08 | Designed screens, tests with real keys, code review, play-test | Chapter 1 finished | chapter-1 §11, §12 |
+| F-08 | Designed screens, among them the main menu (I-07), tests with real keys, code review, play-test | Chapter 1 finished | chapter-1 §11, §12 |
 
 ## For the owner to test (no hurry; work goes on)
 
@@ -48,6 +48,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | I-04 | A rival challenges you to a race as a side quest; winning unlocks the track | chat, 2026-12-23 |
 | I-05 | Race with ants you raised yourself | chat, 2026-12-23 |
 | I-06 | More kinds of rooms to dig | chat, 2026-12-23 |
+| I-07 | Main menu with the living forest or nest behind it; Continue, New colony, Settings, later Racing and sound volume | owner, 2026-12-23. Simple form in F-03, full look in F-08 |
 
 ## Small things and faults
 
