@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { attribute, float, hash, instanceIndex, mix, normalMap, positionLocal, positionWorld, smoothstep as sstep, texture, uv, vec3 } from 'three/tsl';
+import { attribute, float, hash, instanceIndex, mix, normalMap, positionGeometry, positionLocal, positionWorld, smoothstep as sstep, texture, uv, vec3 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Surface } from './ground';
 import { micro } from './micro';
@@ -12,10 +12,10 @@ const solid = (o: THREE.Mesh) => { o.castShadow = o.receiveShadow = true; return
 
 /** Juicy flesh: shared by the berry's bitten side and the pieces ants carry. */
 function flesh(): THREE.MeshSSSNodeMaterial {
-  const m = new THREE.MeshSSSNodeMaterial({ roughness: 0.28 });
+  const m = new THREE.MeshSSSNodeMaterial({ roughness: 0.38 });
   const p: N = positionLocal;
-  m.colorNode = mix(vec3(0.30, 0.018, 0.018), vec3(0.46, 0.10, 0.05), micro(p, 9).g);
-  m.normalNode = reliefNormal(micro(p, 11).g.mul(0.016).add(micro(p, 6).b.mul(0.010)));
+  m.colorNode = mix(vec3(0.13, 0.006, 0.010), vec3(0.30, 0.045, 0.028), micro(p, 9).g.mul(0.6).add(micro(p, 23).r.mul(0.5)).clamp(0, 1));
+  m.normalNode = reliefNormal(micro(p, 11).g.mul(0.020).add(micro(p, 6).b.mul(0.012)).add(micro(p, 26).r.mul(0.006)));
   m.thicknessColorNode = vec3(0.55, 0.03, 0.015) as N;
   m.thicknessScaleNode = float(0.5) as N; m.thicknessPowerNode = float(3) as N; m.thicknessAmbientNode = float(0.012) as N;
   m.thicknessDistortionNode = float(0.3) as N; m.thicknessAttenuationNode = float(1) as N;
@@ -86,6 +86,23 @@ export function berry(s: Surface, x: number, z: number, eaten: number): THREE.Gr
   return root;
 }
 
+export type FoodKind = 'fruit' | 'seed' | 'meat';
+
+/** What an ant carries away from each kind of food. */
+export function carried(kind: FoodKind): THREE.Mesh {
+  if (kind === 'fruit') return foodPiece();
+  if (kind === 'seed') {
+    const one = seeds({ height: () => 0, normal: () => UP }, 0, 0, 1), g = one.geometry.clone();
+    g.rotateZ(Math.PI / 2); g.scale(0.62, 0.62, 0.62);
+    return solid(new THREE.Mesh(g, one.material));
+  }
+  const m = foodPiece(0.1), dry = new THREE.MeshPhysicalNodeMaterial(), p: N = positionLocal;
+  dry.colorNode = mix(vec3(0.34, 0.24, 0.13), vec3(0.12, 0.055, 0.025), micro(p, 12).g);
+  dry.normalNode = reliefNormal(micro(p, 16).g.mul(0.018)); dry.roughnessNode = float(0.5);
+  m.material = dry;
+  return m;
+}
+
 export function seeds(s: Surface, x: number, z: number, count: number): THREE.InstancedMesh {
   const g = new THREE.SphereGeometry(0.17, 40, 28), a = g.attributes.position;
   for (let i = 0; i < a.count; i++) { const y = a.getY(i) / 0.17, k = 1 - 0.30 * Math.max(0, y) ** 1.5 + 0.16 * Math.exp(-((y - 0.9) ** 2) / 0.012); a.setXYZ(i, a.getX(i) * k * 0.72, a.getY(i) * 1.55, a.getZ(i) * k * 0.55); }
@@ -120,9 +137,12 @@ export async function beetle(at: THREE.Vector3, normal: THREE.Vector3, yaw: numb
 /** Thatch around the nest entrance. */
 export function thatch(s: Surface, x: number, z: number): THREE.InstancedMesh {
   const g = strand(0.019, 0.012, 0.13, 8, 14, (t) => Math.min(1, 9 * t + 0.6) * Math.min(1, (1 - t) * 9 + 0.35));
-  const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.62 });
+  const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.78 });
+  // Dry needles are grooved along their length and flaking.
+  const grain: N = (positionGeometry as N).mul(vec3(45, 0.12, 45));
+  m.normalNode = reliefNormal(micro(grain, 9).g.mul(0.006).add(micro(grain, 21).r.mul(0.002)));
   const tone: N = hash(instanceIndex as N), age: N = hash((instanceIndex as N).add(50));
-  m.colorNode = mix(mix(vec3(0.045, 0.022, 0.012), vec3(0.20, 0.092, 0.034), tone), vec3(0.17, 0.145, 0.115), age.pow(4)).mul(sstep(0.0, 0.10, (uv() as N).y).mul(0.65).add(0.35)).mul(micro((positionLocal as N).mul(vec3(6, 0.6, 6)), 9).g.mul(0.7).add(0.65));
+  m.colorNode = mix(mix(vec3(0.045, 0.022, 0.012), vec3(0.20, 0.092, 0.034), tone), vec3(0.17, 0.145, 0.115), age.pow(4)).mul(sstep(0.0, 0.10, (uv() as N).y).mul(0.65).add(0.35)).mul(micro((positionGeometry as N).mul(vec3(6, 0.6, 6)), 9).g.mul(0.7).add(0.65));
   const r = rng(21), ms: THREE.Matrix4[] = [];
   for (let i = 0; i < 4600; i++) {
     const d = 0.62 + 3.6 * r() ** 1.2, an = r() * 6.283, px = x + Math.cos(an) * d, pz = z + Math.sin(an) * d, L = 0.6 + r() * 1.5;

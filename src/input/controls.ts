@@ -1,4 +1,4 @@
-export interface Intent { right: number; ahead: number; sprint: boolean; bite: boolean; drop: boolean; scent: boolean }
+export interface Intent { right: number; ahead: number; sprint: boolean; bite: boolean; drop: boolean; scent: boolean; smell: boolean }
 
 /** Keyboard and mouse. The mouse steers the camera once the picture has been clicked. */
 export class Controls {
@@ -13,6 +13,7 @@ export class Controls {
     addEventListener('keydown', (e) => {
       if (e.code === 'KeyQ' && !e.repeat) this.dropped = true;
       if (e.code === 'KeyV' && !e.repeat) this.switched = true;
+      if (e.code === 'Space') e.preventDefault();
       this.keys.add(e.code);
     });
     addEventListener('keyup', (e) => { this.keys.delete(e.code); });
@@ -32,7 +33,7 @@ export class Controls {
     this.dropped = false;
     return {
       right: this.down('KeyD', 'ArrowRight') - this.down('KeyA', 'ArrowLeft'), ahead: this.down('KeyW', 'ArrowUp') - this.down('KeyS', 'ArrowDown'),
-      sprint: !!this.down('ShiftLeft', 'ShiftRight'), bite: !!this.down('KeyE'), drop, scent: !!this.down('KeyF'),
+      sprint: !!this.down('ShiftLeft', 'ShiftRight'), bite: !!this.down('KeyE'), drop, scent: !!this.down('Space'), smell: !!this.down('KeyF'),
     };
   }
 

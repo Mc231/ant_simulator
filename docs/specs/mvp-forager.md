@@ -53,6 +53,10 @@ haul too → fill the food store before dusk.
 | F2 | seed cluster | 55 | 14 |
 | F3 | dead beetle, on top of the fallen branch | 80 | 20 |
 
+- *As built:* ground detail and litter exist only around the ant and follow it, always with the same content in the same
+  place. The nest entrance cannot be entered; the ant walks round its edge. Nestmates are posed on the processor and drawn as
+  instances of the ant's parts, with about 42k triangles near the player and 7k further away; the player's ant has about 304k.
+  One sun shadow map follows the ant instead of cascades.
 - Sun moves from afternoon to dusk over the 600 s: elevation falls linearly from 35° to 3°, colour temperature from
   5200 K to 2600 K. Colour temperature and shadow length follow it; the remaining
   time can be read from the light as well as from the HUD.
@@ -60,6 +64,9 @@ haul too → fill the food store before dusk.
 ## 4. Player ant
 
 ### 4.1 Movement
+- **Views (owner, 2026-12-23):** the main view is first person, through the ant's eyes; `V` switches to the view from behind
+  and back. In first person the body always faces where the player looks, W/S/A/D also walk backwards and sideways, and the
+  wheel does nothing. The rest of this section describes the view from behind; surfaces, speeds and falling are the same.
 - WASD gives a direction relative to the camera; opposite keys cancel and diagonals are normalised. The body turns
   towards the direction at up to 360°/s and the ant always walks head first, so S turns it round. Shift sprints.
   Mouse orbits the camera; the wheel zooms.
@@ -163,7 +170,9 @@ haul too → fill the food store before dusk.
 
 - *As built:* plants between the camera and the ant fade out in a circle around it, and with less than 1.6 units of room the
   camera rises instead of moving into the ant.
-- **Camera:** macro lens feel. Distance 2–8 units (default 3.5), vertical field of view 35°, never inside geometry.
+- **Camera, first person (main):** eyes 0.2 ahead of and 0.13 above the body centre, antennae in view, 68° vertical field of
+  view, looking up and down to about 70°, never inside geometry. Near things are sharp; only the far background softens.
+- **Camera, from behind (V):** macro lens feel. Distance 2–8 units (default 3.5), vertical field of view 35°, never inside geometry.
   Physically plausible depth of field focused on the ant, with the background strongly blurred.
 - **Rendering:** three.js `WebGPURenderer` and TSL. HDR forest environment light, one sun with cascaded shadows, ambient
   occlusion, temporal anti-aliasing, subtle bloom, filmic tone mapping. Light passes through leaves and grass.
@@ -269,6 +278,8 @@ worlds, saving mid-run, gamepad, mobile, other browsers, online features.
 1. No enemies in the MVP: dusk and energy are the pressure. A predator is the first candidate afterwards.
 2. The automated coverage gate applies to game logic only; graphics are checked by screenshots and frame-rate tests.
 3. A local git repository is used, with a commit per slice. Nothing is pushed without the owner's go-ahead.
+4. First person is the main view and V switches to the view from behind. The screens and in-play pictures of the design are
+   redone for first person and reviewed again before the HUD slice.
 
 ## 15. Definition of Done
 

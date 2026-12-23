@@ -1,11 +1,12 @@
 import * as THREE from 'three/webgpu';
-import { builtinAOContext, mix, mrt, normalView, pass, perspectiveDepthToViewZ, renderOutput, screenUV, uniform, vec3, velocity, vec4 } from 'three/tsl';
+import { builtinAOContext, cameraProjectionMatrixInverse, cameraWorldMatrix, getViewPosition, mix, mrt, normalView, pass, perspectiveDepthToViewZ, renderOutput, screenUV, smoothstep, texture, time, uniform, vec3, velocity, vec4 } from 'three/tsl';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { lensBlur } from './lens';
+import { micro } from './micro';
 import { clearing, type N } from './tsl-util';
 
 /** Colour of a black body at the given temperature, 1000-6600 K (Tanner Helland's fit). */
@@ -18,14 +19,19 @@ export interface Stage {
   renderer: THREE.WebGPURenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera;
   /** Keeps the subject sharp and the shadows centred on it, then draws the frame. */
   render(subject: THREE.Vector3, firstPerson?: boolean): void;
+  /** Time of day: sun height in degrees, colour temperature, and 0 to 1 from afternoon to dusk. */
+  daylight(elevation: number, kelvin: number, progress: number): void;
   /** Call when the scene is complete; the returned function ends the warm-up after a few frames. */
   warm(): () => void;
   /** Runs the frames. With `?gpu` in the address it also measures their true cost. */
   loop(frame: () => void): void;
 }
 
+/** Scent (red) and ground height (green), one value per square unit, and how strongly it is shown (0 to 1). */
+export interface Smell { map: THREE.DataTexture; half: number; strength: { value: number } }
+
 /** Renderer, light and lens, shared by the look test and the game. */
-export async function createStage(params: URLSearchParams, scene: THREE.Scene, fov: number, trails?: THREE.Scene): Promise<Stage> {
+export async function createStage(params: URLSearchParams, scene: THREE.Scene, fov: number, trails?: THREE.Scene, smell?: Smell): Promise<Stage> {
   if (!navigator.gpu || !(await navigator.gpu.requestAdapter())) throw new Error('This game needs WebGPU. Please use a current desktop version of Chrome.');
   const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: 'high-performance' });
   const cap = () => Math.min(devicePixelRatio, 2560 / innerWidth, 1440 / innerHeight) * Number(params.get('scale') ?? 1);
@@ -71,8 +77,8 @@ export async function createStage(params: URLSearchParams, scene: THREE.Scene, f
   if (!params.has('noao')) beauty.contextNode = builtinAOContext((aoPass.getTextureNode() as N).sample(screenUV).r) as N;
   aoPass.resolutionScale = 0.5;
   const focus = uniform(2), range = uniform(1), aperture = uniform(Number(params.get('blur') ?? 0.055)), maxRadius = uniform(0.03);
-  const near = uniform(camera.near), far = uniform(camera.far);
-  const viewZ = (uv: N): N => (perspectiveDepthToViewZ(depth.sample(uv).r, near, far) as N).negate();
+  const near = uniform(camera.near), far0 = uniform(camera.far);
+  const viewZ = (uv: N): N => (perspectiveDepthToViewZ(depth.sample(uv).r, near, far0) as N).negate();
   const sharp: N = beauty.getTextureNode();
   const blurred: N = params.get('dof') === '0' ? sharp : lensBlur(sharp, viewZ, focus, range, aperture, maxRadius, Number(params.get('taps') ?? 32));
   const lens: N = traa(blurred, depth, vel, camera);
@@ -86,6 +92,15 @@ export async function createStage(params: URLSearchParams, scene: THREE.Scene, f
     const grey: N = lens.rgb.dot(vec3(0.2126, 0.7152, 0.0722));
     const g: N = (gaussianBlur(vec4((glow.getTextureNode() as N).rgb.mul(visible), 1) as N, null, 6) as N).rgb;
     picture = vec4(mix(vec3(grey), lens.rgb, 0.12).mul(vec3(0.42, 0.50, 0.58)).add(g.mul(0.55).mul(covered)), 1);
+  }
+  if (smell) {
+    const amount: N = smell.strength, world: N = (cameraWorldMatrix as N).mul(vec4((getViewPosition as N)(screenUV, (depth.sample(screenUV) as N).r, cameraProjectionMatrixInverse), 1)).xyz;
+    const spot: N = world.xz.div(smell.half * 2).add(0.5), at: N = texture(smell.map, spot), c: N = at.r.mul(spot.sub(0.5).abs().x.max(spot.sub(0.5).abs().y).lessThan(0.5).select(1, 0));
+    const mist: N = micro(world, 2.2).g.mul(micro(world.add(vec3(0, time.mul(0.12), 0)), 6).g).mul(2.6).add(0.15), low: N = (smoothstep(0.15, 1.1, world.y.sub(at.g)) as N).oneMinus(), level: N = (smoothstep(0.015, 0.45, c) as N).mul(mist).mul(low);
+    const far: N = perspectiveDepthToViewZ(depth.sample(screenUV).r, near, far0) as N;
+    const glow: N = mix(vec3(1.0, 0.36, 0.05), vec3(1.0, 0.72, 0.25), c).mul(level).mul(far.negate().lessThan(200).select(1, 0));
+    const grey: N = picture.rgb.dot(vec3(0.2126, 0.7152, 0.0722));
+    picture = vec4(mix(picture.rgb, mix(vec3(grey), picture.rgb, 0.12).mul(vec3(0.42, 0.50, 0.58)).add(glow.mul(0.75)), amount), 1);
   }
   pipeline.outputColorTransform = false;
   pipeline.outputNode = renderOutput(picture.add(bloom(picture, 0.16, 0.6, 1.0) as N)) as N;
@@ -135,5 +150,13 @@ export async function createStage(params: URLSearchParams, scene: THREE.Scene, f
       });
     });
   };
-  return { renderer, scene, camera, render, warm, loop };
+  const daylight = (elevation: number, kelvin: number, progress: number) => {
+    const e = THREE.MathUtils.degToRad(elevation);
+    offset.set(Math.sin(az) * Math.cos(e), Math.sin(e), Math.cos(az) * Math.cos(e)).multiplyScalar(60);
+    sun.color.copy(sunColor(kelvin));
+    sun.intensity = 9 - 3.5 * progress;
+    scene.environmentIntensity = 0.6 - 0.16 * progress;
+    renderer.toneMappingExposure = 1 + 0.75 * Math.max(0, progress - 0.4);
+  };
+  return { renderer, scene, camera, render, daylight, warm, loop };
 }

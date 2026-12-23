@@ -55,6 +55,8 @@ export interface Ant {
   update(t: number): void;
   /** Body, feet and antennae from the simulation. */
   drive(d: Drive): void;
+  /** Something to hold in the mandibles, or nothing. */
+  hold(o: THREE.Object3D | null): void;
 }
 
 export interface AntPose { x: number; z: number; yaw: number; phase?: number; carry?: THREE.Object3D; bite?: boolean; feel?: THREE.Vector3 }
@@ -124,14 +126,20 @@ export async function createAnt(ground: Surface, pose: AntPose = { x: 0, z: 0, y
   const head = part('head'), gaster = part('gaster'), headQ = head.quaternion.clone(), gasterQ = gaster.quaternion.clone();
   const q = new THREE.Quaternion(), e = new THREE.Euler();
   const base = root.position.clone(), sway = new THREE.Vector3();
-  if (pose.carry) { pose.carry.scale.setScalar(1 / SCALE); pose.carry.position.set(0, -0.32, -2.55); head.add(pose.carry); }
+  let held: THREE.Object3D | null = null;
+  const hold = (o: THREE.Object3D | null) => {
+    if (held && held !== o) head.remove(held);
+    held = o;
+    if (o) { o.scale.setScalar(1 / SCALE); o.position.set(0, -0.32, -2.55); head.add(o); }
+  };
+  hold(pose.carry ?? null);
   const reach = pose.feel ? head.worldToLocal(pose.feel.clone()) : undefined;
   const antennae = (t: number, target?: THREE.Vector3) => {
     for (const [s, tag] of [[-1, 'L'], [1, 'R']] as const) {
       const { across, lift } = sweep(t, s);
       const a = new THREE.Vector3(s * 0.27, 0.33, -1.22);
       const el = a.clone().add(new THREE.Vector3(s * (1.02 + across * 0.16), 0.72 + lift * 0.16, -0.95).normalize().multiplyScalar(1.62));
-      const tip = el.clone().add(new THREE.Vector3(s * (0.30 + across * 0.3), -0.95 + lift * 0.28, -1.45));
+      const tip = el.clone().add(new THREE.Vector3(s * (0.25 + across * 0.35), -0.55 + lift * 0.35, -1.75));
       // Point at the target, but never bend backwards through the head.
       if (target) { const d = target.clone().sub(el); d.z = Math.min(d.z, -0.35 * d.length()); tip.copy(el).add(d.normalize().multiplyScalar(2.0)).add(new THREE.Vector3(s * 0.22 + across * 0.18, lift * 0.18, 0)); }
       aim(part(`scape_${tag}`), a, el); aim(part(`funiculus_${tag}`), el, tip);
@@ -164,5 +172,5 @@ export async function createAnt(ground: Surface, pose: AntPose = { x: 0, z: 0, y
     head.updateMatrixWorld(true);
     antennae(t, target ? head.worldToLocal(feel.copy(target as THREE.Vector3)) : undefined);
   };
-  return { root, home, update, drive };
+  return { root, home, update, drive, hold };
 }

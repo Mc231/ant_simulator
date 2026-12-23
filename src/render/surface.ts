@@ -1,9 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { MeshBVH } from 'three-mesh-bvh';
 import type { Frame } from '../sim/gait';
-import type { World } from '../sim/locomotion';
-import { add, len, norm, scale, sub, type Vec3 } from '../sim/vec';
-import type { Ground } from './ground';
+import type { Hit, World } from '../sim/locomotion';
+import { add, len, norm, scale, sub, vec, type Vec3 } from '../sim/vec';
+import type { Surface } from './ground';
 import { simplified } from './scenery';
 
 export interface ClimbWorld extends World {
@@ -15,18 +15,47 @@ const CELL = 0.22, SOLE = 0.004;
 /** How far below its resting height a foot can reach. */
 const DROP = 0.2;
 
-/** Everything the ant can walk on, as one simplified mesh that is quick to search. */
-export function createClimbWorld(ground: Ground, solids: THREE.Mesh[], half: number): ClimbWorld {
-  const pos: number[] = [], index: number[] = [];
-  // The body follows a softened copy of the ground; the feet find the exact one.
-  const n = Math.round((2 * half) / CELL), w = n + 1, raw = new Float32Array(w * w);
-  for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) raw[j * w + i] = ground.height(i * CELL - half, j * CELL - half);
-  const at = (i: number, j: number) => raw[Math.min(n, Math.max(0, j)) * w + Math.min(n, Math.max(0, i))];
-  for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
-    pos.push(i * CELL - half, (at(i, j) * 2 + at(i - 1, j) + at(i + 1, j) + at(i, j - 1) + at(i, j + 1)) / 6, j * CELL - half);
-    if (i < n && j < n) { const a = j * w + i, b = a + w; index.push(a, b, a + 1, b, b + 1, a + 1); }
-  }
-  const v = new THREE.Vector3();
+/**
+ * Everything the ant can walk on. The body follows a softened copy of the ground, worked out only where it is needed;
+ * the feet find the exact one. Solid things are searched as one simplified mesh.
+ * @param half half the side of the area, @param cover thickness of loose material on the ground that carries the ant
+ */
+export function createClimbWorld(ground: Surface, solids: THREE.Mesh[], half: number, cover: (x: number, z: number) => number = () => 0): ClimbWorld {
+  const n = Math.ceil((2 * half) / CELL) + 1, known = new Float32Array(n * n).fill(NaN);
+  const knot = (i: number, j: number): number => {
+    i = Math.min(n - 1, Math.max(0, i)); j = Math.min(n - 1, Math.max(0, j));
+    const k = j * n + i;
+    if (Number.isNaN(known[k])) {
+      const x = i * CELL - half, z = j * CELL - half, e = 0.15, h = ground.height;
+      known[k] = (h(x, z) * 2 + h(x - e, z) + h(x + e, z) + h(x, z - e) + h(x, z + e)) / 6 + cover(x, z);
+    }
+    return known[k];
+  };
+  const soft = (x: number, z: number): number => {
+    const u = (x + half) / CELL, v = (z + half) / CELL, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j;
+    return (knot(i, j) * (1 - f) + knot(i + 1, j) * f) * (1 - g) + (knot(i, j + 1) * (1 - f) + knot(i + 1, j + 1) * f) * g;
+  };
+  const slope = (x: number, z: number): Vec3 => norm(vec(soft(x - CELL, z) - soft(x + CELL, z), 2 * CELL, soft(x, z - CELL) - soft(x, z + CELL)));
+
+  /** Walks along the ray until it is below the ground, then closes in on the crossing. */
+  const groundRay = (o: Vec3, d: Vec3, max: number): Hit | null => {
+    const above = (t: number) => o.y + d.y * t - soft(o.x + d.x * t, o.z + d.z * t);
+    const hit = (t: number): Hit => { const p = add(o, d, t); return { point: p, normal: slope(p.x, p.z), distance: t }; };
+    if (above(0) < 0) return d.y < -0.5 && above(0) > -0.6 ? hit(0) : null;
+    const step = max > 2 ? 0.2 : 0.08;
+    for (let a = 0; a < max;) {
+      const b = Math.min(max, a + step);
+      if (above(b) < 0) {
+        let lo = a, hi = b;
+        for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (above(m) < 0) hi = m; else lo = m; }
+        return hit(hi);
+      }
+      a = b;
+    }
+    return null;
+  };
+
+  const pos: number[] = [], index: number[] = [], v = new THREE.Vector3();
   for (const m of solids) {
     m.updateWorldMatrix(true, false);
     const small = (m.geometry.index?.count ?? 0) <= 36000, g = small ? m.geometry : simplified(m.geometry, 12000), p = g.getAttribute('position'), base = pos.length / 3;
@@ -39,16 +68,18 @@ export function createClimbWorld(ground: Ground, solids: THREE.Mesh[], half: num
   g.setIndex(index);
   const bvh = new MeshBVH(g), r = new THREE.Ray();
 
-  const ray: World['ray'] = (origin, direction, max) => {
-    r.origin.set(origin.x, origin.y, origin.z); r.direction.set(direction.x, direction.y, direction.z);
-    const h = bvh.raycastFirst(r, THREE.FrontSide, 0, max);
-    if (!h?.face) return null;
+  const ray: World['ray'] = (o, d, max) => {
+    const floor = groundRay(o, d, max);
+    r.origin.set(o.x, o.y, o.z); r.direction.set(d.x, d.y, d.z);
+    const h = bvh.raycastFirst(r, THREE.FrontSide, 0, floor?.distance ?? max);
+    // The buried part of a stone or branch is out of reach.
+    if (!h?.face || h.point.y < soft(h.point.x, h.point.z) - 0.03) return floor;
     const { x, y, z } = h.face.normal;
-    return { point: { x: h.point.x, y: h.point.y, z: h.point.z }, normal: { x, y, z }, distance: h.distance };
+    return { point: vec(h.point.x, h.point.y, h.point.z), normal: vec(x, y, z), distance: h.distance };
   };
   const exact = (p: Vec3, normal: Vec3): Vec3 => {
-    const y = ground.height(p.x, p.z);
-    return normal.y > 0.4 && Math.abs(y - p.y) < 0.3 ? { x: p.x, y: y + SOLE, z: p.z } : add(p, normal, SOLE);
+    const y = ground.height(p.x, p.z) + cover(p.x, p.z);
+    return normal.y > 0.4 && Math.abs(y - p.y) < 0.3 ? vec(p.x, y + SOLE, p.z) : add(p, normal, SOLE);
   };
   const plant: ClimbWorld['plant'] = (want, f) => {
     // First whatever lies between the body and the foot, such as a wall; then the surface below the foot.
@@ -56,5 +87,5 @@ export function createClimbWorld(ground: Ground, solids: THREE.Mesh[], half: num
     const hit = side ?? ray(add(want, f.up, 0.4), scale(f.up, -1), 0.4 + DROP);
     return hit ? exact(hit.point, hit.normal) : want;
   };
-  return { ray, plant, terrain: ground.height };
+  return { ray, plant, terrain: soft };
 }
