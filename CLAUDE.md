@@ -1,0 +1,35 @@
+# Ant simulator
+
+A realistic game about an ant colony. The main game is **building the colony**; quests, characters and bosses serve it.
+Racing is a separate mode for later. Desktop Chrome first, mobile or another engine later.
+
+## Rules that always apply
+
+1. **Spec first.** Every feature has a specification in `docs/specs/<feature>.md` before its code: why, behaviour, data, architecture, test plan.
+   It is reviewed independently and approved by the owner (skill `feature`, settings in `.claude/feature-workflow.md`).
+   When behaviour changes, the spec changes in the same commit. Bug fixes that change no intended behaviour need no spec.
+2. **The game can be ported.** Rules, numbers and content know nothing of the engine or the browser. See `docs/architecture.md`.
+   - `src/sim`: the world and its rules. Imports nothing from outside `src/sim`.
+   - `src/game`: sessions, quests, camera, saving. Imports only from `src/sim` and itself.
+   - `src/render`, `src/input`, `src/ui`: Three.js, browser, screens. They show the state and pass on input; **they decide no rules**.
+   - What the rules need from outside comes in through a small interface (`World`, `Body`, storage).
+   - `npm run lint` enforces the imports, the browser globals and `Math.random`. Never switch these rules off to get something through.
+3. **The same game every time.** Fixed 30 steps per second; all chance comes from `Rng` with the seed of the session; no clock and no frame rate in the rules.
+4. **Content is data.** Lines, quests, layouts and balance numbers are tables, not spread through the code. Spoken lines have their source in `docs/story/`.
+5. **Tested.** At least 90% of lines and branches per file in `src/sim` and `src/game`. Pictures and real keys are checked in the real game.
+6. **Speed is a feature.** Measure before and after every change that draws something new. Goal: 60 frames per second at 2560×1440.
+7. **Documents stay true.** A new system, interface or dependency goes into `docs/architecture.md` in the same commit; a decision that is hard to undo into `docs/decisions.md`; a new asset with its licence into `ASSETS.md`.
+
+## Commands
+
+| | |
+|---|---|
+| Play | `npm run dev` |
+| Check before every commit | `npm run typecheck`, `npm run lint`, `npm run test:coverage` |
+| Build | `npm run build` |
+
+Units: 1 unit = 1 cm. Work is committed step by step; nothing is pushed or published without the owner's go-ahead.
+
+## Where things are
+
+`docs/architecture.md` how it is built and how to port it · `docs/decisions.md` why it is so · `docs/specs/` features · `docs/story/` characters and lines · `tools/blender/` scripts that make the models

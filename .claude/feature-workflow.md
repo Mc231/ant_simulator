@@ -4,7 +4,7 @@ Read by the global `feature` skill.
 
 ## Project
 - Platforms: web (desktop Chrome with WebGPU). No parity rule.
-- Rule files: this file.
+- Rule files: `CLAUDE.md`, `docs/architecture.md`, this file.
 
 ## Spec
 - Spec folder: docs/specs/ ; review folder: docs/specs/reviews/<feature>/
