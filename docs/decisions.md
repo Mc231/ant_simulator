@@ -13,3 +13,4 @@ Short list of decisions that are hard to undo. Newest last. A changed decision g
 | 7 | 2026-12-23 | The main session plans and checks, subagents with a fresh context implement | Owner's choice; keeps the main session clear over a long project |
 | 8 | 2026-12-23 | Planned work goes on without waiting for the owner; an independent reviewer gives advice; the owner tests later | Owner's choice |
 | 9 | 2026-12-23 | Sound comes before the spider fight | Suggested by Claude, approved by the owner: the game is silent, and sound adds much realism |
+| 10 | 2026-12-24 | The queen has a solid body; other characters do not block | From close by one looked into her hollow body; small ones are passed quickly and would get in the way |

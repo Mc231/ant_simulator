@@ -40,6 +40,8 @@ Legs (`Gait` works out where the feet stand), camera (`FollowCamera` works out w
 - `render/parts.ts`: large meshes (ground, litter, thatch, nest) are cut into parts with a sphere round each, and every pass, shadows included, draws only the parts its camera can see. All draw commands share one buffer. Colours that differ per piece use `pieceIndex`, never `instanceIndex`.
 - `render/nest.ts`: from above ground only what lies in sight of the entrance is drawn of the nest. This is worked out once at load; when the shape of the nest changes near the entrance, it must be worked out again.
 - `render/crowd.ts`: all nestmates are a few meshes with one upload per frame, however many limbs they have.
+- `render/nest-people.ts`: whoever lives in the nest is posed and drawn only while a free line leads from the camera to them. Anyone new in the nest goes in here, and is drawn once during the first pictures so that nothing is prepared later.
+- `render/stage.ts`: things in the nest are lit by three lights only (sun, head, and one that moves between the entrance and the queen's room by depth). A further one would cost time on every wall; move this one instead. Deep in the nest there is no sun, and the pass for its shadows is left out.
 - `render/stage.ts`: at most 4 frames wait for the graphics card.
 - Never give an attribute `DynamicDrawUsage`: three.js then sends it again in every pass.
 - Measure with `?gpu`, and with Chrome's `--disable-frame-rate-limit --disable-gpu-vsync`; otherwise the screen's own rate is measured.

@@ -15,6 +15,9 @@ function sunColor(kelvin: number): THREE.Color {
   return new THREE.Color().setRGB(1, c(99.47 * Math.log(t) - 161.12), c(138.52 * Math.log(t - 10) - 305.04), THREE.SRGBColorSpace);
 }
 
+/** Daylight that falls in at the entrance, and the faint warmth that lets the queen's outline be seen in her room. */
+const HOLE_LIGHT = { color: 0xcfe0ff, intensity: 5, distance: 7, decay: 1.6 }, ROOM_LIGHT = { color: 0xffc890, intensity: 1.3, distance: 7, decay: 1 };
+
 /** Most frames that may wait for the graphics card at a time. */
 const QUEUE = 4;
 
@@ -24,8 +27,10 @@ export interface Stage {
   render(subject: THREE.Vector3, firstPerson?: boolean): void;
   /** Time of day: sun height in degrees, colour temperature, and 0 to 1 from afternoon to dusk. */
   daylight(elevation: number, kelvin: number, progress: number): void;
-  /** 0 in the open, 1 deep in the nest: no daylight, only a dim glow round the ant's head. */
-  underground(k: number, head: THREE.Vector3): void;
+  /** 0 in the open, 1 deep in the nest: no daylight, only a dim glow round the ant's head. @param room 0 near the entrance, 1 near the queen's room, see `chamber` */
+  underground(k: number, head: THREE.Vector3, room?: number): void;
+  /** Where the faint light of the queen's room comes from. */
+  chamber(at: THREE.Vector3): void;
   /** Things that the light in the nest falls on. */
   lit(...objects: THREE.Object3D[]): void;
   /** Call when the scene is complete; the returned function ends the warm-up after a few frames. */
@@ -171,19 +176,28 @@ export async function createStage(params: URLSearchParams, scene: THREE.Scene, f
     });
   };
   // These two shine only on what `lit` names: on every blade of grass they would cost a third of the frame.
-  const glow = new THREE.PointLight(0xffe0bd, 0, 8, 1.0), hole = new THREE.PointLight(0xcfe0ff, 0, 7, 1.6);
+  const glow = new THREE.PointLight(0xffe0bd, 0, 8, 1.0), hole = new THREE.PointLight(HOLE_LIGHT.color);
   const nestLights = lights([sun, glow, hole]) as N;
   const lit = (...objects: THREE.Object3D[]) => {
     for (const o of objects) o.traverse((c) => { const m = (c as THREE.Mesh).material as THREE.NodeMaterial | undefined; if (m) { m.lightsNode = nestLights; m.needsUpdate = true; } });
   };
-  let deep = 0, day1 = { sun: sun.intensity, env: scene.environmentIntensity, exposure: renderer.toneMappingExposure };
+  const chamberAt = new THREE.Vector3();
+  let deep = 0, share = 0, day1 = { sun: sun.intensity, env: scene.environmentIntensity, exposure: renderer.toneMappingExposure };
   const light = () => {
     const open = 1 - deep;
     sun.intensity = day1.sun * open; scene.environmentIntensity = day1.env * (0.035 + 0.965 * open);
     renderer.toneMappingExposure = day1.exposure * (1 + 0.5 * deep);
-    glow.intensity = 3.4 * deep; hole.intensity = 5 * deep;
+    glow.intensity = 3.4 * deep;
+    // One light serves the entrance and the queen's room, since they are never seen together: on the way it goes out here and on again there.
+    const low = share > 0.5, l = low ? ROOM_LIGHT : HOLE_LIGHT;
+    hole.color.setHex(l.color); hole.distance = l.distance; hole.decay = l.decay; hole.intensity = l.intensity * deep * Math.abs(2 * share - 1);
+    if (low) hole.position.copy(chamberAt); else hole.position.set(0, 0, 0);
+    hole.updateMatrixWorld();
+    // No sun, no shadows: their pass would be drawn for nothing.
+    sun.shadow.autoUpdate = open > 0;
   };
-  const underground = (k: number, head: THREE.Vector3) => { deep = k; glow.position.copy(head); glow.updateMatrixWorld(); light(); };
+  const chamber = (at: THREE.Vector3) => { chamberAt.copy(at); };
+  const underground = (k: number, head: THREE.Vector3, room = 0) => { deep = k; share = room; glow.position.copy(head); glow.updateMatrixWorld(); light(); };
   const daylight = (elevation: number, kelvin: number, progress: number) => {
     const e = THREE.MathUtils.degToRad(elevation);
     offset.set(Math.sin(az) * Math.cos(e), Math.sin(e), Math.cos(az) * Math.cos(e)).multiplyScalar(60);
@@ -191,5 +205,5 @@ export async function createStage(params: URLSearchParams, scene: THREE.Scene, f
     day1 = { sun: 9 - 3.5 * progress, env: 0.6 - 0.16 * progress, exposure: 1 + 0.75 * Math.max(0, progress - 0.4) };
     light();
   };
-  return { renderer, scene, camera, render, daylight, underground, lit, warm, loop };
+  return { renderer, scene, camera, render, daylight, underground, chamber, lit, warm, loop };
 }

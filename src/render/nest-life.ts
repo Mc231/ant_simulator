@@ -4,6 +4,7 @@ import { gradient } from '../sim/nest';
 import { add, cross, flatten, len, norm, scale, sub, vec, type Vec3 } from '../sim/vec';
 import { createBrood, type BroodItem, type BroodStage } from './brood';
 import { createCaretakers, createNurse, createQueen, NURSE_HEIGHT, QUEEN_HEIGHT, type CaretakerWalk, type Pose } from './characters';
+import { queenLight, queenLooks } from './nest-people';
 import { createStage } from './stage';
 import { createClimbWorld } from './surface';
 import { createWorld } from './world';
@@ -29,7 +30,7 @@ export async function startNestLife(params: URLSearchParams): Promise<void> {
   };
 
   const Q = nest.at('Q'), N = nest.at('N'), queen = await createQueen(plant), nurse = await createNurse(plant);
-  put(queen.root, floorAt(Q.x, Q.y, Q.z), QUEEN_HEIGHT, vec(1, 0, -0.35));
+  put(queen.root, floorAt(Q.x, Q.y, Q.z), QUEEN_HEIGHT, queenLooks(nest));
   put(nurse.root, floorAt(N.x, N.y, N.z), NURSE_HEIGHT, vec(-0.6, 0, 0.8));
 
   // Places for the brood round the nurse, as the rules lay them out later; the numbers decide stage and size.
@@ -56,6 +57,8 @@ export async function startNestLife(params: URLSearchParams): Promise<void> {
 
   scene.add(queen.root, nurse.root, brood.group, care.group);
   stage.lit(world.below, queen.root, nurse.root, brood.group, care.group);
+  const chamber = queenLight(nest);
+  stage.chamber(chamber.at);
 
   // What the camera can look at: a middle, and the way it faces.
   const pose = (o: THREE.Object3D): [Vec3, Vec3] => [vec(o.position.x, o.position.y, o.position.z), vec(-Math.sin(o.rotation.y), 0, -Math.cos(o.rotation.y))];
@@ -97,7 +100,7 @@ export async function startNestLife(params: URLSearchParams): Promise<void> {
     queen.draw(dt, now); nurse.draw(dt, now); brood.draw(dt, now, items);
     care.draw(dt, 0, vec(eye.x, eye.y, eye.z), now, walk(now));
     // The light round the player's head, as the game places it.
-    stage.underground(1, head.copy(eye).addScaledVector(stage.camera.up, 0.32).addScaledVector(stage.camera.getWorldDirection(ahead), -0.25));
+    stage.underground(1, head.copy(eye).addScaledVector(stage.camera.up, 0.32).addScaledVector(stage.camera.getWorldDirection(ahead), -0.25), chamber.share(vec(eye.x, eye.y, eye.z)));
     stage.render(aim, true);
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__life = { see, items, queen, nurse, brood, stage, hold, now: () => now };
     document.documentElement.dataset.frames = String(++frames);

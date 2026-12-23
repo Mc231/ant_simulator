@@ -22,6 +22,8 @@ const TILLY = 0.84;
 /** Strips of skin on the queen's gaster: middle and half width, along the body from its joint. The same as in queen.py. */
 const SKINS = [[1.02, 0.050], [1.86, 0.082], [2.70, 0.076], [3.40, 0.052], [3.90, 0.030]] as const;
 const GASTER = 4.46;
+/** Seconds that she takes to lay an egg. */
+const LAYING = 2.2;
 
 const meshes = (o: THREE.Object3D): THREE.Mesh[] => { const all: THREE.Mesh[] = []; o.traverse((c) => { if ((c as THREE.Mesh).isMesh) all.push(c as THREE.Mesh); }); return all; };
 const triangles = (m: THREE.Mesh) => (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3;
@@ -80,9 +82,9 @@ function shell(gaster: boolean, breath: N, wave: N, push: N): { cuticle: THREE.N
     const swell: N = (Fn as N)(() => {
       const q: N = (positionLocal as N).toVar(), s: N = q.z.toVar(), apart: N = float(0).toVar();
       for (const [at, half] of SKINS) apart.addAssign(smoothstep(at - half, at + half, s));
-      const round: N = s.div(GASTER).clamp(0, 1).mul(Math.PI).sin(), bulge: N = s.sub(wave).div(0.5).pow(2).negate().exp().mul(push);
-      const wide: N = breath.mul(0.020).add(bulge.mul(0.105)).mul(round).add(1);
-      return vec3(q.x.mul(wide), q.y.mul(wide), q.z.add(apart.mul(breath.mul(0.030).add(push.mul(0.030)))));
+      const round: N = s.div(GASTER).clamp(0, 1).mul(Math.PI).sin(), bulge: N = s.sub(wave).div(0.75).pow(2).negate().exp().mul(push);
+      const wide: N = breath.mul(0.020).add(bulge.mul(0.13)).mul(round).add(1);
+      return vec3(q.x.mul(wide), q.y.mul(wide), q.z.add(apart.mul(breath.mul(0.030).add(push.mul(0.075)))));
     })();
     cuticle.positionNode = swell; hair.positionNode = swell;
   }
@@ -92,7 +94,7 @@ function shell(gaster: boolean, breath: N, wave: N, push: N): { cuticle: THREE.N
 export interface Queen {
   root: THREE.Group;
   draw(dt: number, time: number): void;
-  /** One egg is pressed out: a wave runs down the gaster, about one and a half seconds long. */
+  /** One egg is pressed out: she leans forward, lifts her gaster, and a wave runs down it. */
   lay(): void;
 }
 
@@ -134,14 +136,18 @@ export async function createQueen(plant?: Plant): Promise<Queen> {
     } else if ((step.wait -= dt) < 0) {
       step.wait = 5 + rand() * 9; step.leg = LEGS[Math.floor(rand() * 6)]; step.from = feet[step.leg]; step.to = rest(step.leg, 0.16); step.t = 0;
     }
-    pulse = Math.min(1, pulse + dt / 1.5);
+    pulse = Math.min(1, pulse + dt / LAYING);
     const press = Math.sin(Math.PI * pulse) ** 0.8, air = 0.5 + 0.5 * Math.sin(time * 1.15 + 0.4 * Math.sin(time * 0.31));
-    breath.value = air; wave.value = GASTER * (0.05 + 0.95 * ease(pulse)); push.value = pulse < 1 ? press : 0;
+    breath.value = air; wave.value = GASTER * (0.05 + 0.95 * ease(pulse));
+    // The feet stay where they are while the body goes forward and up on them.
+    const lean = pulse < 1 ? press : 0;
+    push.value = lean;
+    frame.position = vec(0, 0.035 * lean, -0.075 * lean);
     ant.drive({ time: time * 0.36, frame, feet });
     // Undo the idle swing that a light worker has, and lie down.
     gaster.quaternion.identity();
-    gaster.rotateX(pitch - 0.006 * air - (pulse < 1 ? 0.035 * press : 0));
-    head.rotateX(-0.16 + 0.05 * Math.sin(time * 0.33));
+    gaster.rotateX(pitch - 0.006 * air - 0.17 * lean);
+    head.rotateX(-0.16 + 0.05 * Math.sin(time * 0.33) - 0.22 * lean);
     head.rotateY(0.10 * Math.sin(time * 0.21 + 1));
   };
   return { root, draw, lay: () => { pulse = 0; } };
@@ -203,10 +209,10 @@ export async function createNurse(plant?: Plant): Promise<Nurse> {
     ant.drive({ time: time * 1.9, frame, feet, feel: target });
     head.rotateX(-0.30 * bow - 0.16 * nod - 0.14 * (1 - up) + 0.16 * up);
     head.updateMatrixWorld(true);
-    root.worldToLocal(head.localToWorld(jaws.set(0, -0.36, -2.30)));
+    root.worldToLocal(head.localToWorld(jaws.set(0, -0.12, -2.30)));
     egg.position.copy(lying).lerp(jaws, up);
     egg.quaternion.copy(turn).slerp(held.copy(across), up);
-    // Between the jaws the egg is held by its middle, on the floor it lies on its side.
+    // The tips of the jaws hold the egg by its middle, on the floor it lies on its side.
     egg.position.y -= 0.036 * up;
   };
   return { root, draw };
@@ -221,8 +227,8 @@ export interface CaretakerWalk { from: Pose; to: Pose; speed: number }
 
 export interface Caretakers {
   group: THREE.Group;
-  /** @param walkers always in the same order; entries beyond `count` are left out */
-  draw(dt: number, alpha: number, eye: Vec3, time: number, walkers: readonly CaretakerWalk[]): void;
+  /** @param walkers always in the same order; entries beyond `count` are left out @param seen which of them can be seen; without it, all */
+  draw(dt: number, alpha: number, eye: Vec3, time: number, walkers: readonly CaretakerWalk[], seen?: readonly boolean[]): void;
 }
 
 /** Triangles per ant when near and when far; and how far away they are drawn at all. A tunnel bends long before that. */
@@ -237,9 +243,10 @@ export async function createCaretakers(count: number, plant: Plant): Promise<Car
   })), count);
   group.add(...crowd.meshes);
   const gaits: Gait[] = [];
-  const draw = (dt: number, alpha: number, eye: Vec3, time: number, walkers: readonly CaretakerWalk[]) => {
+  const draw = (dt: number, alpha: number, eye: Vec3, time: number, walkers: readonly CaretakerWalk[], seen?: readonly boolean[]) => {
     crowd.begin();
     walkers.slice(0, count).forEach(({ from, to, speed }, i) => {
+      if (seen && !seen[i]) return;
       const position = lerp(from.position, to.position, alpha), far = len(sub(position, eye));
       if (far > FAR) return;
       const frame: Frame = { position, up: norm(lerp(from.up, to.up, alpha)), heading: norm(lerp(from.heading, to.heading, alpha)), speed };

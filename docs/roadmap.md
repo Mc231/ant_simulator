@@ -6,13 +6,12 @@ The one list of everything we build, plan or might build. Order = priority. How 
 
 | Id | What | State | Spec |
 |---|---|---|---|
-| F-02 | The nest lives: queen, nurse, eggs, young; the colony grows | being built | [chapter-1](specs/chapter-1.md) §3, slice 1 |
+| F-03 | Saving and the main menu in a simple form: Continue, New colony, Settings, keys | being built | [chapter-1](specs/chapter-1.md) §9, slice 2 |
 
 ## Next: chapter 1, "The Hungry Queen" (approved)
 
 | Id | What | You get | Spec |
 |---|---|---|---|
-| F-03 | Saving and the main menu in a simple form: Continue, New colony, Settings, keys | Close the game and go on later | chapter-1 §9 |
 | F-04 | Talking and quests: Old Bark, "A Hungry Queen", "The High View" | First quests | chapter-1 §5 |
 | F-05 | Digging: "Room to Grow" | A second nursery | chapter-1 §4 |
 | F-06 | "Meat for the Young", Nettle as companion | Playable up to here | chapter-1 §5, §6 |
@@ -27,6 +26,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | Automatic camera | `T` switches it, `A` `D` steer |
 | Darkness in the nest, how hard ticks are | Play a while, say what is too much |
 | Smoothness | Set the screen to 60 Hz first (System Settings, Displays); it was at 30 Hz, which limits every program |
+| F-02 Queen Orsa, nurse Tilly, eggs and young | Go down into the nest, follow the map to Queen and Nursery. Bring meat from the beetle: she lays, after 100 s a new ant is born. [Pictures](pictures/f-02-nest-lives.jpg) |
 | Vision | Read [vision](vision.md), correct what is wrong |
 
 ## Later (wanted, no approved spec yet)
@@ -59,6 +59,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | B-03 | Scent signs and the guiding line on `F` do not work in the nest yet | medium |
 | B-04 | View rolls a lot when walking over stones with the automatic camera | small |
 | B-06 | Balance: meat limits growth (nestmates cannot reach the beetle), so the second nursery would hardly be felt: in 20 simulated minutes only 1 or 2 brood places were in use. Decide in F-05, with advice from a reviewer | medium |
+| B-07 | One frame in twenty takes 16 to 17 ms in the queen's room and the nursery (goal 16.6); it was so before the characters came in, cause unknown | small |
 | B-05 | Code of the nest and the fighting has had no independent review yet | medium, in F-08 at the latest |
 
 ## Done
@@ -73,6 +74,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | Ticks, biting, acid, calling for help | 2026-12-23 |
 | Automatic camera | 2026-12-23 |
 | F-01 Forest runs faster: a frame costs 11.5 instead of 17 ms, running gives 141 instead of 93 pictures a second (without the limit of the screen) | 2026-12-23 |
+| F-02 The nest lives: queen, nurse, brood, caretakers; the colony grows | 2026-12-24 |
 
 ## How to use it
 

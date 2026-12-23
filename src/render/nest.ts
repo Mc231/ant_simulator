@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { float, mix, mx_noise_float, normalWorldGeometry, positionWorld, texture, vec3 } from 'three/tsl';
+import { Brood } from '../sim/brood';
 import type { FoodKind } from '../sim/config';
-import { KINDS, PILE } from '../sim/store';
+import { KINDS, PILE, Store } from '../sim/store';
 import type { Nest } from '../sim/nest';
 import { nestShape } from '../sim/nest-mesh';
 import { add, vec, type Vec3 } from '../sim/vec';
@@ -21,6 +22,17 @@ export interface NestView {
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
+
+/** Swept round Orsa and Tilly: nothing at all within the first distance, only small things up to the second. And round each of the young. */
+const ORSA = [2.0, 2.9], TILLY = [0.75, 1.5], YOUNG = [0.42, 1.1];
+/** How high above the floor it is swept, and from which size on a stone is in the way. */
+const SWEPT = 1.5, SMALL = 0.12;
+
+/** Tells whether something that fills a ball would lie where somebody of the nest lives. */
+function homes(nest: Nest): (centre: THREE.Vector3, radius: number) => boolean {
+  const spots = [{ at: nest.floor('Q', 0, 0), clear: ORSA }, { at: nest.floor('N', 0, 0), clear: TILLY }, ...new Brood(nest, new Store()).places.map((at) => ({ at, clear: YOUNG }))];
+  return (c, r) => spots.some(({ at, clear }) => Math.abs(c.y - at.y) < SWEPT && Math.hypot(c.x - at.x, c.z - at.z) - r < clear[r > SMALL ? 1 : 0]);
+}
 
 /** Packed soil: the forest floor scan laid on from three sides, darker and damper than outside. */
 function earth(maps: Awaited<ReturnType<typeof groundMaps>>): THREE.MeshStandardNodeMaterial {
@@ -46,7 +58,7 @@ export function createNest(nest: Nest, soil: (x: number, z: number) => number, m
   const walls = new THREE.Mesh(g, earth(maps));
   walls.castShadow = walls.receiveShadow = true;
   group.add(walls);
-  const parts: Parts[] = [carve(walls, 2)];
+  const parts: Parts[] = [carve(walls, 2)], lived = homes(nest), ball = new THREE.Vector3();
 
   const rand = rng(77), count = shape.position.length / 3, spot = () => {
     for (;;) {
@@ -56,7 +68,9 @@ export function createNest(nest: Nest, soil: (x: number, z: number) => number, m
   };
   const strew = (geometry: THREE.BufferGeometry, material: THREE.Material, amount: number, place: (p: THREE.Vector3, n: THREE.Vector3) => THREE.Matrix4 | null) => {
     const list: THREE.Matrix4[] = [];
-    for (let i = 0; i < amount; i++) { const s = spot(), m = place(s.p, s.n); if (m) list.push(m); }
+    if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+    const { center, radius } = geometry.boundingSphere!;
+    for (let i = 0; i < amount; i++) { const s = spot(), m = place(s.p, s.n); if (m && !lived(ball.copy(center).applyMatrix4(m), radius * m.getMaxScaleOnAxis())) list.push(m); }
     const im = new THREE.InstancedMesh(geometry, material, list.length);
     list.forEach((m, i) => im.setMatrixAt(i, m));
     im.castShadow = im.receiveShadow = true;

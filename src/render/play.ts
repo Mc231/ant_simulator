@@ -17,6 +17,7 @@ import { add, len, lerp, norm, scale, sub, vec, type Vec3 } from '../sim/vec';
 import { createAnt } from './ant';
 import { carried } from './sets';
 import { createMinimap } from './minimap';
+import { createNestPeople, queenLight } from './nest-people';
 import { createSisters } from './sisters';
 import { createStage } from './stage';
 import { createClimbWorld } from './surface';
@@ -94,10 +95,11 @@ export async function startGame(params: URLSearchParams): Promise<void> {
     for (const l of run.food.loose) if (!loose.has(l.id)) { const m = carried(l.kind); stage.lit(m); m.position.set(l.x, l.y - 0.06, l.z); scene.add(m); loose.set(l.id, m); }
   };
 
-  const sisters = await createSisters(world.terrain, run.colony.ants, ground.terrain);
-  scene.add(sisters.group);
-  const ticks = await createTicks(() => run.enemy.all), spray = createSpray(ground.terrain);
-  scene.add(ticks.group, spray.mesh);
+  const [sisters, ticks, people] = await Promise.all([createSisters(world.terrain, run.colony.ants, ground.terrain), createTicks(() => run.enemy.all), createNestPeople(world.nest, ground, run)]), spray = createSpray(ground.terrain);
+  scene.add(sisters.group, ticks.group, spray.mesh, people.group);
+  stage.lit(people.group);
+  const chamber = queenLight(world.nest);
+  stage.chamber(chamber.at);
 
   // Fight read-out: a dot to aim with, the state message, the one-time hint, and the darkened edge while a tick feeds.
   const block = (css: string) => { const d = document.createElement('div'); d.style.cssText = `position:fixed;pointer-events:none;${css}`; document.body.append(d); return d; };
@@ -109,7 +111,7 @@ export async function startGame(params: URLSearchParams): Promise<void> {
   let blowLeft = 0;
   /** A waiting tick is hard to see against the sky, but an ant smells it before it walks under it. */
   const lurks = () => !run.inside && !run.dying && run.enemy.all.some((t) => t.state === 'waiting' && Math.hypot(t.position.x - walk.position.x, t.position.z - walk.position.z) < 5);
-  const say = (s: string, colour: string) => { blow.textContent = s; blow.style.color = colour; blowLeft = 0.7; };
+  const say = (s: string, colour: string, seconds = 0.7) => { blow.textContent = s; blow.style.color = colour; blowLeft = seconds; };
 
   const timer = new THREE.Timer(), subject = new THREE.Vector3();
   let frames = 0, dark = 0, hurt = 0;
@@ -132,6 +134,7 @@ export async function startGame(params: URLSearchParams): Promise<void> {
       next = now();
       sisters.tick();
       ticks.tick();
+      people.tick();
       for (const e of run.events) {
         if (e === 'spray') spray.fire(add(headOf(walk.position, walk.heading), walk.up, 0.02), first ? norm(sub(view.target, view.position)) : view.forward);
         else if (e === 'strike') say('Hit!', '#ffd45e');
@@ -139,6 +142,7 @@ export async function startGame(params: URLSearchParams): Promise<void> {
         else if (e === 'alarm') say('Help is coming', '#ffd45e');
         else if (e === 'shaken') say('It fell off! Attack now', '#ffd45e');
         else if (e === 'tick-dead') say('Tick killed. Take its meat', '#ffd45e');
+        else if (e === 'born') say('A new ant is born', '#ffd45e', 3);
       }
       hint.update(1 / 30, run.enemy.all.some((t) => t.open && len(sub(t.position, walk.position)) <= 6), run.enemy.killed > 0);
       smell.value += ((i.smell ? 1 : 0) - smell.value) * 0.3;
@@ -148,7 +152,7 @@ export async function startGame(params: URLSearchParams): Promise<void> {
     if (frames % 6 === 0) {
       world.showFood(run.food.sources);
       world.showStore(run.store.shown);
-      status.textContent = `Health ${Math.ceil(run.health.value)}   Energy ${Math.round(run.energy.value)}   Food in the nest ${run.store.total}   Ants ${run.ants}   Acid ${run.combat.sprays}`;
+      status.textContent = `Health ${Math.ceil(run.health.value)}   Energy ${Math.round(run.energy.value)}   Food in the nest ${run.store.total}   Ants ${run.ants}   Young ${run.brood.young.length}   Acid ${run.combat.sprays}`;
       warning.textContent = run.enemy.attached && !run.dying ? 'A tick is on you. Sprint to shake it off'  : lurks() ? 'You smell a tick in the grass above you' : hint.showing ? 'Ticks are armoured. Spray acid (right mouse button) to turn one over. R calls for help' : '';
       const foe = run.target;
       const answer = foe && !run.mandibles.carrying ? `E to bite · Tick ${Math.ceil((foe.health / HEALTH) * 100)}%` : run.prompt ? PROMPTS[run.prompt] : walk.stem ? 'C to let go' : walk.within ? 'C to climb the grass' : run.mandibles.carrying && !run.inside && Math.hypot(walk.position.x, walk.position.z) < 6 ? 'Carry it down into the nest' : '';
@@ -178,8 +182,9 @@ export async function startGame(params: URLSearchParams): Promise<void> {
     map.update(dt, view.direction(0, 1, frame.up), frame.up);
     // The eyes take 1.5 s to get used to the dark or the light.
     dark += Math.max(-dt / 1.5, Math.min(dt / 1.5, (inside ? Math.min(1, depth / 3) : 0) - dark));
-    stage.underground(dark, subject.copy(view.position as THREE.Vector3).addScaledVector(view.up as THREE.Vector3, 0.32).addScaledVector(view.forward as THREE.Vector3, -0.25));
+    stage.underground(dark, subject.copy(view.position as THREE.Vector3).addScaledVector(view.up as THREE.Vector3, 0.32).addScaledVector(view.forward as THREE.Vector3, -0.25), chamber.share(view.position));
     world.group.visible = !inside || away < 6; world.below.visible = inside || away < 12; sisters.group.visible = ticks.group.visible = world.group.visible;
+    people.draw(dt, a, timer.getElapsed(), view.position, world.below.visible);
     world.update(frame.position.x, frame.position.z);
     world.look(view.position);
     stage.camera.position.copy(view.position as THREE.Vector3);
@@ -187,8 +192,8 @@ export async function startGame(params: URLSearchParams): Promise<void> {
     stage.camera.lookAt(view.target.x, view.target.y, view.target.z);
     if (Math.abs(stage.camera.fov - view.fov) > 0.01) { stage.camera.fov = view.fov; stage.camera.updateProjectionMatrix(); }
     stage.render(subject.copy(frame.position as THREE.Vector3), first);
-    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__ant = { stage, run, walk, view, gait, world, ground, go: (x: number, z: number, y?: number) => { walk.place(vec(x, (y ?? ground.terrain(x, z)) + STANCE, z), walk.heading); last = next = now(); world.update(x, z, true); } };
+    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__ant = { stage, run, walk, view, gait, world, ground, people, go: (x: number, z: number, y?: number) => { walk.place(vec(x, (y ?? ground.terrain(x, z)) + STANCE, z), walk.heading); last = next = now(); world.update(x, z, true); } };
     document.documentElement.dataset.frames = String(++frames);
-    if (frames === 4) warmed();
+    if (frames === 4) { warmed(); people.warmed(); }
   });
 }

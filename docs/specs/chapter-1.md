@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Status | Approved by the owner (2026-12-23). Reviewed three times; the answers to round 3 are not reviewed again |
-| Workflow phase | implementation, slice 1 (see ~/.claude/skills/feature) |
+| Workflow phase | implementation, slice 2 (see ~/.claude/skills/feature) |
 | Platform | Desktop Chrome with WebGPU, keyboard and mouse |
 | Language | English |
 | Builds on | [colony.md](colony.md) and [mvp-forager.md](mvp-forager.md); replaces steps 3 and 4 of colony.md. Characters and lines: [../story/chapter-1.md](../story/chapter-1.md) |
@@ -49,6 +49,12 @@ characters give the reason, and a boss ends the chapter. The chapter takes 20 to
 - Until quests exist the queen lays from the start (`SessionOptions.laying`). M1 will set `brood.laying` and call `layFree(3)`, M2 will set `brood.second`.
 - Caretakers go round the middle of rooms on a ring and stand at least 1.2 from brood places. In a tunnel they keep to one side of the floor, and opposite the player when that one is near.
 
+**As built (picture, slice 1):**
+- Orsa looks at the tunnel that the shortest way from the entrance comes through, Tilly at the four brood places of N. Stones, needles and roots keep clear of both, of all 10 places, and larger ones also of the way round them.
+- Orsa's room has a faint warm light of its own, above and behind her, so that her outline shows from the mouth of the tunnel. N has none: Tilly and the pale brood show in the light round the player's head.
+- When Orsa lays she leans forward, lifts her gaster and a wave runs down it (2.2 s). The eggs grow in at their place in N. Tilly carries an egg of her own, which is only part of the picture and is not counted.
+- Read-out: "Young 2" after the ants in the status line, and "A new ant is born" for 3 s.
+
 ## 4. Digging
 
 - Room D starts as today with half axes 1.4. Quest M2 widens it in 3 stages, after 4, 8 and 12 loads, to 1.9 × 1.4 × 1.9, 2.4 × 1.5 × 2.4 and 3.0 × 1.6 × 2.8 around the same centre.
@@ -64,7 +70,7 @@ characters give the reason, and a boss ends the chapter. The chapter takes 20 to
 
 ## 5. Talking and quests
 
-- **Where they are:** characters stand on the floor below the point given, body centre at their own standing height (Orsa 0.5, others 0.155). They do not block. Distances are to that centre.
+- **Where they are:** characters stand on the floor below the point given, body centre at their own standing height (Orsa 0.5, others 0.155). Only Orsa blocks (decided 2026-12-24, since one looked into her hollow body): the player's centre stays out of a capsule along her body, from 1.6 behind to 1.3 in front of her centre, radius 0.7, and slides along it. The others do not block. Distances are to that centre.
 - **Talk:** within 1.5 (Orsa 2.2) of a character, the prompt says "E to talk to Orsa". `E` opens the box, `E` shows the next line, the last `E` closes it. Carrying does not matter.
 - **Order of `E`** on pressing: finish a started bite → bite an enemy that is a target → next line of an open box → talk → pick up → bite food → dig → eat. A press does one thing; the key must be released before the next, except where holding is asked for. The world does not stop. Moving more than 2.5 away or being hurt closes it; the lines start again at the next talk, and only the last line changes the quest.
 - **Box:** name and one line, bottom centre, at most 90 characters, at least 20 px, contrast 4.5:1, text at once. Who has something new carries an amber mark above the head and on the mini map.
@@ -229,6 +235,7 @@ Each slice is tested, committed and playable.
 | Q1 | Growth: more than 60 births and deaths in one game, places given back; cost, order of kinds, last 2 units, places, stages, 60 limit, free eggs, last brood becomes the player (§3) | unit `brood.test.ts`, `session.test.ts` |
 | Q2 | Digging: stages, distance, loads, dumping by place, helpers, never more than 12, helper dies, is taken over or called away; soil is no food (§4) | unit `dig.test.ts`, `nest.test.ts` |
 | Q3 | An ant can walk through D in every stage; soil to other parts ≥ 0.8 | unit `airworld.test.ts` |
+| Q17 | The player cannot enter Orsa's capsule from any side, slides along it, is pushed out gently when placed inside, and never gets stuck between her and a wall (§5) | unit `session.test.ts` or beside the code |
 | Q4 | Talking: distance, order of `E`, next, closing by distance and hurt, only the last line counts (§5) | unit `dialogue.test.ts` |
 | Q5 | Choice of lines by priority; every quest and character has all its lines; none over 90 characters; ids and texts equal the story file | unit `lines.test.ts` |
 | Q6 | Quest states, goals, openings, rewards, tracking (§5) | unit `quests.test.ts` |
