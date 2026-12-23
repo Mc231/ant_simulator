@@ -17,6 +17,9 @@ export function strand(width: number, thick: number, bend: number, sides: number
   return g;
 }
 
+/** Middle line of a strand with the same bend. */
+export const strandAt = (bend: number, u: number): THREE.Vector3 => new THREE.Vector3(0, u - bend * bend * u * u * 0.4, bend * u * u);
+
 /** A curled scrap of dead leaf, about one unit across. */
 export function flake(seed: number): THREE.BufferGeometry {
   const g = new THREE.PlaneGeometry(1, 1, 26, 26), p = g.attributes.position, s = (k: number) => Math.sin(seed * 12.9 + k * 78.2);

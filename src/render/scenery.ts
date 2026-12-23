@@ -49,6 +49,9 @@ function scatter(geo: THREE.BufferGeometry, mat: THREE.Material, mats: THREE.Mat
   return im;
 }
 
+/** Shape of a grass blade one unit long. */
+export const BLADE = { width: 0.016, thick: 0.0016, bend: 0.42, taper: (t: number) => Math.min(1, 0.45 + t * 2.2) * (1 - t) ** 0.55 };
+
 /** Materials and shapes of everything that lies or grows on the forest floor. */
 export async function sceneryKit() {
   await MeshoptSimplifier.ready;
@@ -80,7 +83,7 @@ export async function sceneryKit() {
   const tone: N = hash(instanceIndex as N);
   const streak: N = mx_noise_float((positionLocal as N).mul(vec3(220, 9, 220)));
   needleMat.colorNode = mix(mix(vec3(0.115, 0.042, 0.014), vec3(0.30, 0.135, 0.040), tone), vec3(0.07, 0.035, 0.018), (uv() as N).y.oneMinus().pow(14).mul(0.9)).mul(streak.mul(0.35).add(1));
-  const blade = strand(0.016, 0.0016, 0.42, 10, 22, (t) => Math.min(1, 0.45 + t * 2.2) * (1 - t) ** 0.55);
+  const blade = strand(BLADE.width, BLADE.thick, BLADE.bend, 10, 22, BLADE.taper);
   const gTone: N = hash((instanceIndex as N).add(91));
   const rib: N = (uv() as N).x.mul(6.283 * 14).sin().mul(0.5).add(0.5);
   const grassCol: N = mix(vec3(0.075, 0.155, 0.020), vec3(0.17, 0.22, 0.045), gTone).mul(rib.mul(0.22).add(0.86));

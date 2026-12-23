@@ -7,7 +7,7 @@ const ROOM = 1.6;
 const MARGIN = 0.2, LOW = -0.1, HIGH = 1.35, RADIANS_PER_PIXEL = 0.0025;
 
 /** Eyes a little in front of and above the head, so that the antennae stay in view and the body does not. */
-const EYE_UP = 0.13, EYE_AHEAD = 0.2, EYE_MARGIN = 0.07;
+const EYE_UP = 0.13, EYE_AHEAD = 0.2, EYE_MARGIN = 0.07, CLIMB_PITCH = 0.42;
 
 export type ViewMode = 'first' | 'third';
 /** Vertical field of view per mode, in degrees. */
@@ -55,7 +55,9 @@ export class FollowCamera {
     if (this.mode === 'first') {
       const reach = add(scale(this.up, EYE_UP), this.forward, EYE_AHEAD), l = len(reach), dir = scale(reach, 1 / l), wall = world.ray(at, dir, l + EYE_MARGIN);
       this.position = add(at, dir, wall ? Math.max(0, wall.distance - EYE_MARGIN) : l);
-      this.target = add(add(this.position, this.forward, Math.cos(this.pitch)), this.up, -Math.sin(this.pitch));
+      // Climbing upwards, the eyes turn to the surface ahead instead of the empty sky.
+      const pitch = Math.min(HIGH, this.pitch + CLIMB_PITCH * Math.max(0, this.forward.y));
+      this.target = add(add(this.position, this.forward, Math.cos(pitch)), this.up, -Math.sin(pitch));
       return;
     }
     this.target = add(at, this.up, 0.12);

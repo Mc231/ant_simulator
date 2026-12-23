@@ -9,6 +9,8 @@ export interface Frame {
   position: Vec3; up: Vec3; heading: Vec3; speed: number;
   /** Direction of travel, if it is not the heading. */
   going?: Vec3;
+  /** Half the width of a narrow thing the feet must hold on to. */
+  grip?: number;
 }
 /** Finds the surface for a foot that wants to stand at `at`. */
 export type Plant = (at: Vec3, frame: Frame) => Vec3;
@@ -48,8 +50,8 @@ export class Gait {
   }
 
   private rest(l: Leg, f: Frame, forward = 0): Vec3 {
-    const h = this.home[l];
-    return add(add(add(add(f.position, cross(f.heading, f.up), h.x), f.up, h.y), f.heading, h.z), f.going ?? f.heading, forward);
+    const h = this.home[l], x = f.grip === undefined ? h.x : Math.sign(h.x) * Math.min(Math.abs(h.x), f.grip);
+    return add(add(add(add(f.position, cross(f.heading, f.up), x), f.up, h.y), f.heading, h.z), f.going ?? f.heading, forward);
   }
 
   update(dt: number, f: Frame, falling = false): void {

@@ -1,11 +1,13 @@
 import * as THREE from 'three/webgpu';
 import { LAYOUT, type SourceDef } from '../sim/config';
 import type { Source } from '../sim/food';
+import { makeStem, type Stem } from '../sim/stems';
+import { norm, vec } from '../sim/vec';
 import { Field } from './field';
 import { noise2 } from './noise';
-import { meshNamed, sceneryKit, simplified } from './scenery';
+import { BLADE, meshNamed, sceneryKit, simplified } from './scenery';
 import { beetle, berry, branch, seeds, thatch } from './sets';
-import { flake } from './shapes';
+import { flake, strandAt } from './shapes';
 import { createTerrain, type Terrain } from './terrain';
 
 const UP = new THREE.Vector3(0, 1, 0), TAU = Math.PI * 2;
@@ -16,6 +18,8 @@ export interface GameWorld {
   group: THREE.Group; terrain: Terrain;
   /** Meshes the ant can climb. */
   solids: THREE.Mesh[];
+  /** Blades of grass near a place, to climb on. */
+  stems(x: number, z: number): Stem[];
   heightOf(d: SourceDef): number;
   /** Shows how much is left of the food. */
   showFood(sources: readonly Source[]): void;
@@ -156,9 +160,9 @@ export async function createWorld(): Promise<GameWorld> {
       meshes: one(kit.blade, kit.grassMat), cell: 8, across: 11, count: 9,
       place: (() => {
         // All blades of a cell stand together in one tuft.
-        let cx = 0, cz = 0, key = '', grows = false;
-        return (rand, x, z) => {
-          if (key !== `${x},${z}`) { key = `${x},${z}`; cx = x + 1.5 + rand() * 5; cz = z + 1.5 + rand() * 5; grows = rand() < 0.5 && free(cx, cz, 2) && Math.hypot(cx, cz) > 9; }
+        let cx = 0, cz = 0, grows = false;
+        return (rand, x, z, _, n) => {
+          if (n === 0) { cx = x + 1.5 + rand() * 5; cz = z + 1.5 + rand() * 5; grows = rand() < 0.5 && free(cx, cz, 2) && Math.hypot(cx, cz) > 9; }
           if (!grows) return null;
           const a = cx + (rand() - 0.5) * 2.6, b = cz + (rand() - 0.5) * 2.6, h = 6 + rand() * 11;
           return at(a, b, 0.2, new THREE.Vector3(h * 1.4, h, h * (0.5 + rand())), euler((rand() - 0.5) * 0.4, rand() * TAU, (rand() - 0.5) * 0.4));
@@ -168,6 +172,23 @@ export async function createWorld(): Promise<GameWorld> {
   ];
   for (const f of fields) group.add(...f.meshes);
 
+  // The same blades as things to climb, worked out when an ant first comes near them.
+  const TUFT = 8, grass = fields[fields.length - 1], tufts = new Map<string, Stem[]>(), ROWS = 16;
+  const bladeOf = (m: THREE.Matrix4): Stem => {
+    const s = new THREE.Vector3().setFromMatrixScale(m), us = Array.from({ length: ROWS + 1 }, (_, i) => i / ROWS);
+    return makeStem(us.map((u) => { const p = strandAt(BLADE.bend, u).applyMatrix4(m); return vec(p.x, p.y, p.z); }), norm(vec(m.elements[0], m.elements[1], m.elements[2])), us.map((u) => BLADE.width * BLADE.taper(u) * s.x), us.map((u) => BLADE.thick * BLADE.taper(u) * s.z));
+  };
+  const stems = (x: number, z: number): Stem[] => {
+    const found: Stem[] = [];
+    for (let j = Math.floor((z - 1) / TUFT); j <= Math.floor((z + 1) / TUFT); j++) for (let i = Math.floor((x - 1) / TUFT); i <= Math.floor((x + 1) / TUFT); i++) {
+      const key = `${i},${j}`;
+      let t = tufts.get(key);
+      if (!t) tufts.set(key, t = grass.pieces(i, j)[0].filter((m) => m !== null).map(bladeOf));
+      found.push(...t);
+    }
+    return found;
+  };
+
   let turn = 0;
   const update = (x: number, z: number, atOnce = false) => {
     terrain.follow(x, z);
@@ -175,5 +196,5 @@ export async function createWorld(): Promise<GameWorld> {
     // A few cells per frame, one kind at a time, so that walking never stutters.
     for (let i = 0; i < fields.length; i++) if (fields[(turn + i) % fields.length].update(x, z, 3)) { turn = (turn + i + 1) % fields.length; break; }
   };
-  return { group, terrain, solids, heightOf, showFood, update };
+  return { group, terrain, solids, stems, heightOf, showFood, update };
 }

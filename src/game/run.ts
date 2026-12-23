@@ -11,11 +11,13 @@ export interface PlayerInput {
   /** Wanted direction in the world, length 0 to 1. */
   move: Vec3;
   sprint: boolean; bite: boolean; drop: boolean; scent: boolean;
+  /** Grab a blade of grass, or let go of it. */
+  climb?: boolean;
 }
 export const NO_INPUT: PlayerInput = { move: { x: 0, y: 0, z: 0 }, sprint: false, bite: false, drop: false, scent: false };
 
 /** The moving body, supplied by the locomotion code. */
-export interface Body { position: Vec3; speed: number; step(move: Vec3, maxSpeed: number): void }
+export interface Body { position: Vec3; speed: number; step(move: Vec3, maxSpeed: number): void; climb?(): void }
 
 export type Result = 'won' | 'lost' | null;
 export type Reason = 'dusk' | 'exhaustion' | null;
@@ -59,6 +61,7 @@ export class Run {
     this.ticks++;
     const moving = Math.hypot(input.move.x, input.move.y, input.move.z) > 0;
     const sprint = moving && input.sprint && !this.energy.tired;
+    if (input.climb) this.body.climb?.();
     this.body.step(input.move, (sprint ? SPRINT : WALK) * (this.mandibles.carrying ? CARRY_FACTOR : 1));
 
     const p = this.body.position, had = this.mandibles.carrying, loose = this.food.loose.length;

@@ -20,7 +20,7 @@ const DROP = 0.2;
  * the feet find the exact one. Solid things are searched as one simplified mesh.
  * @param half half the side of the area, @param cover thickness of loose material on the ground that carries the ant
  */
-export function createClimbWorld(ground: Surface, solids: THREE.Mesh[], half: number, cover: (x: number, z: number) => number = () => 0): ClimbWorld {
+export function createClimbWorld(ground: Surface, solids: THREE.Mesh[], half: number, cover: (x: number, z: number) => number = () => 0, stems?: World['stems']): ClimbWorld {
   const n = Math.ceil((2 * half) / CELL) + 1, known = new Float32Array(n * n).fill(NaN);
   const knot = (i: number, j: number): number => {
     i = Math.min(n - 1, Math.max(0, i)); j = Math.min(n - 1, Math.max(0, j));
@@ -87,5 +87,5 @@ export function createClimbWorld(ground: Surface, solids: THREE.Mesh[], half: nu
     const hit = side ?? ray(add(want, f.up, 0.4), scale(f.up, -1), 0.4 + DROP);
     return hit ? exact(hit.point, hit.normal) : want;
   };
-  return { ray, plant, terrain: soft };
+  return { ray, plant, terrain: soft, stems };
 }

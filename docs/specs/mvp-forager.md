@@ -44,7 +44,8 @@ haul too → fill the food store before dusk.
 - Nest entrance at the origin. Delivery zone: radius 4 around it.
 - Fixed hand-authored layout (no random world): forest soil with displacement, leaf litter, moss, stones, twigs,
   one fallen branch, a tree root, grass blades.
-- Climbable: ground, stones, branch, root, large twigs. Small litter and grass are visual only: no collision.
+- Climbable: ground, stones, branch, root, large twigs. Small litter and low plants are visual only: no collision.
+  Grass blades do not block the ant but can be climbed (§4.1).
 - Food sources, always in the same places:
 
 | Id | Kind | Distance from nest | Units |
@@ -78,6 +79,10 @@ haul too → fill the food store before dusk.
   0.5 below, back towards the body, 1 unit: an outer edge, and the ant wraps round it. Only climbable surfaces count.
 - *As built:* a surface tilted less than about 45° against the ant counts as a bump and is walked over, not climbed. A drop
   of more than 0.35 counts as an edge if probe 3 finds one. The normal is averaged over five points under the body.
+- **Grass (owner, 2026-12-23):** `C` within 0.75 of a blade in front of the ant grabs it; `C` again lets go and the ant falls,
+  unhurt. On a blade W/S go up and down, sideways goes round it (at most 200°/s), and the feet hold both edges. The ant stops at
+  93% of the length and steps off by itself when it comes within 0.3 of the ground. In first person the view tilts up to
+  24° towards the surface the steeper the ant climbs, on any surface.
 - If all three miss, the ant falls along world down (981 units/s², terminal 200) until it hits a climbable surface,
   then attaches to it with no damage. If it is outside the area, more than 1 unit below the terrain, or has fallen for
   2 s, it returns to its last attached position.
@@ -236,6 +241,7 @@ Vite, TypeScript (strict), three.js, three-mesh-bvh for surface queries, Vitest,
 | A5 | Every nestmate transition and recruitment; heading spread of the random walk; trail entry on a diagonal trail and with no candidate cell; without a trail no nestmate delivers in 600 s; speeds; steering round obstacles and each other (§5) | unit `nestmates.test.ts` |
 | A6 | Player walks F1 → nest along the way home at 3.5 units/s laying scent, once; at least 5 nestmate deliveries within 180 s of arriving, for seeds 1–20. The same from F2, and with a trail that bends round an obstacle | unit `colony.test.ts` |
 | A7 | Speeds, diagonals, sprint; floor → wall → underside → outer edge fixtures; falling, recovery, border clamp (§4.1) | unit `locomotion.test.ts` |
+| A25 | Grass: grab only near and in front, climb, tip, going round, head down, stepping off, letting go, all feet on the blade; steep view (§4.1) | unit `stems.test.ts`, `camera.test.ts` |
 | A8 | Defaults, per-field validation, failed writes, run cap of 20, first-run record (§6, §8) | unit `storage.test.ts` |
 | A9 | Stance feet slide ≤ 0.05 units; tripod order; step rate rises with speed; antennae keep moving, track food within 5 units, and track F1 during the hint (§4.2) | unit `gait.test.ts` |
 | A10 | Title → play → bite F1 → deliver; store shows 1 / 30; prompt appears in range | E2E `forage.spec.ts` |
@@ -255,6 +261,8 @@ Vite, TypeScript (strict), three.js, three-mesh-bvh for surface queries, Vitest,
 | A23 | Frame-rate formulas sample exclusions, rounding at 301 samples (§8) | unit `fps.test.ts` |
 
 ## 11. Not in the MVP
+
+Everything here that concerns enemies, the nest, resources and the colony is planned in [colony.md](colony.md).
 
 Enemies and combat, the inside of the nest, brood and queen, colony management, other castes or species, weather, random
 worlds, saving mid-run, gamepad, mobile, other browsers, online features.

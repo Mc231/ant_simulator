@@ -1,5 +1,6 @@
 import { DT, HALF } from './config';
-import { add, angleTo, carry, dot, flatten, len, lerp, norm, rotate, scale, towards, UP, vec, type Vec3 } from './vec';
+import { closest, grabbable, outward, reachOf, spotAt, type Stem } from './stems';
+import { add, angleTo, carry, dot, flatten, len, lerp, norm, rotate, scale, sub, towards, UP, vec, type Vec3 } from './vec';
 
 export interface Hit { point: Vec3; normal: Vec3; distance: number }
 /** Climbable surfaces only. */
@@ -7,6 +8,8 @@ export interface World {
   ray(origin: Vec3, direction: Vec3, max: number): Hit | null;
   /** Height of the terrain, for ants that fell through something. */
   terrain(x: number, z: number): number;
+  /** Blades of grass near a place. */
+  stems?(x: number, z: number): readonly Stem[];
 }
 
 /** Height of the body centre above the surface. */
@@ -18,6 +21,10 @@ const WALL = 0.7;
 /** A drop deeper than this is an edge to climb round, if there is one, and not a step down. */
 const STEP_DOWN = 0.35;
 const FOOTPRINT = 0.28;
+/** Going down a blade, the ant steps off it at this height. The top end of a blade is too thin to hold. */
+const STEP_OFF = 0.3, TIP = 0.93;
+/** Fastest turn round a blade, and how directly sideways the ant must want to go to turn at all. */
+const ROUND = 3.5 * DT, SIDEWAYS = 0.35;
 
 /** An ant's body walking over any surface at any slope. */
 export class Locomotion {
@@ -26,6 +33,11 @@ export class Locomotion {
   up: Vec3 = UP;
   /** Direction of travel; the same as the heading unless the ant is told which way to face. */
   going: Vec3;
+  /** The blade of grass the ant holds, how far up it is, and on which side. */
+  stem: Stem | null = null;
+  private rise = 0;
+  private angle = 0;
+  private headsUp = true;
   private top = 1;
   private fall = 0;
   private fallTicks = 0;
@@ -41,6 +53,7 @@ export class Locomotion {
    * @param face where to look while walking; without it the ant walks head first
    */
   step(move: Vec3, maxSpeed: number, face?: Vec3): void {
+    if (this.stem) { this.crawl(this.stem, move, maxSpeed, face); return; }
     const want = flatten(move, this.up), moving = len(want) > 1e-6;
     if (moving) this.top = maxSpeed;
     const look = face ? flatten(face, this.up) : want;
@@ -50,24 +63,80 @@ export class Locomotion {
     }
     if (!face) this.going = this.heading;
     else if (moving) this.going = norm(want);
-    const goal = moving ? maxSpeed : 0, change = this.top * RAMP;
-    this.speed = goal > this.speed ? Math.min(goal, this.speed + change) : Math.max(goal, this.speed - change);
+    this.ramp(moving ? maxSpeed : 0);
     if (this.falling) this.drop();
     else this.walk(this.speed * DT);
     const edge = (v: number) => Math.min(EDGE, Math.max(-EDGE, v));
     if (!this.falling) this.position = vec(edge(this.position.x), this.position.y, edge(this.position.z));
   }
 
+  private ramp(goal: number): void {
+    const change = this.top * RAMP;
+    this.speed = goal > this.speed ? Math.min(goal, this.speed + change) : Math.max(goal, this.speed - change);
+  }
+
+  /** The blade that `climb` would grab. */
+  get within(): Stem | null { return this.stem || this.falling ? null : grabbable(this.world.stems?.(this.position.x, this.position.z) ?? [], this.position, this.heading); }
+
+  /** Grabs the blade in front, or lets go of the one it holds. */
+  climb(): void {
+    if (this.stem) { this.stem = null; this.startFall(); return; }
+    const m = this.within;
+    if (!m) return;
+    this.stem = m;
+    this.rise = closest(m, this.position).s;
+    const c = spotAt(m, this.rise), d = sub(this.position, c.centre);
+    this.angle = Math.atan2(dot(d, c.wide), dot(d, c.flat));
+    this.headsUp = true;
+  }
+
+  /** Up and down a blade of grass, and round it. */
+  private crawl(m: Stem, move: Vec3, maxSpeed: number, face?: Vec3): void {
+    const at = spotAt(m, this.rise), out = outward(at, this.angle), round = outward(at, this.angle + Math.PI / 2);
+    const want = flatten(move, this.up), moving = len(want) > 1e-6, look = face ?? want;
+    if (Math.abs(dot(look, at.along)) > 0.3) this.headsUp = dot(look, at.along) > 0;
+    if (moving) {
+      this.top = maxSpeed;
+      const w = norm(want), side = dot(w, round);
+      this.going = norm(add(scale(at.along, dot(w, at.along)), round, Math.abs(side) > SIDEWAYS ? side : 0));
+    }
+    this.ramp(moving ? maxSpeed : 0);
+    const d = this.speed * DT, up = d * dot(this.going, at.along), turn = (d * dot(this.going, round)) / (STANCE + reachOf(at, this.angle));
+    this.rise = Math.min(m.length * TIP, this.rise + up);
+    // Without a wish to go round, settle on the nearer flat face, where the feet hold both edges.
+    const face0 = Math.round(this.angle / Math.PI) * Math.PI;
+    this.angle += Math.abs(turn) > 0.01 ? Math.max(-ROUND, Math.min(ROUND, turn)) : (face0 - this.angle) * SMOOTH * 0.5;
+
+    const next = spotAt(m, this.rise), normal = outward(next, this.angle);
+    this.position = towards(this.position, add(next.centre, normal, STANCE + reachOf(next, this.angle)), Math.max(0.12, d * 1.5));
+    this.tilt(norm(add(normal, out, 0.01)));
+    const goal = flatten(scale(next.along, this.headsUp ? 1 : -1), this.up), off = angleTo(this.heading, goal, this.up);
+    this.heading = norm(rotate(this.heading, this.up, Math.max(-TURN * 2, Math.min(TURN * 2, off))));
+    if (up < 0 && next.centre.y - this.world.terrain(next.centre.x, next.centre.z) < STEP_OFF) this.stem = null;
+  }
+
+  /** Half the width of what the feet can hold on to; undefined on open ground. */
+  get grip(): number | undefined { return this.stem ? Math.max(0.04, reachOf(spotAt(this.stem, this.rise), this.angle + Math.PI / 2) * 0.92) : undefined; }
+
+  /** Where a foot that wants to be at `p` holds the blade. */
+  foothold(m: Stem, p: Vec3): Vec3 {
+    const here = spotAt(m, this.rise), c = spotAt(m, Math.max(0, this.rise + dot(sub(p, here.centre), here.along)));
+    const side = outward(c, this.angle + Math.PI / 2), most = reachOf(c, this.angle + Math.PI / 2) * 0.92, a = dot(sub(p, c.centre), side);
+    return add(add(c.centre, side, Math.max(-most, Math.min(most, a))), outward(c, this.angle), c.thick * Math.abs(Math.cos(this.angle)));
+  }
+
+  private startFall(): void { this.falling = true; this.fall = 0; this.fallTicks = 0; }
+
   private walk(d: number): void {
     const { world, position: p, up, going: h } = this;
     const wall = d > 0 ? world.ray(p, h, 0.5) : null;
-    if (wall && dot(wall.normal, up) < WALL) { this.climb(wall, d); return; }
+    if (wall && dot(wall.normal, up) < WALL) { this.moveOnto(wall, d); return; }
 
     const ahead = add(p, h, d), down = scale(up, -1), floor = world.ray(ahead, down, 1);
     const deep = !floor || floor.distance > STANCE + STEP_DOWN;
     const edge = deep ? world.ray(add(add(p, h, 0.5), up, -0.5), scale(h, -1), 1) : null;
-    if (edge) { this.climb(edge, d); return; }
-    if (!floor) { this.falling = true; this.fall = 0; this.fallTicks = 0; return; }
+    if (edge) { this.moveOnto(edge, d); return; }
+    if (!floor) { this.startFall(); return; }
 
     // Average over the footprint, so that the body follows the slope and not single crumbs.
     let normal = floor.normal, depth = floor.distance, n = 1;
@@ -83,7 +152,7 @@ export class Locomotion {
   }
 
   /** Moves onto a surface that meets the present one at an angle. */
-  private climb(hit: Hit, d: number): void {
+  private moveOnto(hit: Hit, d: number): void {
     this.attach(towards(this.position, add(hit.point, hit.normal, STANCE), Math.max(d, 0.04)), hit.normal);
   }
 
@@ -121,7 +190,7 @@ export class Locomotion {
 
   /** Puts the ant somewhere else, for a new run. */
   place(position: Vec3, heading: Vec3): void {
-    Object.assign(this, { position, heading, going: heading, up: UP, speed: 0, falling: false });
+    Object.assign(this, { position, heading, going: heading, up: UP, speed: 0, falling: false, stem: null });
     this.safe = { position, up: UP, heading };
   }
 }

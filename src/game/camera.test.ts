@@ -29,3 +29,7 @@ it('sees through the eyes of the ant, just above its head', () => {
   c.switchTo('third'); settle(c); expect(c.actual).toBeCloseTo(3.5, 2);
 });
 it('keeps the eyes out of a wall in front', () => { const c = new FollowCamera(); c.switchTo('first'); settle(c, undefined, new Boxes([FLOOR, box(-5, 0, -3, 5, 5, -0.18)])); expect(c.position.z).toBeGreaterThan(-0.15); });
+it('turns the eyes towards the surface on a steep climb, but not on the way down', () => {
+  const look = (sign: 1 | -1) => { const c = new FollowCamera(); c.switchTo('first'); c.up = vec(0, 0, 1); c.forward = vec(0, sign, 0); settle(c, vec(0, 0, 1), new Boxes([])); return c.position.z - c.target.z; };
+  expect(look(1)).toBeCloseTo(Math.sin(0.5)); expect(look(-1)).toBeCloseTo(Math.sin(0.08));
+});
