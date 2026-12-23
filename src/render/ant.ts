@@ -35,7 +35,7 @@ function materials(): Record<string, THREE.Material> {
   const eye = new THREE.MeshPhysicalNodeMaterial();
   const facet: N = micro(p, 15).r;
   eye.colorNode = vec3(0.010, 0.007, 0.006).add(vec3(0.075, 0.045, 0.030).mul(facet.oneMinus().clamp(0, 1).pow(3)));
-  eye.normalNode = reliefNormal(facet.mul(facet).mul(-0.0042));
+  eye.normalNode = reliefNormal(facet.mul(facet).mul(-0.0026));
   eye.roughnessNode = float(0.34);
   eye.clearcoat = 0.25;
   eye.clearcoatRoughness = 0.18;
@@ -46,7 +46,7 @@ function materials(): Record<string, THREE.Material> {
 
 export interface Ant { root: THREE.Group; update(t: number): void }
 
-export interface AntPose { x: number; z: number; yaw: number; phase?: number; carry?: THREE.Object3D; feel?: THREE.Vector3 }
+export interface AntPose { x: number; z: number; yaw: number; phase?: number; carry?: THREE.Object3D; bite?: boolean; feel?: THREE.Vector3 }
 
 let mats: Record<string, THREE.Material> | undefined;
 
@@ -120,7 +120,7 @@ export async function createAnt(ground: Surface, pose: AntPose = { x: 0, z: 0, y
     sway.set(Math.sin(t * 0.7) * 0.05, Math.sin(t * 1.1) * 0.035, Math.sin(t * 0.43) * 0.05);
     root.position.copy(base).add(sway.clone().multiplyScalar(SCALE).applyQuaternion(root.quaternion));
     legs(sway);
-    head.quaternion.copy(headQ).multiply(q.setFromEuler(e.set(-0.10 + Math.sin(t * 0.8) * 0.05, Math.sin(t * 0.5) * 0.10, 0)));
+    head.quaternion.copy(headQ).multiply(q.setFromEuler(e.set((pose.bite ? -0.42 : -0.10) + Math.sin(t * 0.8) * 0.05, Math.sin(t * 0.5) * 0.10, 0)));
     gaster.quaternion.copy(gasterQ).multiply(q.setFromEuler(e.set(0.05 + Math.sin(t * 1.3) * 0.015, 0, 0)));
     for (const [s, tag] of [[-1, 'L'], [1, 'R']] as const) {
       const w = t * 2.1 + s * 0.9;

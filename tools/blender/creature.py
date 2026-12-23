@@ -111,15 +111,15 @@ def hairs(name, body, count, length, lean, radius, parent, keep=lambda p, n: Tru
         side = d.orthogonal().normalized()
         up = d.cross(side)
         base = len(V)
-        for k, (t, rad) in enumerate(((0, 1.0), (0.55, 0.62))):
-            q = c - n * 0.004 + d * L * t + flow * L * 0.18 * t * t
+        for k, (t, rad) in enumerate(((0, 1.0), (0.38, 0.80), (0.72, 0.50))):
+            q = c - n * 0.004 + d * L * t + (flow * 0.22 - n * 0.16) * L * t * t
             for j in range(3):
                 an = 2 * math.pi * j / 3
                 V.append(q + (side * math.cos(an) + up * math.sin(an)) * radius * rad)
-        V.append(c + d * L + flow * L * 0.18)
+        V.append(c + d * L + (flow * 0.22 - n * 0.16) * L)
         for j in range(3):
             k = (j + 1) % 3
-            F += [(base + j, base + k, base + 3 + k, base + 3 + j), (base + 3 + j, base + 3 + k, base + 6)]
+            F += [(base + j, base + k, base + 3 + k, base + 3 + j), (base + 3 + j, base + 3 + k, base + 6 + k, base + 6 + j), (base + 6 + j, base + 6 + k, base + 9)]
     make(name, V, F, HAIR, parent=parent)
 
 
@@ -143,8 +143,8 @@ def beads(name, parts, color, parent, hair=0, claws=False):
     """A chain of short segments (flagellum or tarsus) as one mesh."""
     V, F, C, y = [], [], [], 0.0
     for L, r0, r1 in parts:
-        v, f, c = loft([(y - 0.02, 0, r0 * 0.70, r0 * 0.70, r0 * 0.70), (y + L * 0.08, 0, r0 * 0.93, r0 * 0.93, r0 * 0.93), (y + L * 0.5, 0, (r0 + r1) / 2, (r0 + r1) / 2, (r0 + r1) / 2),
-                        (y + L * 0.90, 0, r1, r1, r1), (y + L, 0, r1 * 0.80, r1 * 0.80, r1 * 0.80)], color, 10, 14)
+        v, f, c = loft([(y - 0.012, 0, r0 * 0.84, r0 * 0.84, r0 * 0.84), (y + L * 0.10, 0, r0 * 0.96, r0 * 0.96, r0 * 0.96), (y + L * 0.5, 0, (r0 + r1) / 2, (r0 + r1) / 2, (r0 + r1) / 2),
+                        (y + L * 0.90, 0, r1, r1, r1), (y + L, 0, r1 * 0.88, r1 * 0.88, r1 * 0.88)], color, 10, 14)
         F += [tuple(i + len(V) for i in face) for face in f]
         V += v
         C += c

@@ -47,5 +47,6 @@ faintest point of the pulse), control borders 4.67:1.
 
 ## Performance (provisional)
 
-Partial scene only; the §8 benchmark decides later. A rare hitch of several hundred ms is still unexplained and is
+Partial scene only: median 14.2 ms in the play view and 16.7 ms at the nest (five full-detail ants) at 2560×1440, so the
+lighter ant models of §7 are required; the §8 benchmark decides later. A rare hitch of several hundred ms is still unexplained and is
 tracked for the first rendering slice.

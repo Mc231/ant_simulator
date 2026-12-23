@@ -25,7 +25,7 @@ function sample(m: HeightMap, u: number, v: number): number {
   return (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
 }
 
-export interface Surface { height(x: number, z: number): number; normal(x: number, z: number): THREE.Vector3 }
+export interface Surface { height(x: number, z: number): number; normal(x: number, z: number, e?: number): THREE.Vector3 }
 export interface Ground extends Surface { mesh: THREE.Mesh; leafiness(x: number, z: number): number }
 
 /** @param nest centre of the nest entrance: a low mound with a shaft in the middle */

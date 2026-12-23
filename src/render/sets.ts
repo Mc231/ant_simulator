@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu';
-import { attribute, float, hash, instanceIndex, mix, positionLocal, smoothstep as sstep, texture, uv, vec3 } from 'three/tsl';
+import { attribute, float, hash, instanceIndex, mix, normalMap, positionLocal, positionWorld, smoothstep as sstep, texture, uv, vec3 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Surface } from './ground';
 import { micro } from './micro';
 import { rng } from './noise';
+import { strand } from './shapes';
 import { reliefNormal, type N } from './tsl-util';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -14,7 +15,7 @@ function flesh(): THREE.MeshSSSNodeMaterial {
   const m = new THREE.MeshSSSNodeMaterial({ roughness: 0.28 });
   const p: N = positionLocal;
   m.colorNode = mix(vec3(0.30, 0.018, 0.018), vec3(0.46, 0.10, 0.05), micro(p, 9).g);
-  m.normalNode = reliefNormal(micro(p, 22).r.mul(0.010).add(micro(p, 9).g.mul(0.012)));
+  m.normalNode = reliefNormal(micro(p, 11).g.mul(0.016).add(micro(p, 6).b.mul(0.010)));
   m.thicknessColorNode = vec3(0.55, 0.03, 0.015) as N;
   m.thicknessScaleNode = float(0.5) as N; m.thicknessPowerNode = float(3) as N; m.thicknessAmbientNode = float(0.012) as N;
   m.thicknessDistortionNode = float(0.3) as N; m.thicknessAttenuationNode = float(1) as N;
@@ -52,29 +53,46 @@ export function berry(s: Surface, x: number, z: number, eaten: number): THREE.Gr
   const m = flesh(), p: N = positionLocal, b: N = attribute('bite', 'float'), inside: N = sstep(0.35, 0.65, b);
   const skin: N = mix(vec3(0.20, 0.004, 0.007), vec3(0.09, 0.003, 0.007), micro(p, 5).g).add(sstep(0.80, 0.95, micro(p, 26).r.oneMinus()).mul(0.02));
   m.colorNode = mix(skin, m.colorNode as N, inside);
-  m.normalNode = reliefNormal(micro(p, 24).r.mul(0.014).mul(inside).add(micro(p, 30).g.mul(0.0012)));
+  m.normalNode = reliefNormal(micro(p, 12).g.mul(0.018).add(micro(p, 7).b.mul(0.010)).mul(inside).add(micro(p, 30).g.mul(0.0012)));
   m.roughnessNode = mix(float(0.22), float(0.32), inside);
+  if (eaten > 0.6) {
+    for (let i = 0; i < a.count; i++) {
+      v.fromBufferAttribute(a, i).normalize();
+      const an = Math.atan2(v.z, v.x), rim = 0.80 + 0.12 * Math.sin(an * 3 + 1) + 0.06 * Math.sin(an * 8), t = Math.acos(v.y) / Math.PI, fold = Math.sin(an * 5 + t * 6);
+      a.setXYZ(i, Math.cos(an) * R * rim * t, R * (0.30 * t ** 3 + 0.045 * fold * t), Math.sin(an) * R * rim * t);
+    }
+    g.computeVertexNormals();
+    m.side = THREE.DoubleSide; m.thicknessScaleNode = float(0.15) as N;
+    m.colorNode = mix(vec3(0.060, 0.008, 0.007), vec3(0.020, 0.006, 0.005), micro(p, 9).g); m.roughnessNode = float(0.55);
+    m.normalNode = reliefNormal(micro(p, 16).g.mul(0.012));
+  }
   const root = new THREE.Group(), body = solid(new THREE.Mesh(g, m));
-  // Dry crown at the flower end.
-  const crown = new THREE.MeshStandardNodeMaterial({ color: new THREE.Color(0.10, 0.045, 0.02), roughness: 0.9, side: THREE.DoubleSide });
-  for (let i = 0; i < 5; i++) {
-    const c = solid(new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.12, 24, 6, true), crown));
-    const an = (i / 5) * 6.283; c.position.set(Math.cos(an) * 0.09, R * 0.90, Math.sin(an) * 0.09); c.rotation.set(Math.sin(an) * 0.7, 0, -Math.cos(an) * 0.7); c.scale.z = 0.35;
-    body.add(c);
+  // Dry crown: five curled sepals grown out of the flower end. Nothing is left of it on an empty skin.
+  if (eaten < 0.6) {
+    const crown = new THREE.MeshStandardNodeMaterial({ roughness: 0.85, side: THREE.DoubleSide });
+    crown.colorNode = mix(vec3(0.16, 0.060, 0.030), vec3(0.055, 0.024, 0.014), (uv() as N).y).mul(micro(positionLocal, 40).g.add(0.5));
+    const sepal = new THREE.PlaneGeometry(1, 1, 10, 14), q = sepal.attributes.position;
+    for (let k = 0; k < q.count; k++) {
+      const u = q.getX(k), t = q.getY(k) + 0.5, w = 0.062 * Math.sin(Math.PI * Math.min(1, 0.32 + t * 0.68)) ** 0.8;
+      q.setXYZ(k, u * 2 * w, 0.13 * Math.sin(t * 1.9), 0.055 + 0.10 * t - 0.05 * t * t + 1.6 * (u * w) ** 2 / 0.06);
+    }
+    sepal.computeVertexNormals();
+    for (let k = 0; k < 5; k++) { const c = solid(new THREE.Mesh(sepal, crown)); c.position.y = R * 0.83; c.rotation.y = (k / 5) * 6.283 + 0.2 * Math.sin(k * 3); body.add(c); }
   }
   body.rotation.set(0.5, 0.3, -1.0);
   root.add(body);
-  root.position.set(x, s.height(x, z) + R * (eaten > 0.6 ? 0.28 : 0.80), z);
-  if (eaten > 0.6) body.rotation.set(-1.2, 0.3, -0.5);
+  root.position.set(x, s.height(x, z) + R * (eaten > 0.6 ? 0.06 : 0.80), z);
+  if (eaten > 0.6) body.rotation.set(0.06, 0.4, 0.05);
   return root;
 }
 
 export function seeds(s: Surface, x: number, z: number, count: number): THREE.InstancedMesh {
   const g = new THREE.SphereGeometry(0.17, 40, 28), a = g.attributes.position;
-  for (let i = 0; i < a.count; i++) { const y = a.getY(i) / 0.17, k = 1 - 0.38 * Math.max(0, y) ** 1.5; a.setXYZ(i, a.getX(i) * k * 0.72, a.getY(i) * 1.55, a.getZ(i) * k * 0.55); }
+  for (let i = 0; i < a.count; i++) { const y = a.getY(i) / 0.17, k = 1 - 0.30 * Math.max(0, y) ** 1.5 + 0.16 * Math.exp(-((y - 0.9) ** 2) / 0.012); a.setXYZ(i, a.getX(i) * k * 0.72, a.getY(i) * 1.55, a.getZ(i) * k * 0.55); }
   g.computeVertexNormals();
-  const m = new THREE.MeshPhysicalNodeMaterial(), rib: N = (uv() as N).x.mul(6.283 * 9).sin();
-  m.colorNode = mix(vec3(0.20, 0.105, 0.042), vec3(0.36, 0.22, 0.10), hash(instanceIndex as N)).mul(rib.mul(0.16).add(0.9)).mul(micro(positionLocal, 30).r.mul(0.4).add(0.75));
+  const m = new THREE.MeshPhysicalNodeMaterial(), ends: N = (uv() as N).y.mul(Math.PI).sin().pow(1.5), rib: N = (uv() as N).x.mul(6.283 * 9).add(micro(positionLocal, 12).g.mul(2.5)).sin().mul(ends), cap: N = sstep(0.83, 0.93, (uv() as N).y);
+  m.colorNode = mix(vec3(0.20, 0.105, 0.042), vec3(0.36, 0.22, 0.10), hash(instanceIndex as N)).mul(rib.mul(0.10).add(0.9)).mul(micro(positionLocal, 18).g.mul(0.9).add(0.5));
+  m.colorNode = mix(m.colorNode as N, vec3(0.50, 0.42, 0.27), cap);
   m.normalNode = reliefNormal(rib.mul(0.004)); m.roughnessNode = float(0.46);
   const r = rng(3), im = new THREE.InstancedMesh(g, m, count);
   for (let i = 0; i < count; i++) {
@@ -101,17 +119,18 @@ export async function beetle(at: THREE.Vector3, normal: THREE.Vector3, yaw: numb
 
 /** Thatch around the nest entrance. */
 export function thatch(s: Surface, x: number, z: number): THREE.InstancedMesh {
-  const g = new THREE.CylinderGeometry(0.022, 0.028, 1, 7, 6); g.translate(0, 0.5, 0);
+  const g = strand(0.019, 0.012, 0.13, 8, 14, (t) => Math.min(1, 9 * t + 0.6) * Math.min(1, (1 - t) * 9 + 0.35));
   const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.62 });
-  m.colorNode = mix(vec3(0.07, 0.030, 0.012), vec3(0.27, 0.135, 0.05), hash(instanceIndex as N)).mul(micro((positionLocal as N).mul(vec3(6, 0.6, 6)), 9).g.mul(0.7).add(0.65));
+  const tone: N = hash(instanceIndex as N), age: N = hash((instanceIndex as N).add(50));
+  m.colorNode = mix(mix(vec3(0.045, 0.022, 0.012), vec3(0.20, 0.092, 0.034), tone), vec3(0.17, 0.145, 0.115), age.pow(4)).mul(sstep(0.0, 0.10, (uv() as N).y).mul(0.65).add(0.35)).mul(micro((positionLocal as N).mul(vec3(6, 0.6, 6)), 9).g.mul(0.7).add(0.65));
   const r = rng(21), ms: THREE.Matrix4[] = [];
-  for (let i = 0; i < 2600; i++) {
+  for (let i = 0; i < 4600; i++) {
     const d = 0.62 + 3.6 * r() ** 1.2, an = r() * 6.283, px = x + Math.cos(an) * d, pz = z + Math.sin(an) * d, L = 0.6 + r() * 1.5;
     const yaw = an + 1.57 + (r() - 0.5) * 2.0, q = new THREE.Vector3(px + Math.cos(yaw) * L, 0, pz + Math.sin(yaw) * L);
     if (Math.hypot(q.x - x, q.z - z) < 0.6) continue;
     q.y = s.height(q.x, q.z) + r() * 0.16;
     const o = new THREE.Vector3(px, s.height(px, pz) + r() * 0.16, pz), dir = q.sub(o).normalize();
-    ms.push(new THREE.Matrix4().compose(o, new THREE.Quaternion().setFromUnitVectors(UP, dir), new THREE.Vector3(0.8 + r() * 0.6, L, 0.8 + r() * 0.5)));
+    ms.push(new THREE.Matrix4().compose(o, new THREE.Quaternion().setFromUnitVectors(UP, dir).multiply(new THREE.Quaternion().setFromAxisAngle(UP, r() * 6.283)), new THREE.Vector3(0.55 + r() ** 2 * 1.3, L, 0.7 + r() * 0.8)));
   }
   const im = new THREE.InstancedMesh(g, m, ms.length); ms.forEach((q, i) => im.setMatrixAt(i, q));
   im.castShadow = im.receiveShadow = true; im.frustumCulled = false;
@@ -144,7 +163,9 @@ export async function branch(): Promise<{ mesh: THREE.Mesh; over(ground: Surface
   let src: THREE.Mesh | undefined;
   g.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.name.endsWith('_b')) src = o as THREE.Mesh; });
   const from = src!.material as THREE.MeshStandardMaterial, m = new THREE.MeshStandardNodeMaterial({ map: from.map, normalMap: from.normalMap, roughnessMap: from.roughnessMap });
-  m.colorNode = (texture(from.map!) as N).rgb.mul(micro(positionLocal, 700).r.mul(0.5).add(0.8)).mul(1.15);
+  const w: N = positionWorld, bark: N = micro(w.mul(vec3(1, 1, 0.35)), 16), grit: N = micro(w, 34);
+  m.colorNode = (texture(from.map!) as N).rgb.mul(bark.g.mul(0.9).add(0.55)).mul(grit.b.mul(0.5).add(0.75)).mul(1.1);
+  m.normalNode = reliefNormal(bark.g.mul(0.045).add(bark.r.mul(0.012)).add(grit.g.mul(0.008)), normalMap(texture(from.normalMap!)) as N);
   const mesh = solid(new THREE.Mesh(src!.geometry, m));
   mesh.scale.setScalar(44); mesh.rotation.set(0, 0.35, 0); mesh.position.set(0, 1.1, 0);
   mesh.updateMatrixWorld(true);

@@ -42,7 +42,7 @@ def meso_shape(p, u, a):
 meso = make("mesosoma", *loft(meso_rows, lambda p, u, a: mix(RED, DARKRED, (p.z - 0.42) * 3.6 * (1 if p.y > -0.3 else .5)),
                               96, 72, meso_shape)[:2], CUTICLE,
             loft(meso_rows, lambda p, u, a: mix(RED, DARKRED, (p.z - 0.42) * 3.6 * (1 if p.y > -0.3 else .5)), 96, 72, meso_shape)[2], ant)
-hairs("mesosoma_hair", meso, 300, 0.14, BACK * 0.5, 0.0042, meso)
+hairs("mesosoma_hair", meso, 170, 0.13, BACK * 0.5, 0.0029, meso)
 hairs("mesosoma_down", meso, 2200, 0.05, BACK * 2.6, 0.0020, meso)
 
 # --- Petiole: upright scale ---------------------------------------------------------------------------------
@@ -84,7 +84,7 @@ def gaster_color(p, u, a):
 v, f, c = loft(gas_rows, gaster_color, 190, 84, gaster_shape)
 gaster = make("gaster", v, f, CUTICLE, c, ant)
 gaster.location = (0, -1.72, -0.20)
-hairs("gaster_hair", gaster, 520, 0.17, BACK * 1.1, 0.0036, gaster)
+hairs("gaster_hair", gaster, 380, 0.16, BACK * 1.1, 0.0029, gaster)
 hairs("gaster_down", gaster, 3000, 0.075, BACK * 4.2, 0.0019, gaster)
 
 # --- Head: broad behind, tapering to the clypeus ----------------------------------------------------------------
@@ -112,7 +112,7 @@ def head_color(p, u, a):
 
 v, f, c = loft(head_rows, head_color, 110, 96, head_shape)
 skull = make("skull", v, f, CUTICLE, c, head)
-hairs("skull_hair", skull, 200, 0.12, Vector((0, 0.5, 0)), 0.004, skull, lambda p, n: p.y > 0.1)
+hairs("skull_hair", skull, 110, 0.11, Vector((0, 0.5, 0)), 0.0028, skull, lambda p, n: p.y > 0.1)
 hairs("skull_down", skull, 2200, 0.05, Vector((0, 2.6, 0)), 0.0020, skull, lambda p, n: p.y > 0.05)
 
 for s, tag in ((-1, "L"), (1, "R")):
@@ -127,7 +127,7 @@ for s, tag in ((-1, "L"), (1, "R")):
     m = Matrix.Identity(3)
     yax = (Vector((0, 1, 0)) - n * n.y).normalized()
     m.col[0], m.col[1], m.col[2] = yax.cross(n), yax, n
-    e.matrix_local = Matrix.Translation((s * 0.655, 0.60, 0.245)) @ m.to_4x4() @ Matrix.Diagonal((0.165, 0.225, 0.115, 1))
+    e.matrix_local = Matrix.Translation((s * 0.655, 0.60, 0.245)) @ m.to_4x4() @ Matrix.Diagonal((0.160, 0.225, 0.080, 1))
 
     # Mandible: a curved, toothed blade hinged at the front corner.
     base = Vector((s * 0.36, 1.56, -0.13))

@@ -3,7 +3,9 @@ import { float, instanceIndex, hash, mix, mx_noise_float, positionLocal, texture
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import type { Ground } from './ground';
+import { micro } from './micro';
 import { noise2, rng } from './noise';
+import { flake, strand } from './shapes';
 import { reliefNormal, type N } from './tsl-util';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -44,23 +46,6 @@ function scatter(geo: THREE.BufferGeometry, mat: THREE.Material, mats: THREE.Mat
   im.castShadow = im.receiveShadow = true;
   im.frustumCulled = false;
   return im;
-}
-
-/** A bent, tapering tube or blade along +Y, one unit long. */
-function strand(width: number, thick: number, bend: number, sides: number, rows: number, taper: (t: number) => number): THREE.BufferGeometry {
-  const v: number[] = [], t: number[] = [], ix: number[] = [];
-  for (let r = 0; r <= rows; r++) for (let s = 0; s <= sides; s++) {
-    const u = r / rows, a = (s / sides) * Math.PI * 2, w = Math.max(taper(u), 0.02);
-    v.push(Math.cos(a) * width * w, u - bend * bend * u * u * 0.4, Math.sin(a) * thick * w + bend * u * u);
-    t.push(s / sides, u);
-    if (r < rows && s < sides) { const i = r * (sides + 1) + s, j = i + sides + 1; ix.push(i, j, i + 1, j, j + 1, i + 1); }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2));
-  g.setIndex(ix);
-  g.computeVertexNormals();
-  return g;
 }
 
 /** @param clear circles (x, z, radius) kept free of loose pieces */
@@ -119,6 +104,24 @@ export async function createScenery(ground: Ground, clear: [number, number, numb
   crumbMat.colorNode = vec3(grey).mul(mix(vec3(0.55, 0.40, 0.27), vec3(1.05, 0.93, 0.74), hash((instanceIndex as N).add(7)))).mul(0.8);
   group.add(scatter(simplified(st.geometry, 130), crumbMat, crumbs));
 
+  // Curled scraps of dead leaf overlapping the soil.
+  const flakeMat = translucent(null, vec3(0.32, 0.13, 0.03), 0.5), fp: N = positionLocal;
+  const side: N = fp.x.mul(17).add(fp.z.abs().mul(-15)).add(micro(fp, 5).g.mul(1.6)).sin().abs().oneMinus().pow(9);
+  const vein: N = fp.z.abs().mul(-55).exp().max(side.mul(0.45));
+  flakeMat.colorNode = mix(mix(vec3(0.050, 0.027, 0.015), vec3(0.150, 0.082, 0.038), hash((instanceIndex as N).add(31))), vec3(0.022, 0.013, 0.008), micro(fp, 9).g.mul(micro(fp, 26).g).mul(2.6).clamp(0, 1)).mul(vein.mul(0.45).add(0.9));
+  flakeMat.normalNode = reliefNormal(vein.mul(0.004).add(micro(fp, 30).g.mul(0.008)).add(micro(fp, 60).b.mul(0.004)));
+  flakeMat.roughness = 0.72;
+  for (let k = 0; k < 4; k++) {
+    const ms: THREE.Matrix4[] = [];
+    for (let i = 0; i < 70; i++) {
+      const r = 1.0 + 15 * rand() ** 1.1, a = rand() * 6.283, x = Math.cos(a) * r, z = Math.sin(a) * r, s = 0.20 + 0.85 * rand() ** 2.4;
+      // Large scraps stay out of the ant's immediate surroundings.
+      if (!free(x, z) || (s > 0.4 && r < 3.4)) continue;
+      ms.push(at(x, z, -0.01 - s * 0.02, new THREE.Vector3(s, s * (rand() < 0.35 ? -1 : 1), s), lie(x, z, rand() * 6.283, 0.8).multiply(euler((rand() - 0.5) * 0.5, 0, (rand() - 0.5) * 0.5))));
+    }
+    group.add(scatter(flake(k + 1), flakeMat, ms));
+  }
+
   // Moss cushions.
   const mossSrc = (meshNamed(moss, 'moss_01_a_LOD0').material as THREE.MeshStandardMaterial);
   const mossMat = translucent(mossSrc, vec3(0.30, 0.42, 0.05), 2.2);
@@ -162,12 +165,12 @@ export async function createScenery(ground: Ground, clear: [number, number, numb
   // Grass blades.
   const blade = strand(0.016, 0.0016, 0.42, 10, 22, (t) => Math.min(1, 0.45 + t * 2.2) * (1 - t) ** 0.55);
   const gTone: N = hash((instanceIndex as N).add(91));
-  const vein: N = (uv() as N).x.mul(6.283 * 14).sin().mul(0.5).add(0.5);
-  const grassCol: N = mix(vec3(0.075, 0.155, 0.020), vec3(0.17, 0.22, 0.045), gTone).mul(vein.mul(0.22).add(0.86));
+  const rib: N = (uv() as N).x.mul(6.283 * 14).sin().mul(0.5).add(0.5);
+  const grassCol: N = mix(vec3(0.075, 0.155, 0.020), vec3(0.17, 0.22, 0.045), gTone).mul(rib.mul(0.22).add(0.86));
   const grassMat = translucent(null, grassCol.mul(2.6), 2.6);
   grassMat.colorNode = mix(vec3(0.24, 0.23, 0.10), grassCol, (uv() as N).y.mul(5).clamp(0, 1));
   grassMat.roughness = 0.42;
-  grassMat.normalNode = reliefNormal(vein.mul(0.0035));
+  grassMat.normalNode = reliefNormal(rib.mul(0.0035));
   const blades: THREE.Matrix4[] = [];
   const tufts: [number, number, number][] = [[-3.1, -7.4, 14], [6.6, -7, 16], [-9, -1.5, 14], [12, -4, 14], [-12, -11, 22], [3, -21, 26], [17, -13, 24], [-22, -20, 30], [24, -30, 34], [-6, -34, 34], [-6.5, 7.5, 18], [-10, 7, 20], [-4, 14, 24], [-16, 16, 34], [-12, 20, 34], [-22, 14, 30]];
   for (const [cx, cz, count] of tufts) for (let i = 0; i < count; i++) {

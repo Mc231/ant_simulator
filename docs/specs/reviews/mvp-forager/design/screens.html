@@ -21,15 +21,15 @@ kbd{display:inline-block;min-width:1.7rem;padding:0 .5rem;border:1px solid var(-
 .menu>div{margin:auto 0;padding:2rem clamp(1.25rem,3.4vw,3.4rem);width:100%;display:grid;gap:1.4rem}
 .menu h1{font-size:clamp(2.6rem,5.2vw,4.6rem);line-height:1}.menu h2{font-size:clamp(1.9rem,3.2vw,2.8rem);line-height:1.08}
 .menu p{color:var(--dim);max-width:34ch}
-button{display:block;width:100%;max-width:17rem;padding:.7rem 1.1rem;margin-bottom:.55rem;border:1px solid var(--line);border-radius:4px;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+button{display:block;min-height:44px;width:100%;max-width:17rem;padding:.7rem 1.1rem;margin-bottom:.55rem;border:1px solid var(--line);border-radius:4px;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 button small{display:block;color:var(--dim);font-size:.85rem}button:hover{background:rgba(244,240,230,.10)}
 button.main{background:var(--amber);border-color:var(--amber);color:#1b1406;font-weight:600}
 :focus-visible,label:has(input[type=radio]:focus-visible){outline:3px solid var(--ink);outline-offset:3px}
 dl{display:grid;grid-template-columns:auto 1fr;gap:.45rem 1rem;color:var(--dim);font-size:.9rem}dl.n dd{color:var(--ink);font-variant-numeric:tabular-nums}dd{margin:0}
-.row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem 1rem;padding:.6rem 0;border:0;border-bottom:1px solid #45423a;min-width:0}
+.row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem 1rem;padding:.3rem 0;border:0;border-bottom:1px solid #45423a;min-width:0}
 .row legend{float:left;padding:0}.row>.ctl{display:flex;align-items:center;gap:.6rem}
-.seg{display:flex;border:1px solid var(--line);border-radius:4px;font-size:.88rem}.seg input{position:absolute;opacity:0}.seg label{padding:.3rem .7rem;border-radius:3px;cursor:pointer}.seg label:has(:checked){background:var(--ink);color:#15130d}
-input[type=range]{width:8.5rem;accent-color:var(--amber)}output{min-width:2.2rem;text-align:right;font-variant-numeric:tabular-nums}
+.seg{display:flex;border:1px solid var(--line);border-radius:4px;font-size:.88rem}.seg input{position:absolute;opacity:0}.seg label{display:grid;place-items:center;min-width:44px;min-height:44px;padding:0 .7rem;border-radius:3px;cursor:pointer}.seg label:has(:checked){background:var(--ink);color:#15130d}
+input[type=range]{width:8.5rem;height:44px;accent-color:var(--amber)}output{min-width:2.2rem;text-align:right;font-variant-numeric:tabular-nums}
 .centre{position:absolute;inset:0;background:#0b0d09;overflow:auto;display:flex}.centre>div{margin:auto;width:min(27rem,100vw);padding:1.5rem}.centre h2{font-size:2.1rem;line-height:1.1;margin-bottom:.7rem}.centre p{color:var(--dim);margin-bottom:1.3rem}
 .plus{color:var(--amber)}
 </style>
@@ -43,7 +43,7 @@ input[type=range]{width:8.5rem;accent-color:var(--amber)}output{min-width:2.2rem
 <div class="box store"><div class="num">0 / 30</div><div class="label">Food in the nest</div></div>
 <div class="box energy "><div class="label">Energy</div><div class="bar" role="meter" aria-label="Energy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="94"><i style="width:94%"></i></div></div>
 <div class="box prompt"><kbd>E</kbd> Take food</div></div>
-<div class="screen" id="biting" data-bg="berryplay"><div class="box hint" role="status">Follow the smell of fruit. Hold <kbd>E</kbd> to bite</div>
+<div class="screen" id="biting" data-bg="biting"><div class="box hint" role="status">Follow the smell of fruit. Hold <kbd>E</kbd> to bite</div>
 <div class="box time"><svg width="92" height="38" viewBox="0 0 92 38" aria-hidden="true"><path d="M4 32A42 28 0 0 1 88 32" fill="none" stroke="#8d8778" stroke-width="2"/><circle cx="48.6" cy="4.1" r="6" fill="#f0b35a"/></svg><div class="num">9:30</div><div class="label">until dusk</div></div>
 <div class="box store"><div class="num">0 / 30</div><div class="label">Food in the nest</div></div>
 <div class="box energy "><div class="label">Energy</div><div class="bar" role="meter" aria-label="Energy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="94"><i style="width:94%"></i></div></div>
@@ -86,12 +86,12 @@ input[type=range]{width:8.5rem;accent-color:var(--amber)}output{min-width:2.2rem
 <div class="screen" id="low" data-bg="dusk">
 <div class="box time"><svg width="92" height="38" viewBox="0 0 92 38" aria-hidden="true"><path d="M4 32A42 28 0 0 1 88 32" fill="none" stroke="#8d8778" stroke-width="2"/><circle cx="87.0" cy="25.9" r="6" fill="#f0b35a"/></svg><div class="num">1:05</div><div class="label">until dusk</div></div>
 <div class="box store"><div class="num">27 / 30</div><div class="label">Food in the nest</div></div>
-<div class="box energy low"><div class="label">Energy low. Return to the nest</div><div class="bar" role="meter" aria-label="Energy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="16"><i style="width:16%"></i></div></div>
+<div class="box energy low"><div class="label">Too tired to run. Return to the nest</div><div class="bar" role="meter" aria-label="Energy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="16"><i style="width:16%"></i></div></div>
 </div>
 <div class="screen" id="low-reduced-motion" data-bg="dusk">
 <div class="box time"><svg width="92" height="38" viewBox="0 0 92 38" aria-hidden="true"><path d="M4 32A42 28 0 0 1 88 32" fill="none" stroke="#8d8778" stroke-width="2"/><circle cx="87.0" cy="25.9" r="6" fill="#f0b35a"/></svg><div class="num">1:05</div><div class="label">until dusk</div></div>
 <div class="box store"><div class="num">27 / 30</div><div class="label">Food in the nest</div></div>
-<div class="box energy low still"><div class="label">Energy low. Return to the nest</div><div class="bar" role="meter" aria-label="Energy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="16"><i style="width:16%"></i></div></div>
+<div class="box energy low still"><div class="label">Too tired to run. Return to the nest</div><div class="bar" role="meter" aria-label="Energy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="16"><i style="width:16%"></i></div></div>
 </div>
 <div class="screen" id="title" data-bg="nest"><div class="menu"><div><h1>Forager</h1><p>You are one ant. Bring 30 pieces of food home before dusk.</p><div><button class="main" autofocus>Play</button><button>Settings</button></div><dl><dt><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt><dd>Walk</dd><dt><kbd>Shift</kbd></dt><dd>Run</dd><dt><kbd>E</kbd> / <kbd>Q</kbd></dt><dd>Take food / drop it</dd><dt><kbd>Space</kbd></dt><dd>Lay a scent trail</dd><dt><kbd>F</kbd></dt><dd>See scent</dd><dt>Mouse, wheel</dt><dd>Look, zoom</dd><dt><kbd>Esc</kbd></dt><dd>Pause</dd></dl></div></div></div>
 <div class="screen" id="paused" data-bg="game"><div class="menu"><div><h2>Paused</h2><div><button class="main" autofocus>Resume</button><button>Settings</button><button>Restart<small>This run will be lost</small></button></div></div></div></div>
