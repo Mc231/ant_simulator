@@ -11,6 +11,7 @@ import { Locomotion, STANCE, type World } from '../sim/locomotion';
 import { add, lerp, norm, vec, type Vec3 } from '../sim/vec';
 import { createAnt } from './ant';
 import { carried } from './sets';
+import { createMinimap } from './minimap';
 import { createSisters } from './sisters';
 import { createStage } from './stage';
 import { createClimbWorld } from './surface';
@@ -70,6 +71,8 @@ export async function startGame(params: URLSearchParams): Promise<void> {
   const PROMPTS = { take: 'Hold E to bite', biting: 'Biting', pickup: 'E to pick up', eat: 'E to eat' }, NOTICES = { empty: 'The store is empty', full: 'Not hungry' };
   addEventListener('keydown', (e) => { if (e.code === 'Enter' && run.ended) location.reload(); });
 
+  const map = createMinimap(run, world.nest);
+
   const showLoose = () => {
     const there = new Set(run.food.loose.map((l) => l.id));
     for (const [id, m] of loose) if (!there.has(id)) { scene.remove(m); loose.delete(id); }
@@ -118,6 +121,7 @@ export async function startGame(params: URLSearchParams): Promise<void> {
     view.update(dt, frame.position, frame.up, ground);
     const depth = ground.terrain(frame.position.x, frame.position.z) - frame.position.y, away = Math.hypot(frame.position.x, frame.position.y - world.nest.y0, frame.position.z);
     const inside = run.inside;
+    map.update(dt, view.direction(0, 1, frame.up), frame.up);
     // The eyes take 1.5 s to get used to the dark or the light.
     dark += Math.max(-dt / 1.5, Math.min(dt / 1.5, (inside ? Math.min(1, depth / 3) : 0) - dark));
     stage.underground(dark, subject.copy(view.position as THREE.Vector3).addScaledVector(view.up as THREE.Vector3, 0.32).addScaledVector(view.forward as THREE.Vector3, -0.25));

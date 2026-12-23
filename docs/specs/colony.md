@@ -120,6 +120,15 @@ Everything else stays in force.
   along the curves; between equal ways the one whose next node comes first in the table of §4.1 wins. Inside a room the line
   starts at the point of the graph nearest to the ant.
 
+- **Mini map** (asked for by the owner, 2026-12-23): always on screen in the top right corner, in both views. It turns with the
+  player: up is where the player looks, and on a ceiling left and right are swapped so that they match the screen. While looking
+  straight up or down a wall it keeps still. The player is in the middle. A dotted line and the words under the map give the way
+  and its length.
+  - Above ground (45 to the rim): nest, food sources (a ring when empty), nestmates that are out, stones, branch, edge of the
+    area. The nest and sources beyond the rim become arrows on it. The way leads to the nest.
+  - Inside (17 to the rim): tunnels, darker when deeper, and the named rooms with ▲ or ▼ when they are more than 2.5 higher or
+    lower. The way leads to S when carrying, or when hungry and there is food; otherwise to E.
+
 ### 4.5 Who lives there
 - The queen (three times an ant's size, still but for antennae and breathing) in Q; about 40 eggs, larvae and cocoons in N; 8
   **caretakers** that walk between random rooms along the tunnels at 3 units/s and stand 2 to 5 s in each.
@@ -270,6 +279,7 @@ Everything else stays in force.
 | C14 | 1, 2 | Frame rates of §1; 30 simulated minutes without growing memory (±10%) | E2E `perf.spec.ts` |
 | C15 | 1, 2 | Fixed views match approved images: entrance from outside and inside, tunnel, store with 5 and 80 units (60 shown), queen, nursery, signs, tick on a blade, crawling, flipped | E2E `visual.spec.ts` |
 | C16 | 1 | Exposure settles within 1.5 s; caretakers keep moving and are not counted; far from the entrance the other side is not drawn, near it both are | E2E `nest.spec.ts` |
+| C17 | 1 | Mini map: directions, ceiling, still in a shaft, rim, levels, choice and length of the way (§4.4) | unit `minimap.test.ts`; seen in both views, above and below ground |
 
 **Benchmark for C14:** seed 1, High, 2560×1440, first person, scripted through the test hooks. Three scenes, each 5 s of warm-up and 20 s
 of measuring, in which the view turns once round at a constant rate: (a) centre of S with 80 units in the store; (b) centre of Q;
