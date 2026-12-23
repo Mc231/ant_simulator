@@ -1,6 +1,6 @@
 import { DT, REACH, type SourceDef } from './config';
+import type { Vec3 } from './vec';
 
-export interface Vec3 { x: number; y: number; z: number }
 export interface Source extends SourceDef { y: number; left: number }
 export interface Piece extends Vec3 { id: number }
 

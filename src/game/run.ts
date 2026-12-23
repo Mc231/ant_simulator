@@ -1,10 +1,11 @@
 import { cellOf, DT, HALF, LAYOUT, NEST_RADIUS, RUN_TICKS, STORE_TARGET, type Layout, type SourceDef } from '../sim/config';
 import { Energy, type Effort } from '../sim/energy';
 import { HomeField } from '../sim/flow';
-import { Food, Mandibles, type Vec3 } from '../sim/food';
+import { Food, Mandibles } from '../sim/food';
 import { Colony } from '../sim/nestmates';
 import { Rng } from '../sim/rng';
 import { ScentField, ScentLayer } from '../sim/scent';
+import type { Vec3 } from '../sim/vec';
 
 export interface PlayerInput {
   /** Wanted direction in the world, length 0 to 1. */

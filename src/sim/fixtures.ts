@@ -1,5 +1,6 @@
 import type { Body } from '../game/run';
-import type { Vec3 } from './food';
+import type { Hit, World } from './locomotion';
+import { add, scale, vec, type Vec3 } from './vec';
 import { DT, type Layout } from './config';
 
 /** Moves on a flat floor without turning or ramps. */
@@ -14,3 +15,27 @@ export class FlatBody implements Body {
   }
 }
 export const OPEN: Layout = { sources: [{ id: 'A', x: 20, z: 0, units: 12, raised: false }, { id: 'B', x: 0, z: 90, units: 20, raised: true }], obstacles: [] };
+
+export interface Box { min: Vec3; max: Vec3 }
+/** Solid boxes, hit from outside only. */
+export class Boxes implements World {
+  constructor(private readonly boxes: Box[]) {}
+  terrain(): number { return 0; }
+  ray(o: Vec3, d: Vec3, max: number): Hit | null {
+    let best: Hit | null = null;
+    for (const b of this.boxes) {
+      let near = -Infinity, far = Infinity, normal = vec(0, 0, 0);
+      for (const k of ['x', 'y', 'z'] as const) {
+        if (Math.abs(d[k]) < 1e-12) { if (o[k] < b.min[k] || o[k] > b.max[k]) near = Infinity; continue; }
+        const a = (b.min[k] - o[k]) / d[k], c = (b.max[k] - o[k]) / d[k];
+        if (Math.min(a, c) > near) { near = Math.min(a, c); normal = { ...vec(0, 0, 0), [k]: -Math.sign(d[k]) }; }
+        far = Math.min(far, Math.max(a, c));
+      }
+      if (near < 0 || near > far || near > (best?.distance ?? max)) continue;
+      best = { point: add(o, scale(d, near)), normal, distance: near };
+    }
+    return best;
+  }
+}
+export const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): Box => ({ min: vec(x0, y0, z0), max: vec(x1, y1, z1) });
+export const FLOOR = box(-200, -10, -200, 200, 0, 200);

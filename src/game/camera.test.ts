@@ -1,0 +1,17 @@
+import { expect, it } from 'vitest';
+import { box, Boxes, FLOOR } from '../sim/fixtures';
+import { dot, vec } from '../sim/vec';
+import { FollowCamera } from './camera';
+const settle = (c: FollowCamera, up = vec(0, 1, 0), w = new Boxes([FLOOR]), at = vec(0, 0.155, 0)) => { for (let i = 0; i < 240; i++) c.update(1 / 60, at, up, w); };
+
+it('keeps its distance between 2 and 8', () => { const c = new FollowCamera(); settle(c); expect(c.actual).toBeCloseTo(3.5, 2); c.zoom(-9999); settle(c); expect(c.actual).toBeCloseTo(2, 2); c.zoom(9999); settle(c); expect(c.actual).toBeCloseTo(8, 2); });
+it('stays in front of walls and above the ground', () => {
+  const w = new Boxes([FLOOR, box(-5, 0, 1.5, 5, 9, 3)]), c = new FollowCamera(); settle(c, undefined, w); expect(c.position.z).toBeLessThan(1.5);
+  c.look(0, -9999, 1, false); settle(c); expect(c.position.y).toBeGreaterThan(0); expect(c.pitch).toBeCloseTo(-0.1);
+});
+it('gives directions relative to the view', () => {
+  const c = new FollowCamera(), up = vec(0, 1, 0); expect(c.direction(0, 1, up).z).toBeCloseTo(-1); expect(c.direction(1, 0, up).x).toBeCloseTo(1); expect(c.direction(0, 0, up)).toEqual(vec(0, 0, 0));
+  const d = c.direction(1, 1, up); expect(dot(d, d)).toBeCloseTo(1); c.look(-Math.PI / 2 / 0.0025, 0, 1, true); expect(c.direction(0, 1, up).x).toBeCloseTo(-1);
+});
+it('turns with the ant onto a wall, where forward means up', () => { const c = new FollowCamera(), up = vec(0, 0, 1); expect(c.direction(0, 1, up).y).toBeCloseTo(1); settle(c, up, new Boxes([])); expect(c.forward.y).toBeCloseTo(1, 2); expect(c.position.z).toBeGreaterThan(0.5); });
+it('inverts vertical mouse movement on request', () => { const a = new FollowCamera(), b = new FollowCamera(); a.look(0, 40, 2, false); b.look(0, 40, 2, true); expect(a.pitch - 0.36).toBeCloseTo(0.36 - b.pitch); });
