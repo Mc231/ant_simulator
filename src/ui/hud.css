@@ -54,15 +54,27 @@
 .hud .prompt { bottom: calc(80 * var(--play)); }
 .hud .hint { bottom: var(--edge); }
 
-.hud .talk { position: absolute; left: 50%; bottom: 7%; width: min(760 * var(--play), 88vw); min-height: calc(120 * var(--play)); transform: translateX(-50%); padding: calc(4 * var(--play)) calc(72 * var(--play)) calc(4 * var(--play)) calc(12 * var(--play)); }
-.hud .talk .line { font-size: var(--large); line-height: 1.35; }
-.hud .talk kbd { position: absolute; right: calc(12 * var(--play)); bottom: calc(8 * var(--play)); }
+.hud .talk { position: absolute; left: 50%; bottom: 7%; width: min(760 * var(--play), 88vw); transform: translateX(-50%); padding: calc(2 * var(--play)) calc(12 * var(--play)) calc(4 * var(--play)); }
+/* Always as high as two lines, so that the box does not jump from line to line. */
+.hud .talk .line { min-height: 2.7em; font-size: var(--large); line-height: 1.35; }
+/* In the line of the name: what is said has the whole width. */
+.hud .talk .key { position: absolute; right: calc(12 * var(--play)); top: 0; color: var(--straw); }
 
 .hud .boss { width: min(420 * var(--play), 32vw); text-align: center; }
 .hud .boss p { font-weight: 600; }
-.hud .boss .health { height: calc(10 * var(--play)); background: var(--straw-faint); }
-.hud .boss i { display: block; width: 100%; height: 100%; background: var(--blood); }
-.hud .boss.held i { background: var(--moss); }
+.hud .boss .health { position: relative; height: calc(10 * var(--play)); margin-bottom: calc(3 * var(--play)); border-radius: calc(5 * var(--play)); background: var(--straw-faint); overflow: hidden; }
+.hud .boss i, .hud .hold i { display: block; height: 100%; }
+.hud .boss i { background: var(--blood); }
+/* From here on it leaps. */
+.hud .boss s { position: absolute; left: var(--leaps); top: 0; width: calc(3 * var(--play)); height: 100%; background: var(--root); }
+/* The time that is left to bite. */
+.hud .hold { display: block; height: calc(8 * var(--play)); margin: calc(2 * var(--play)) 0; border-radius: calc(4 * var(--play)); background: var(--straw-faint); overflow: hidden; }
+.hud .hold i { background: var(--moss); }
+
+/* Top right: the round map, and under it how far the dotted way is. */
+.hud .map { position: absolute; right: var(--edge); top: var(--edge); display: flex; flex-direction: column; align-items: center; gap: calc(4 * var(--play)); }
+.hud .map { --wide: clamp(200px, 27vh, 380px); }
+.hud .map canvas { width: var(--wide); height: var(--wide); }
 
 .hud .edge { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, var(--bruise) 82%, var(--bruise-most) 100%); }
 .hud .dot { position: absolute; left: 50%; top: 50%; width: calc(6 * var(--play)); height: calc(6 * var(--play)); margin: calc(-3 * var(--play)) 0 0 calc(-3 * var(--play)); border-radius: 50%; background: var(--root); box-shadow: 0 0 3px var(--night); opacity: .55; }

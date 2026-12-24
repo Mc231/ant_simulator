@@ -1,15 +1,13 @@
 import { expect, test } from './fixtures';
+import { hunters, visit } from './hunt';
 
-test('the first quest: talk to the queen, bring five pieces, see her eggs, and find it all again', async ({ game, page }) => {
+test.beforeEach(async ({ game }) => { await game.mouse(); });
+
+test('the first quest: talk to the queen, bring five pieces, see her eggs, and find it all again', async ({ game }) => {
   await game.open(); await game.press('Enter'); await game.playing();
   await expect(game.id('quest')).toHaveText('A Hungry Queen: talk to Orsa'); await expect(game.id('guide')).toContainText('Follow the star');
-  /** Stands at the edge of the queen's room and walks to her with the real key. */
-  const visit = async () => {
-    await game.ask((a) => { const f = a.world.nest.floor('Q', 2.9, 0); a.walk.place({ x: f.x, y: f.y + 0.2, z: f.z }, { x: -1, y: 0, z: 0 }); a.view.forward = { x: -1, y: 0, z: 0 }; });
-    await page.keyboard.down('KeyW'); await page.waitForFunction(() => document.querySelector('[data-testid=prompt]')?.textContent === 'E to talk to Orsa'); await page.keyboard.up('KeyW');
-  };
-  await visit(); await game.press('KeyE'); await expect(game.id('talk-name')).toHaveText('Orsa'); await expect(game.id('talk-line')).toHaveText('You are awake, daughter. Good. So few of us are.');
-  await game.press('KeyE'); await expect(game.id('talk-line')).toContainText('I cannot lay on an empty stomach'); await game.press('KeyE'); await expect(game.id('talk-line')).toContainText('five pieces of food'); await game.press('KeyE');
+  await visit(game); await game.press('KeyE'); await expect(game.id('talk-name')).toHaveText('Orsa'); await expect(game.id('talk-line')).toHaveText('You are awake, daughter. Good. So few of us are.'); await expect(game.id('talk-key')).toHaveText('E next');
+  await game.press('KeyE'); await expect(game.id('talk-line')).toContainText('I cannot lay on an empty stomach'); await game.press('KeyE'); await expect(game.id('talk-line')).toContainText('five pieces of food'); await expect(game.id('talk-key')).toHaveText('E close'); await game.press('KeyE');
   await expect(game.id('talk')).toBeHidden(); await expect(game.id('quest')).toHaveText('A Hungry Queen: 0 / 5 pieces of food'); await expect(game.id('guide')).toBeHidden(); expect(await game.ask((a) => a.run.brood.young.length)).toBe(0);
 
   // Two pieces, then the page is left in the middle of the quest.
@@ -19,7 +17,7 @@ test('the first quest: talk to the queen, bring five pieces, see her eggs, and f
   await game.reload(); await game.focused('start-continue'); await expect(game.id('start-quest')).toContainText('2 / 5 pieces of food'); await game.press('Enter'); await game.playing(); await expect(game.id('quest')).toContainText('2 / 5');
 
   await game.ask((a) => { a.run.body.place(a.world.nest.at('S')); }); for (const n of [3, 4, 5]) await bring(n);
-  await expect(game.id('quest')).toHaveText('A Hungry Queen: go back to Orsa'); await visit(); await game.press('KeyE'); await expect(game.id('talk-line')).toContainText('I can smell it'); await game.press('KeyE'); await expect(game.id('talk-line')).toContainText('first eggs'); await game.press('KeyE');
+  await expect(game.id('quest')).toHaveText('A Hungry Queen: go back to Orsa'); await visit(game); await game.press('KeyE'); await expect(game.id('talk-line')).toContainText('I can smell it'); await game.press('KeyE'); await expect(game.id('talk-line')).toContainText('first eggs'); await game.press('KeyE');
   await expect(game.id('status')).toContainText('Young 3'); await expect(game.id('quest')).toHaveText('Room to Grow: talk to Tilly');
   await game.press('Escape'); await game.focused('start-continue'); const saved = await game.colony(); expect(saved.quests).toMatchObject({ M1: 'done', M2: 'open', S2: 'open' }); expect(saved.brood).toHaveLength(3);
   await game.reload(); await game.focused('start-continue'); await expect(game.id('start-quest')).toContainText('Room to Grow'); await game.press('Enter'); await game.playing(); await expect(game.id('status')).toContainText('Young 3'); expect(await game.ask((a) => [a.run.seed, a.run.quests.state['M1']])).toEqual([saved.seed, 'done']);
@@ -40,4 +38,28 @@ test('digging: a load out of the wall and out of the nest counts, helpers dig on
   await inD(); await expect(game.id('guide')).toContainText('R calls others'); await game.press('KeyR'); await expect.poll(() => game.ask((a) => [a.run.colony.diggers, a.run.digging.wall])).toEqual([4, 2]);
   // Smelling in the nest explains the signs.
   await page.keyboard.down('KeyF'); await expect(game.id('guide')).toContainText('Green arrows: out'); await page.keyboard.up('KeyF'); await expect(game.id('guide')).not.toContainText('Green arrows');
+});
+
+test('the end of the chapter: the page, on with the game, and never again', async ({ game }) => {
+  await game.keep(hunters('ready')); await game.open(); await game.press('Enter'); await game.playing(); await visit(game); await game.press('KeyE'); await expect(game.id('talk-line')).toContainText('You brought them home, daughter'); await game.press('KeyE'); await expect(game.id('talk-line')).toContainText('The path past the seeds is open'); await game.press('KeyE');
+  await expect(game.id('chapter-page')).toBeVisible(); await game.playing(false); await game.focused('chapter-keep'); await expect(game.id('chapter-page')).toContainText('Chapter 1 complete'); await expect(game.id('chapter-page')).toContainText('Chapter 2 is not made yet');
+  await expect(game.id('chapter-figures')).toContainText('10 min'); await expect(game.id('chapter-figures').locator('dd').nth(1)).toHaveText('20'); await expect(game.page.getByRole('dialog', { name: 'Chapter 1 complete' })).toBeVisible();
+  // The game stands still behind it, and the focus goes round.
+  const at = await game.ask((a) => a.run.ticks); await game.press('Tab'); await game.focused('chapter-start'); await game.press('ArrowDown'); await game.focused('chapter-keep'); await game.page.waitForTimeout(200); expect(await game.ask((a) => a.run.ticks)).toBe(at);
+  await game.press('Enter'); await game.playing(); await expect(game.id('chapter-page')).toBeHidden(); await game.run(20); await game.playing(); expect(await game.ask((a) => a.run.chapterEnds)).toBe(false);
+  await game.press('Escape'); await game.focused('start-continue'); expect((await game.colony()).end).toMatchObject({ sideDone: 0 }); await game.reload(); await game.press('Enter'); await game.playing(); await game.run(20); await game.playing();
+});
+
+test('a page of the chapter that was not answered comes again, and leads to the start screen', async ({ game }) => {
+  await game.keep(hunters('done', { end: { playS: 4000, longestGapS: 100, sideDone: 1, births: 12, deaths: 3 }, counters: { chapterSeen: false } })); await game.open(); await game.press('Enter'); await expect(game.id('chapter-page')).toBeVisible(); await expect(game.id('chapter-figures')).toContainText('1 h 6 min');
+  await game.press('ArrowDown', 'Enter'); await expect(game.id('page-start')).toBeVisible(); await game.focused('start-continue'); await game.press('Enter'); await game.playing(); await game.run(20); await game.playing(); expect((await game.colony()).counters.chapterSeen).toBeTruthy();
+});
+
+test('the page of the chapter: held keys choose nothing, Esc goes on, and a reload brings it only before the choice (U22)', async ({ game, page }) => {
+  await game.keep(hunters('ready')); await game.open(); await game.press('Enter'); await game.playing(); await visit(game); await game.press('KeyE', 'KeyE'); await expect(game.id('talk-key')).toHaveText('E next'); await game.press('KeyE'); await expect(game.id('talk-key')).toHaveText('E close'); await expect(game.id('chapter-page')).toHaveCount(0);
+  // Enter and Space are held since before; it opens after the last line, and both are let go there.
+  await page.keyboard.down('Enter'); await page.keyboard.down('Space'); await game.press('KeyE'); await expect(game.id('chapter-page')).toBeVisible(); for (const key of ['Enter', 'Space']) { await page.keyboard.down(key); await page.keyboard.up(key); } await page.waitForTimeout(400); await expect(game.id('chapter-page')).toBeVisible(); await game.playing(false); await game.focused('chapter-keep');
+  await expect(game.id('chapter-figures').locator('dt')).toHaveText(['Playing time', 'Ants', 'Born', 'Died', 'Food brought in', 'Ticks killed', 'Side quests done']);
+  await game.reload(); await game.press('Enter'); await expect(game.id('chapter-page')).toBeVisible(); await page.waitForTimeout(400); await game.press('Escape'); await game.playing(); await expect(game.id('chapter-page')).toBeHidden(); await game.run(20); await game.playing();
+  await game.reload(); await game.press('Enter'); await game.playing(); await game.run(20); await game.playing(); await expect(game.id('chapter-page')).toHaveCount(0);
 });

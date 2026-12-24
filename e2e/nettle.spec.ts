@@ -1,5 +1,7 @@
 import { expect, test } from './fixtures';
 
+test.beforeEach(async ({ game }) => { await game.mouse(); });
+
 test('Nettle: she is freed by talking, comes home, goes with the player, waits, and is still there after a reload', async ({ game }) => {
   await game.keep({ seed: 3, playS: 200, nestmates: 12, quests: { M1: 'done', M2: 'done', M3: 'active', S1: 'active' }, store: { fruit: 6 } });
   await game.open(); await game.focused('start-continue'); await game.press('Enter'); await game.playing(); await expect(game.id('quest')).toHaveText('Meat for the Young: 13 / 20 ants'); await game.press('Tab'); await expect(game.id('quest')).toHaveText('Nettle Is Missing: look by the big stone'); await expect(game.id('companion')).toBeEmpty();

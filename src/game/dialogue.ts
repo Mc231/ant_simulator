@@ -65,6 +65,9 @@ export class Dialogue {
     return lines.length ? { lines } : null;
   }
 
+  /** The line in the box is the last one: the key closes it. */
+  get closes(): boolean { return !!this.talk && this.at >= this.talk.lines.length - 1; }
+
   /** Whether somebody has something new to say, or is looked for. */
   calls(who: Speaker): boolean { const { quests } = this; return quests.calls(who) || (who === 'bark' && this.owes) || (who === 'nettle' && quests.state.S1 === 'active' && quests.s1Step === 'searching'); }
 

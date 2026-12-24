@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Approved in advance by the owner, review passed. Slices 1 to 4 of §8 are built, see §10 |
+| Status | Approved in advance by the owner, review passed. All six slices of §8 are built, see §10. Open: an independent look at the pictures of U10, U11 and Q16, and the code review |
 | Workflow phase | implementation (see ~/.claude/skills/feature) |
 | Platform | Desktop Chrome, 1280×720 to 2560×1440; texts, sizes and display rules are chosen so that phones can follow |
 | Roadmap | F-08 with idea I-07, built after F-07 |
@@ -395,7 +395,7 @@ Taken without waiting (`CLAUDE.md`); the owner can change each later.
 | Dying out | `Shell.darken` counts 90 steps of the rules (test id `dusk`), then `Menu.end`. `Shell.bury` is the only place that calls `SaveBook.clear` | One place to look at when a save is lost |
 | Lost graphics | The open page is closed before the fault is shown | Otherwise its keys would still be heard behind it |
 | Tab changed (U13) | Loss of the window's focus is real in the test; the hidden tab is played | Playwright cannot make Chrome hide a page |
-| Contrast of a cap | `root` on a cap over white: 5.7 on a page, 7.3 on a plate | Worked out, not measured in the picture (U7, slice 6) |
+| Contrast of a cap | `root` on a cap over white: 5.7 on a page, 7.3 on a plate | Worked out then; measured since (U7) |
 
 ### Slices 3 and 4: living picture and read-out
 | What | How it is, or differs from the text above | Why |
@@ -416,11 +416,37 @@ Taken without waiting (`CLAUDE.md`); the owner can change each later.
 | Messages | `Messages.held` stops their time while something more urgent stands there or somebody talks | |
 | State | `ui/state.ts` (new) draws body, colony and Nettle; the read-out is worked out after the rules, at most 30 times a second | |
 
-**In between, until slice 5:** talk box, boss bar and map work in their new places but have the old look: "E" without "next" and "close", no notch, no bar for the hold, the map in its old colours and font. The quest line of M4 still says "0 / 1 spider" (U19).
-
 **Speed** (2560×1440, `?gpu`, `scale` 0.8, median and 95%, before → after in turns): main menu with 10 extras 11.9 / 16.8 → 11.7 / 14.6 ms and 14.0 / 19.5 → 12.8 / 22.3 ms; mound in play 11.3 / 14.1 → 10.9 / 15.8 ms and 12.0 / 15.5 → 10.5 / 13.2 ms. The differences are within what the same code varies by. `npm run bench:screens`: menu 11.7 and 11.6 ms; 60 pictures a second behind the menu, 30 behind the pause.
 
 **Pictures:** `docs/pictures/f-08-menu-play.jpg`.
+
+### Slices 5 and 6: talk, boss, map, proof
+| What | How it is, or differs from the text above | Why |
+|---|---|---|
+| Talk box | `[E]` with "next" or "close" stands in the line of the name, at the right. `Dialogue.closes` says which | Beside the line it would take width from the longest lines, which fit into two only just |
+| Choices | There are none: chapter 1 has no answers to choose from ([chapter-1.md](chapter-1.md) §2, "Not now") | |
+| Hold | The bar is part of the plate of the alert and shows `HELD` of `sim/spider.ts`; the notch shows `LEAPS_AT` | The numbers of the rules, not copies of them |
+| Quest line of M4 | `huntOf` in `game/goals.ts` decides (few, ask, march, fight), `HUNT` in `ui/texts.ts` has the words. Whoever fights alone also reads "bite when they hold its legs"; the advice then says to run | |
+| Map | Circle 122 of 250, caption under it on a plate of its own instead of inside | The caption covered what lies there |
+| Names on the map | They also keep clear of the marks of star and nest. The name of a star in a room of the nest carries the arrow for its level like the others | A name over the nest hid it |
+| Star on Longshadow | It stands on its back, over the legs; the rim of the spider no longer changes colour | |
+| Colours of food, ticks, ants and tunnels on the map | Stand in `render/minimap.ts` | They are marks, and U15 is about style sheets. Letters, star, way and ground come from `tokens.css` |
+| U7 | Worst twentieth = mean of the 5% of points with the lowest contrast | |
+| U10 | Read-out at rest, filled by the test; loading with one file kept back | |
+| U11, `f-08-screens.jpg` | Made anew by `PICTURES=1 npx playwright test screens-look.spec -g U11`; otherwise the sheet stays among the test results | So that `npm run e2e` changes no document |
+| Save of a dead colony | The page of the end once failed to open in a test: food was left, the queen laid an egg in the 3 s of dying, and the colony lived on, as it should. `game.dies()` now stops her laying | |
+| Mouse in the E2E tests | Every spec plays the lock of the mouse (`game.mouse()`) or its refusal (`game.refuses()`); only the test of B-17 does not | Chrome sometimes gives a test window the real mouse. When it was lost again, the game went to the pause as it should, and two tests failed |
+| B-17 | The test asks for the real focus again before each change; if another window does not take it, its own is put away (minimized). Only if it keeps the focus even then does the test skip itself | Every reload plays the focus anew, so `hasFocus()` stayed true |
+
+**Measured** (2560×1440, 2026-12-24)
+- U7, lowest contrast over white, black and forest: pages 4.7 (pause over white), read-out 5.6, names on the map 7.3; sign of the focus 5.3.
+- U14: menu 12.6 and 12.3 ms; read-out 0.044 ms of script for each picture, 0.74% fewer pictures (112.3 against 113.1). U17: 60.0 behind the menu, 29.8 behind the pause, 206 in play.
+- `?gpu`, before and after in turns, median: near the mound 11.4 and 11.4 → 11.3 and 11.5 ms; fight 12.2 to 12.6 → 12.1 to 12.4 ms. No difference.
+- Q15: [chapter-1.md](chapter-1.md) §12.
+
+**Not met by a test:** U11 and Q16 ask for an independent reviewer of the first pictures; nobody has done that yet.
+
+**Pictures:** `docs/pictures/f-08-talk-fight-map.jpg`, `docs/pictures/f-08-screens.jpg`.
 
 ## Review log
 | Phase | Round | Reviewer | Blockers / should / nits | Result | Link |

@@ -1,5 +1,7 @@
 import { expect, test, type Game } from './fixtures';
 
+test.beforeEach(async ({ game }) => { await game.mouse(); });
+
 /** The loudest value of the last 0.17 s, taken at the end of the sound system, before the loudspeaker. 0 only if it is exactly silent; -1 without a sound system. */
 const loudest = (game: Game) => game.page.evaluate(() => {
   const m = window.__ant.hearing.engine.mixer, w = window as unknown as { ear?: AnalyserNode };

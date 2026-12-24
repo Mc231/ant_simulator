@@ -1,4 +1,7 @@
 import { expect, test, type Game } from './fixtures';
+import { askBark, enter, hunters, march, near } from './hunt';
+
+test.beforeEach(async ({ game }) => { await game.mouse(); });
 
 /** All six quests are known: two are open beside the tracked one. */
 const colony = (quests: object = {}, more: object = {}) => ({ seed: 3, playS: 1500, nestmates: 22, quests: { M1: 'done', M2: 'done', M3: 'done', M4: 'active', S1: 'active', S2: 'active', ...quests }, loads: 9, store: { fruit: 9, meat: 4 }, brood: [{ age: 10 }], ...more });
@@ -162,7 +165,7 @@ test.describe('read-out in play', () => {
   });
 
   test('every hint at its place for a new colony, by keyboard and with a refused mouse (U21)', async ({ game, page }) => {
-    test.setTimeout(90_000); await page.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.reject(new Error('refused')); });
+    test.setTimeout(90_000); await game.refuses();
     await game.open(); await game.press('Enter'); await game.playing(); const hint = game.id('hint'); await expect(hint).toHaveText('Click to look with the mouse');
     // In a pause its time stands still; coming back asks anew.
     await game.press('Escape'); await game.playing(false); await page.waitForTimeout(500); await game.press('Enter'); await game.playing(); await expect(hint).toHaveText('Click to look with the mouse');
@@ -188,6 +191,27 @@ test.describe('read-out in play', () => {
     await game.ask((a) => { const t = a.run.enemy.all[0]; a.go(t.position.x + 4, t.position.z); }); await expect(game.id('live')).toHaveText('You smell a tick in the grass above you'); await game.press('KeyM'); await expect(game.id('live-sound')).toHaveText('Sound on'); await game.run(20); expect(await count('live: You smell a tick in the grass above you')).toBe(1);
     await game.ask((a) => { a.go(0, -8); a.run.colony.birth(); a.run.health.value = 55; }); await game.run(20); expect(await game.seen()).toContain('colony'); expect((await said()).filter((x) => /\d/.test(x))).toEqual([]);
   });
+});
+
+test('the quest line of Longshadow: the same words in play, in the pause and on the main menu (U19)', async ({ game }) => {
+  test.setTimeout(120_000);
+  const same = async (words: string, reload = true) => {
+    const text = `Longshadow: ${words}`; await expect(game.id('quest')).toHaveText(text); await game.press('Escape'); await game.focused('start-continue'); await expect(game.id('start-quest')).toHaveText(text); await expect(game.id('pause-colony').locator('li').first()).toHaveText(text);
+    if (reload) { await game.reload(); await game.focused('start-continue'); await expect(game.id('start-quest')).toHaveText(text); }
+    await game.press('Enter'); await game.playing();
+  };
+  await game.keep(hunters('open', { nestmates: 11 })); await game.open(); await game.press('Enter'); await game.playing(); await same('talk to Old Bark');
+  await game.ask((a) => { a.run.quests.state['M4'] = 'active'; }); await same('too few ants to march'); await game.ask((a) => { a.run.colony.birth(); }); await same('ask Old Bark for a march');
+  await march(game); await same('lead them to the hollow', false); await near(game); await enter(game); await same('bite when they hold its legs', false);
+  await game.ask((a) => { a.run.quests.state['M4'] = 'ready'; a.run.body.place(a.world.nest.at('G')); }); await expect(game.id('boss')).toBeHidden(); await same('go back to Orsa');
+});
+
+test('danger stands above an open talk box, and the box stays', async ({ game }) => {
+  await game.keep(hunters('open')); await game.open(); await game.press('Enter'); await game.playing();
+  await askBark(game); await expect(game.id('talk-key')).toHaveText('E next'); await expect(game.id('warning')).toBeHidden();
+  // A tick waits four steps away. By itself none comes so near to the nest.
+  await game.page.evaluate(() => { setInterval(() => { const { run } = window.__ant, t = run.enemy.all[0], { x, z } = run.body.position; t.state = 'waiting'; t.position = { x: x + 4, y: 4, z }; }, 30); });
+  await expect(game.id('warning')).toHaveText('You smell a tick in the grass above you'); await expect(game.id('talk')).toBeVisible(); expect(await game.seen()).toEqual(expect.arrayContaining(['warning', 'talk'])); const [above, box] = [(await game.id('warning').boundingBox())!, (await game.id('talk').boundingBox())!]; expect(above.y + above.height).toBeLessThan(box.y);
 });
 
 test('behind the menu: still with reduced motion, alive without, and the colony untouched (U2, U9)', async ({ game, page }) => {

@@ -1,3 +1,4 @@
+import { huntOf } from '../game/goals';
 import { Hints } from '../game/hints';
 import { Autosave, SaveBook, type Reading, type SaveData } from '../game/save';
 import type { Session } from '../game/session';
@@ -131,9 +132,9 @@ export class Shell {
   }
 
   private open(): void {
-    const { run, real } = this, { quests } = run;
+    const { run, real } = this, { quests } = run, hunt = huntOf(run);
     this.menu.open({
-      colony: real ? { ants: run.ants, young: run.brood.young.length, food: run.store.total, seconds: run.seconds, quest: questLine(quests), quests: questNotes(quests) } : null,
+      colony: real ? { ants: run.ants, young: run.brood.young.length, food: run.store.total, seconds: run.seconds, quest: questLine(quests, hunt), quests: questNotes(quests, hunt) } : null,
       ask: real ? 'replace' : this.guarded ? 'lose' : null, title: this.state === 'title', note: this.note,
     });
   }

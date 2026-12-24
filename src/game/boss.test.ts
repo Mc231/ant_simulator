@@ -7,7 +7,7 @@ import { HEALTH, LEASH } from '../sim/spider';
 import { len, norm, sub, vec, type Vec3 } from '../sim/vec';
 import { finish, fighter, ready, STYLES } from './boss.fixtures';
 import { company } from './company.fixtures';
-import { starOf } from './goals';
+import { huntOf, starOf } from './goals';
 import { BARK } from './people';
 import { Autosave, repair, snapshot, type SaveData } from './save';
 
@@ -44,6 +44,11 @@ describe('the word to march', () => {
   it('needs twelve nestmates', () => {
     const c = ready(1, { nestmates: 11 }), { run } = c; beside(c); expect(lines(c)).toEqual(['m4.few']); expect(run.march.state).toBe('none'); expect(marching(c)).toHaveLength(0); run.colony.birth(); expect(run.colony.alive).toBe(12);
     beside(c); expect(lines(c)[0]).toBe('m4.wait'); expect(run.march.state).toBe('going'); expect(marching(c)).toHaveLength(MARCHERS); expect(run.march.elder.duty).toBe('march'); expect(starOf(run)?.label).toBe('Hollow');
+  });
+  it('is what the quest line asks for, until all of them march and fight (U19)', () => {
+    const c = ready(1, { nestmates: 11 }), { run } = c; expect(huntOf(run)).toBe('few'); run.colony.birth(); expect(huntOf(run)).toBe('ask'); c.word(); expect(run.march.state).not.toBe('none'); expect(huntOf(run)).toBe('march'); meet(c); expect(huntOf(run)).toBe('fight');
+    // Whoever goes there alone is in the fight too, whatever the colony has.
+    const alone = ready(1, { nestmates: 5 }); meet(alone); expect(huntOf(alone.run)).toBe('fight');
   });
   it('comes after his story; idle ants go first, then the nearest, who drop what they carry', () => {
     const c = ready(2, { nestmates: 14 }), { run } = c, { ants } = run.colony; run.quests.state.M4 = 'open'; const idle = ants.filter((a) => a.state === 'idle').length; Object.assign(ants[0], { x: 40, z: 40 }); Object.assign(ants[1], { x: 9, z: 9, carrying: 'seed', state: 'returning' }); expect(idle).toBeLessThan(12);

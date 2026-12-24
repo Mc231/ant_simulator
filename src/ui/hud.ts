@@ -1,4 +1,5 @@
 import { NAMES } from '../game/lines';
+import { huntOf } from '../game/goals';
 import type { Hints } from '../game/hints';
 import { FULL, promptOf, Readout, type Guide, type Shown, type Snapshot, type Upper } from '../game/readout';
 import type { GameEvent, Session } from '../game/session';
@@ -82,6 +83,7 @@ export class Hud {
     const above = h('div', { class: 'above' });
     this.root.append(this.edge, this.dot, h('div', { class: 'known' }, this.quest), h('div', { class: 'below' }, this.state.companion, this.state.root), above, this.blow, this.prompt, this.hint);
     this.boss = new BossHud(above);
+    this.words.append(this.boss.hold);
     above.append(this.words, this.warning, this.guide);
     this.talk = new TalkHud(this.root, this.live);
     document.body.append(this.root, this.sound, h('div', { class: 'ui', role: 'presentation' }, this.live, this.liveSound));
@@ -130,7 +132,7 @@ export class Hud {
   /** After the ticks of a picture, or once for another colony. @param dt seconds of play since the last time */
   read(dt: number, run: Session, senses: Senses): void {
     const { walk, smells } = senses, { nettle, body: { position: at } } = run, loaded = run.mandibles.carrying, foe = run.target, talks = run.dialogue.box !== null, over = this.roomBelow(run, walk);
-    const health = Math.ceil(run.health.value), energy = Math.round(run.energy.value), quest = questLine(run.quests);
+    const health = Math.ceil(run.health.value), energy = Math.round(run.energy.value), quest = questLine(run.quests, huntOf(run));
     const prompt = promptOf({
       foe: !foe ? null : foe === run.boss ? 'boss' : 'tick', held: run.boss.state === 'held', carries: loaded !== null, talks, partner: run.partner !== null, work: run.prompt, climbs: walk.stem !== null, blade: walk.within !== null && !run.enemy.attached,
       soil: run.soilTo !== null, inside: run.inside, nearNest: Math.hypot(at.x, at.z) < NEST,

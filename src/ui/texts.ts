@@ -1,3 +1,4 @@
+import type { Hunt } from '../game/goals';
 import { NAMES } from '../game/lines';
 import { QUEST_IDS, type QuestId } from '../game/quest-data';
 import type { Quests } from '../game/quests';
@@ -81,21 +82,26 @@ export const CHAPTER = {
   figures: { time: 'Playing time', ants: 'Ants', births: 'Born', deaths: 'Died', food: 'Food brought in', ticks: 'Ticks killed', side: 'Side quests done' },
 };
 export const MESSAGE = { born: 'A new ant is born', saved: 'The colony is saved', grown: 'The room is larger now' };
+/** What the key does in the talk box. */
+export const TALK = { next: 'next', close: 'close' };
+/** M4, by how far it has come. */
+export const HUNT: Record<Hunt, string> = { few: 'too few ants to march', ask: `ask ${NAMES.bark} for a march`, march: 'lead them to the hollow', fight: 'bite when they hold its legs' };
 export const QUEST = { done: (name: string) => `Quest done: ${name}`, ready: (who: string) => `Done. Go back to ${who}` };
 
-/** A quest with its count, or whom to go to. */
-export function questText(quests: Quests, id: QuestId): string {
+/** A quest with its count, or whom to go to. @param hunt what is to be done about Longshadow now */
+export function questText(quests: Quests, id: QuestId, hunt: Hunt): string {
   const { name, giver, ender, goal, what } = quests.def(id), state = quests.state[id];
   if (id === 'S1' && state === 'active') return `${name}: ${quests.s1Step === 'searching' ? (quests.s1TickDead ? 'free her' : 'look by the big stone') : 'walk home with her'}`;
+  if (id === 'M4' && state === 'active') return `${name}: ${HUNT[hunt]}`;
   return `${name}: ${state === 'open' ? `talk to ${NAMES[giver]}` : state === 'ready' ? `go back to ${NAMES[ender]}` : `${quests.count(id)} / ${goal} ${what}`}`;
 }
 /** The tracked quest; empty without one. */
-export const questLine = (quests: Quests): string => (quests.tracked ? questText(quests, quests.tracked) : '');
+export const questLine = (quests: Quests, hunt: Hunt): string => (quests.tracked ? questText(quests, quests.tracked, hunt) : '');
 
 export interface QuestNote { state: 'tracked' | 'open' | 'done'; text: string }
 /** All that the colony knows of: the tracked quest, the others that are open, those that are done. */
-export function questNotes(quests: Quests): QuestNote[] {
-  const note = (id: QuestId): QuestNote => (quests.state[id] === 'done' ? { state: 'done', text: quests.def(id).name } : { state: id === quests.tracked ? 'tracked' : 'open', text: questText(quests, id) });
+export function questNotes(quests: Quests, hunt: Hunt): QuestNote[] {
+  const note = (id: QuestId): QuestNote => (quests.state[id] === 'done' ? { state: 'done', text: quests.def(id).name } : { state: id === quests.tracked ? 'tracked' : 'open', text: questText(quests, id, hunt) });
   const all = QUEST_IDS.filter((id) => quests.state[id] !== 'closed').map(note), order = ['tracked', 'open', 'done'];
   return all.sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state));
 }

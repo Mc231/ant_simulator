@@ -43,10 +43,14 @@ export const LEGS = 8, RING = 2;
 /** So many at their legs hold it. */
 export const NEED = 6;
 const HOLDS = 0.5, FEW = 4;
-const HELD = secs(5), SHAKING = secs(0.8), SHAKE_DAMAGE = 2;
+/** Ticks of a hold, if nobody lets go. */
+export const HELD = secs(5);
+const SHAKING = secs(0.8), SHAKE_DAMAGE = 2;
 /** The pause between holds, and what is left of it when the others are called. */
 export const PAUSE = secs(6), CALLED = secs(3);
-const LEAPS_AT = 400, CROUCH = secs(1.2), FLIGHT = secs(0.5), HIGH = 3, LANDS = 2, LEAP_WAIT = secs(9);
+/** With so much health or less it leaps. */
+export const LEAPS_AT = 400;
+const CROUCH = secs(1.2), FLIGHT = secs(0.5), HIGH = 3, LANDS = 2, LEAP_WAIT = secs(9);
 const REACH = 3.2, SEES = rad(40), WIDE = rad(50), LIFT = secs(0.9), STRIKE = secs(0.4), STRIKE_WAIT = secs(1.5);
 const HARM = { leap: { player: 40, friend: 25, ant: 10 }, strike: { player: 30, friend: 20, ant: 10 } };
 const BITTEN = 6, PRESSED = 1, BLIND = secs(2), RECOVERS = 5, FORGOTTEN = secs(20);

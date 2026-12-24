@@ -62,3 +62,59 @@ export function wayFor(o: { nest: Nest; position: Vec3; inside: boolean; carryin
   for (let i = 1; i < points.length; i++) distance += len(sub(points[i], points[i - 1]));
   return { goal, label: room ? o.star!.label : goal === 'S' ? 'Store' : 'Exit', points, distance };
 }
+
+/** By how much a place matters on the map: the star, then nest or exit, then the rooms. */
+export type Rank = 'star' | 'home' | 'queen' | 'nursery' | 'store' | 'other';
+const ORDER: readonly Rank[] = ['star', 'home', 'queen', 'nursery', 'store', 'other'];
+export interface Place { at: Vec2; name: string; rank: Rank }
+/** A place as it is drawn: in the units of the map from its middle, x to the right and y down; at the rim with an arrow that points there. */
+export interface Mark<P extends Place = Place> { place: P; x: number; y: number; outside: boolean; /** Where the arrow points, in radians. */ turn: number }
+
+/** Where marks at the rim stand, as a share of the radius. */
+export const RIM = 0.9;
+/** The star has its arrow in front of it. */
+const STAR_RIM = RIM - 0.06;
+/** Around the middle of a mark, half its size: the star, a place, the player. */
+const HALF_STAR = 10, HALF_MARK = 7, HALF_PLAYER = 11;
+/** The star covers what stands nearer to it than this. */
+const COVERS = 8;
+
+/** Every place has a mark, in the order in which they are drawn: nest or exit over the others, the star over all. */
+export function marksOf<P extends Place>(places: readonly P[], project: (at: Vec2) => { x: number; y: number }, radius: number): Mark<P>[] {
+  return [...places].sort((a, b) => ORDER.indexOf(b.rank) - ORDER.indexOf(a.rank)).map((place) => {
+    const m = project(place.at), { x, y, outside } = toRim(m, place.rank === 'star' ? STAR_RIM : RIM);
+    return { place, x: x * radius, y: y * radius, outside, turn: Math.atan2(m.y, m.x) };
+  });
+}
+
+/** A name on the map: its middle, and half the size of its ground. */
+export interface Name { text: string; x: number; y: number; halfWidth: number; halfHeight: number; star: boolean }
+type Box = Pick<Name, 'x' | 'y' | 'halfWidth' | 'halfHeight'>;
+const touch = (a: Box, b: Box) => Math.abs(a.x - b.x) < a.halfWidth + b.halfWidth && Math.abs(a.y - b.y) < a.halfHeight + b.halfHeight;
+const square = (x: number, y: number, half: number): Box => ({ x, y, halfWidth: half, halfHeight: half });
+
+/**
+ * Which names stand on the map and where. The one of the star always does; another only if it touches no name before it, no
+ * star, not the player, and not the mark of nest or exit.
+ * @param width of a word, @param high of its letters, @param radius of the map: all in its units
+ */
+export function names(marks: readonly Mark[], width: (text: string) => number, high: number, radius: number): Name[] {
+  const star = marks.find((m) => m.place.rank === 'star'), home = marks.find((m) => m.place.rank === 'home'), placed: Name[] = [];
+  const taken = [square(0, 0, HALF_PLAYER), ...(star ? [square(star.x, star.y, HALF_STAR)] : []), ...(home ? [square(home.x, home.y, HALF_MARK)] : [])];
+  for (const m of [...marks].sort((a, b) => ORDER.indexOf(a.place.rank) - ORDER.indexOf(b.place.rank))) {
+    const text = m.place.name, isStar = m === star;
+    if (!text || (star && !isStar && Math.hypot(m.x - star.x, m.y - star.y) < COVERS)) continue;
+    const halfWidth = width(text) / 2 + 0.25 * high, halfHeight = 0.62 * high, half = isStar ? HALF_STAR : HALF_MARK;
+    /** The nearest place in which it is whole inside the circle. */
+    const inside = (x: number, y: number): Name => {
+      const reach = radius - 2, most = Math.sqrt(Math.max(0, reach ** 2 - halfWidth ** 2)) - halfHeight, ty = Math.max(-most, Math.min(most, y)), room = Math.max(0, Math.sqrt(reach ** 2 - (Math.abs(ty) + halfHeight) ** 2) - halfWidth);
+      return { text, x: Math.max(-room, Math.min(room, x)), y: ty, halfWidth, halfHeight, star: isStar };
+    };
+    // From the rim towards the middle; elsewhere on the side away from the player, or else on the other.
+    const off = half + halfHeight + 1, side = half + halfWidth + 1, away = m.y > 0 ? 1 : -1, c = Math.cos(m.turn), s = Math.sin(m.turn), pull = Math.min(side / Math.max(Math.abs(c), 1e-6), off / Math.max(Math.abs(s), 1e-6));
+    const tries = [...(m.outside ? [inside(m.x - c * pull, m.y - s * pull)] : []), inside(m.x, m.y + away * off), inside(m.x, m.y - away * off), ...(isStar ? [inside(m.x + side, m.y), inside(m.x - side, m.y)] : [])];
+    const own = square(m.x, m.y, half - 1), free = tries.find((n) => !touch(n, own) && ![...taken, ...placed].some((o) => touch(n, o)));
+    if (free) placed.push(free); else if (isStar) placed.push(tries[0]);
+  }
+  return placed;
+}

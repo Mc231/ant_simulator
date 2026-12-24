@@ -6,7 +6,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 
 | Id | What | State | Spec |
 |---|---|---|---|
-| F-08 | Designed screens with the full main menu (I-07) | steps 1 to 4 of 6 are done (look and font, pages, living picture, read-out in play); being built: 5 and 6 (talk box, fight, map; proof) | [screens](specs/screens.md) §8 |
+| F-08 | Designed screens with the full main menu (I-07) | all 6 steps are built; open: independent look at the pictures (U11, Q16), final code review, and one more full run of `npm run e2e` | [screens](specs/screens.md) §8 |
 
 ## Next: chapter 1, "The Hungry Queen" (approved)
 
@@ -31,6 +31,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | F-07 Longshadow and the end of the chapter | After "Meat for the Young" talk to Old Bark twice: he tells of the spider, then calls twelve ants. Lead them to the hollow (star). Bite while they hold it, keep out of its front, `R` calls them back. Then go down to Orsa. Too easy? Frightening enough, or too much? How do its sounds feel? [First sight](pictures/b-14-first-sight.jpg), [fight](pictures/f-07-fight.jpg), [body](pictures/f-07-longshadow.jpg) |
 | F-08 New pages | Look at the main menu, Settings, Keys and pause (`Esc`), with keyboard and mouse. Does it look like part of this forest? By hand only: let a colony die out, press `Esc`, change the tab, reload: Continue must still be there. [Pictures](pictures/f-08-pages.jpg) |
 | F-08 Living menu and read-out | Watch the ants behind the main menu for a minute. Then a new colony: do you always know what to do next? Health, energy and acid show only when they matter: do you miss them, or does the energy bar come too often? [Pictures](pictures/f-08-menu-play.jpg) |
+| F-08 Talk, fight and map | Talk to everybody, read the map above ground and in the nest, fight Longshadow. Is it always clear what to do, and can you read the names on the map? [Pictures](pictures/f-08-talk-fight-map.jpg) |
 | Vision | Read [vision](vision.md), correct what is wrong |
 
 ## Later (wanted, no approved spec yet)
@@ -64,7 +65,8 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | B-07 | One frame in twenty takes 16 to 17 ms in the queen's room and the nursery (goal 16.6); it was so before the characters came in, cause unknown | small |
 | B-15 | In the view from behind (`V`) the spider can stand between camera and ant during its leap and hide much of the picture | small |
 | B-16 | To check by hand: can one get lost at the ceiling of the queen's room? A test script hung there for up to 27 s, probably because of its own steering | small |
-| B-17 | The test "a window that really loses the focus" (`e2e/save.spec.ts`) fails before it reaches the game: `document.hasFocus()` stays true when another window comes to the front. It passed on 2026-12-24 at f6d80ea and later failed on that same code too, so it depends on the computer. The played version of the same case passes | small |
+| B-18 | Somebody with news has an amber mark in the world, but not on the map as chapter-1 §5 says | small |
+| B-19 | In the undug new room the player sees its own head, because the eye is so close to the wall | small |
 | B-12 | In a pause the eggs and young in sight are still sent to the graphics card in every picture (`render/brood.ts`) | small |
 
 ## Done
@@ -91,6 +93,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | F-10 Sound and music, all made by code; volume, music, mute (`M`) | 2026-12-24 |
 | F-07 Longshadow: march, fight, sounds, the page "Chapter 1 complete" | 2026-12-24 |
 | B-13 Seven findings of the third code review; B-14 Longshadow is seen from afar and rises when one comes near; the whole quest played in one go | 2026-12-24 |
+| B-17 The test of a window that really loses the focus takes the focus away reliably | 2026-12-24 |
 
 ## How to use it
 

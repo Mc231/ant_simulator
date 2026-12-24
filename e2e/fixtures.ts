@@ -4,7 +4,7 @@ import { expect, test as base, type Page } from '@playwright/test';
 interface Hook {
   run: {
     ticks: number; ants: number; energy: { value: number }; ended: boolean; seed: number; playerDeliveries: number;
-    inside: boolean; colony: { giveUp(): boolean; birth(): void; diggers: number; ants: { state: string; x: number; z: number; heading: number }[] }; digging: { wall: number; dumped: number; loose: object[] }; brood: { young: object[]; layFree(n: number, ants: number): number }; health: { value: number }; combat: { sprays: number }; seconds: number; dying: number; store: { total: number; add(k: string): void };
+    inside: boolean; colony: { giveUp(): boolean; birth(): void; diggers: number; ants: { state: string; x: number; z: number; heading: number }[] }; digging: { wall: number; dumped: number; loose: object[] }; brood: { young: object[]; laying: boolean; layFree(n: number, ants: number): number }; health: { value: number }; combat: { sprays: number }; seconds: number; dying: number; store: { total: number; add(k: string): void };
     body: { position: { x: number; y: number; z: number }; place(p: object): void }; mandibles: { carrying: string | null }; food: { loose: { kind: string; x: number; z: number }[] };
     quests: { state: Record<string, string>; count(id: string): number }; enemy: { all: { state: string; position: { x: number; y: number; z: number } }[]; guard: { health: number; state: string } | null };
     nettle: { errand: string; waiting: boolean; health: number; who: { position: { x: number; y: number; z: number } }; put(errand: string, p: object, ahead: object): void }; dialogue: { people: { who: string; at: { x: number; y: number; z: number } }[] };
@@ -14,6 +14,7 @@ interface Hook {
   walk: { place(p: object, heading: object): void };
   view: { auto: boolean; pitch: number; forward: object; up: object };
   shell: { state: string; hud: { read(...x: unknown[]): void; draw(...x: unknown[]): void; tick(...x: unknown[]): void } };
+  map: { update(...x: unknown[]): void }; timer: { getDelta(): number; getElapsed(): number };
   menu: { cast: { state: string; x: number; z: number }[] };
   stage: { camera: { position: { x: number; y: number; z: number } }; renderer: { onDeviceLost(info: object): void } };
   hearing: { step(): void; frame(dt: number): void; engine: { state: string; time: number; mixer: { ctx: AudioContext; last: AudioNode; alive: { effects: number; beds: number; music: number }; play(cue: object): void } | null } };
@@ -28,8 +29,9 @@ export class Game {
   readonly faults: string[] = [];
   constructor(readonly page: Page) { page.on('pageerror', (e) => this.faults.push(e.message)); }
 
-  async open(query = ''): Promise<void> {
-    await this.page.goto(`/?${SMALL}${query}`);
+  /** @param size how fine the picture is; empty for the game's own settings */
+  async open(query = '', size = SMALL): Promise<void> {
+    await this.page.goto(size ? `/?${size}${query}` : `/${query}`);
     await this.ready();
   }
   async reload(): Promise<void> { await this.page.reload(); await this.ready(); }
@@ -37,8 +39,13 @@ export class Game {
   private async ready(): Promise<void> { await this.page.waitForFunction(() => (window.__ant as Hook | undefined)?.shell.state.match(/title|play/), null, { timeout: 40_000 }); await expect(this.id('loading')).toHaveCount(0); }
   /** Puts a saved colony there before the page opens. */
   async keep(data: object): Promise<void> { const text = JSON.stringify({ version: 1, data }); await this.page.addInitScript((t) => { if (!localStorage.getItem('ant.save')) localStorage.setItem('ant.save', t); }, text); }
-  /** Chrome does not give the mouse to a window that is steered by a test, so the lock is played here. Before `open`. */
+  /** Another colony takes the place of the saved one when the page opens next. Before that the present one is still saved as the page is left. */
+  async swap(data: object): Promise<void> { await this.page.addInitScript(([t, once]) => { if (!sessionStorage.getItem(once)) { sessionStorage.setItem(once, '1'); localStorage.setItem('ant.save', t); } }, [JSON.stringify({ version: 1, data }), `swap ${this.swaps++}`] as const); }
+  private swaps = 0;
+  /** Chrome mostly refuses the mouse to a window that is steered by a test. Sometimes it gives it, and then another window takes it away again and the game goes to the pause. So the lock is played here. Before `open`. */
   async mouse(): Promise<void> {
+    if (this.played) return;
+    this.played = true;
     await this.page.addInitScript(() => {
       let held: Element | null = null; const take = (e: Element | null) => { held = e; tell(); }, tell = () => setTimeout(() => document.dispatchEvent(new Event('pointerlockchange')));
       Object.defineProperty(document, 'pointerLockElement', { get: () => held });
@@ -46,15 +53,20 @@ export class Game {
       document.exitPointerLock = () => { if (held) take(null); };
     });
   }
+  private played = false;
+  /** Plays that the browser refuses the mouse. Before `open`. */
+  async refuses(): Promise<void> { await this.mouse(); await this.page.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.reject(new Error('refused')); }); }
   /** Plays that the tab is hidden, or seen again. */
   hide(hidden: boolean): Promise<void> { return this.page.evaluate((h) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') }); document.dispatchEvent(new Event('visibilitychange')); }, hidden); }
-  /** The last ant of the colony dies. Afterwards it gets dark for 3 s, and then its page opens. */
-  async dies(): Promise<void> { await this.ask((a) => { while (a.run.colony.giveUp()); a.run.health.value = 0; }); await expect(this.id('dusk')).toBeAttached(); }
+  /** The last ant of the colony dies. Afterwards it gets dark for 3 s, and then its page opens. The queen lays no more: an egg laid in the 3 s would save the colony. */
+  async dies(): Promise<void> { await this.ask((a) => { while (a.run.colony.giveUp()); a.run.brood.laying = false; a.run.health.value = 0; }); await expect(this.id('dusk')).toBeAttached(); }
   id(name: string) { return this.page.getByTestId(name); }
   async press(...keys: string[]): Promise<void> { for (const k of keys) await this.page.keyboard.press(k); }
   async focused(name: string): Promise<void> { await expect(this.id(name)).toBeFocused(); }
   ask<T>(f: (a: Hook) => T): Promise<T> { return this.page.evaluate(`(${f.toString()})(window.__ant)`) as Promise<T>; }
   async playing(on = true): Promise<void> { await expect.poll(() => this.ask((a) => a.shell.state === 'play')).toBe(on); }
+  /** Time stands still: for the rules, for whoever walks, and for the light. */
+  freeze(): Promise<void> { return this.ask((a) => { a.timer.getDelta = () => 0; }); }
   /** Lets the rules run on for so many ticks. */
   async run(ticks: number): Promise<void> { const from = await this.ask((a) => a.run.ticks); await expect.poll(() => this.ask((a) => a.run.ticks)).toBeGreaterThanOrEqual(from + ticks); }
   kept(key: string): Promise<string | null> { return this.page.evaluate((k) => localStorage.getItem(k), key); }

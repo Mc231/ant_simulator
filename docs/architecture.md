@@ -62,12 +62,14 @@ Plain DOM and style sheets, no framework. Look and rules: [specs/screens.md](spe
 | `state.ts` | Body, colony and Nettle. All words are always there; what does not matter now has the class `sr` and is hidden for the eye only |
 | `messages.ts` | Which message about the colony is shown, one after the other; the game before the page. `urge` puts what must be read at once in their place, `held` stops their time |
 | `boss.ts` | Longshadow's name and health, and the words for what to do; which of them applies is worked out by `game/advice.ts` |
-| `talk.ts` | Dialogue box, call-outs |
+| `talk.ts` | Dialogue box with what its key does next, call-outs |
 | `notices.ts` | Loading, no WebGPU, failed files, lost graphics |
 | `texts.ts` | Every text |
 
 - `render/play.ts` puts world, shell and rules together. Another colony replaces the `Session` without loading anew, so views ask for the present one (`() => run`) and never keep it.
 - What is shown in play and when is a rule of `game/readout.ts` (`Readout`, `promptOf`), first steps are in `game/hints.ts`. Both get plain values and give names, never texts.
+- The map: `game/minimap.ts` works out where marks stand (`marksOf`) and which names have room (`names`); `render/minimap.ts` measures the letters and draws, with the colours of `tokens.css` and letters that grow with `--play`.
+- What the quest line says about Longshadow is chosen by `huntOf` in `game/goals.ts`.
 - The scale stands in `tokens.css` only. Pages are in `rem`, and `html` grows with the window (`--page`, 1 to 2). The read-out and the word on the sound use `--play` (1 to 1.6) and no `rem`.
 - In texts keys stand in braces (`{E}`): `write` in `parts.ts` draws them as caps, `bare` in `texts.ts` takes the braces away for live regions.
 - Behind the main menu extras walk, not the colony: `game/title-scene.ts` writes them into a list of its own by a clock of its own, and `sisters.ts` draws that list instead. The session is neither run nor changed.
@@ -95,8 +97,9 @@ Everything is made by code from noise and tones; there are no sound files. See [
 ## Addresses and tests with real keys
 
 - `/` start screen. **`/?play`** a new colony (seed 1) at once, without reading or writing a save: for scripts and measurements, also `/?play&gpu`, and `/?play&laying` for a queen that lays without quest M1. `scale=`, `taps=` lighten the picture. `?view=`, `?set=`, `?scene=nest-life` and `?scene=spider` (Longshadow alone, in every state) are the look tests.
-- The dev server offers `window.__ant` (session, body, camera, world, shell, hearing); a build does not.
-- `npm run bench:sound` measures what the sound costs (`e2e/sound.bench.ts`, about four minutes), `npm run bench:screens` the main menu and the limit of pictures behind pages (`e2e/screens.bench.ts`, about one minute), both with nothing else running. Files `*.bench.ts` are left out of `npm run e2e`.
+- The dev server offers `window.__ant` (session, body, camera, world, shell, hearing, map, timer); a build does not. Whoever replaces `timer.getDelta` holds the time of the whole game: `game.freeze()` stops it, `e2e/chapter-visual.spec.ts` lets it go on tick by tick.
+- Shared by the E2E tests: `fixtures.ts` (the game), `hunt.ts` (march and fight), `contrast.ts` (letters against what is behind them), `measure.ts` (pictures a second). Pictures to compare lie in `e2e/*.spec.ts-snapshots`, made on macOS; `npx playwright test <file> --update-snapshots` makes them anew after a wanted change, and somebody has to look at them.
+- `npm run bench:sound` measures what the sound costs (`e2e/sound.bench.ts`, about four minutes), `npm run bench:screens` the main menu and the limit of pictures behind pages (`e2e/screens.bench.ts`, about one minute), `npm run bench:chapter` places, fight and first picture of chapter 1 (`e2e/chapter-perf.bench.ts`), all with nothing else running. Files `*.bench.ts` are left out of `npm run e2e`.
 - `npm run e2e` runs `e2e/` in the installed Chrome with a window, so that the real graphics card draws. It starts its own server on a free port with its own cache; `E2E_URL=http://localhost:5199 npm run e2e` uses a running one. Its own server does not watch the files, so that a file saved meanwhile loads no page anew in a test; one at `E2E_URL` does. A test waits for the first pictures with `game.open()` and `game.reload()`, never with `page.reload()` alone. A window steered by a test does not get the mouse lock, so that is played in the test. Chrome runs with `--mute-audio`; the tests of the sound measure inside Web Audio, before the loudspeaker.
 
 ## How the forest stays fast

@@ -1,5 +1,8 @@
 import { expect, test, type Game } from './fixtures';
 
+// Only the test of the real focus does without the played mouse.
+test.beforeEach(async ({ game }, { title }) => { if (!title.includes('really loses the focus')) await game.mouse(); });
+
 test('a colony is saved, goes on after a reload, and is replaced only after the question', async ({ game, page }) => {
   await game.open(); await game.press('Enter'); await game.playing();
   // Food with the real keys, carried home by the hook.
@@ -64,11 +67,20 @@ test('nothing but its button deletes a colony that has died out: not a lost mous
 });
 
 test('a window that really loses the focus does not delete it either', async ({ game, page }) => {
-  const away = async (when: string) => { const other = await page.context().newPage(); await other.goto('about:blank'); await other.bringToFront(); await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(false); await other.waitForTimeout(300); await kept(game, when); await page.bringToFront(); await other.close(); await kept(game, `back ${when}`); };
-  await game.open(); await doomed(game);
   // Playwright plays that every page has the focus; here it does not. It cannot be made to hide one: that is played in the test above.
-  await (await page.context().newCDPSession(page)).send('Emulation.setFocusEmulationEnabled', { enabled: false });
-  await game.dies(); await away('in the 3 s'); await ended(game); await away('on the page'); await expect(game.id('page-ended')).toBeVisible(); await game.reload(); await game.focused('start-continue');
+  const cdp = await page.context().newCDPSession(page);
+  const { windowId } = await cdp.send('Browser.getWindowForTarget'), size = (windowState: 'minimized' | 'normal') => cdp.send('Browser.setWindowBounds', { windowId, bounds: { windowState } });
+  const lost = async () => { for (let i = 0; i < 20; i++) { if (!(await page.evaluate(() => document.hasFocus()))) return true; await page.waitForTimeout(100); } return false; };
+  /** Another window comes to the front. On some days the system leaves the focus where it was (B-17): then this one is put away. Only if it keeps the focus even so, there is nothing to test. */
+  const away = async (when: string) => {
+    // Anew each time: whatever loads a page anew plays the focus again.
+    await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: false });
+    const other = await page.context().newPage(); await other.goto('about:blank'); await other.bringToFront(); let gone = await lost();
+    if (!gone) { await size('minimized'); gone = await lost(); }
+    test.skip(!gone, `this computer does not take the focus from the window (${when}): document.hasFocus() stays true with another window in front and with this one minimized`);
+    await other.waitForTimeout(300); await kept(game, when); await size('normal'); await page.bringToFront(); await other.close(); await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(true); await kept(game, `back ${when}`);
+  };
+  await game.open(); await doomed(game); await game.dies(); await away('in the 3 s'); await ended(game); await away('on the page'); await expect(game.id('page-ended')).toBeVisible(); await game.reload(); await game.focused('start-continue');
 });
 
 test('Enter, Space or a click on Start again deletes it, and a double click does not begin the next one', async ({ game, page }) => {

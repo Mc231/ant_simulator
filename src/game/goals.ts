@@ -3,6 +3,7 @@ import { HEAP } from '../sim/dig';
 import type { NodeId } from '../sim/nest';
 import { BIG_STONE } from '../sim/companion';
 import { HUNGRY } from '../sim/energy';
+import { MARCHERS } from '../sim/march';
 import { vec, type Vec3 } from '../sim/vec';
 import { NAMES, type Speaker } from './lines';
 import { wayFor, type Goal, type Way } from './minimap';
@@ -53,6 +54,11 @@ export function starOf(run: Session): Goal | null {
   // M4: who calls the march, and from then on where the boss is.
   return run.march.state === 'none' && run.battle === 'none' ? { at: dialogue.people.find((q) => q.who === 'bark')!.at, label: NAMES.bark } : { at: run.boss.position, label: 'Hollow' };
 }
+
+/** What is to be done about Longshadow while M4 is active: wait for more ants, ask for the march, lead it, fight. */
+export type Hunt = 'few' | 'ask' | 'march' | 'fight';
+export const huntOf = ({ battle, march, colony }: Pick<Session, 'battle'> & { march: { state: string }; colony: { alive: number } }): Hunt =>
+  battle !== 'none' ? 'fight' : march.state !== 'none' ? 'march' : colony.alive < MARCHERS ? 'few' : 'ask';
 
 /** Where the star is to be drawn: what lies on the other side of the ground is reached through the entrance. */
 export function starAt(run: Session, star: Goal): Vec3 { return !!star.room === run.inside || !run.nest ? star.at : run.nest.at('E'); }

@@ -1,7 +1,9 @@
 import { expect, test } from './fixtures';
 
+test.beforeEach(async ({ game }) => { await game.mouse(); });
+
 test('start screen, settings and play by keyboard alone', async ({ game, page }) => {
-  await game.open();
+  await game.refuses(); await game.open();
   await game.focused('start-new'); await expect(game.id('start-continue')).toHaveCount(0);
   // On the first page Esc leads nowhere; Tab and the arrows go round.
   await page.waitForTimeout(300); await game.press('Escape'); await game.focused('start-new');

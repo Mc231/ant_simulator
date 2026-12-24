@@ -1,114 +1,134 @@
 import { FOOD_NAMES, starAt, starOf, wayOf } from '../game/goals';
-import { level, MapView, RANGE, ROOMS, toRim } from '../game/minimap';
+import { level, MapView, marksOf, names, RANGE, RIM, ROOMS, toRim, type Place, type Rank } from '../game/minimap';
 import type { Session } from '../game/session';
 import { HALF, LAYOUT, NEST_RADIUS, type FoodKind, type Vec2 } from '../sim/config';
-import { NODE_IDS, type Nest } from '../sim/nest';
+import { NODE_IDS, type Nest, type NodeId } from '../sim/nest';
 import { isOut } from '../sim/nestmates';
 import type { Vec3 } from '../sim/vec';
+import { h } from '../ui/dom';
 
-const SIZE = 250, R = 112, RIM = 0.9;
+/** The map in units of its own: the whole canvas, and its circle. */
+const SIZE = 250, R = 122;
+/** Marks only, never letters. */
 const FOOD: Record<FoodKind, string> = { fruit: '#e5443b', seed: '#d9a45a', meat: '#f0d9a8' };
-const INK = '#f6f1e4', WAY = '#ffd45e', STAR = '#ffab1f';
+const RANKS: Partial<Record<NodeId, Rank>> = { E: 'home', Q: 'queen', N: 'nursery', S: 'store' };
+/** Names are this high at 1280×720, and grow with the read-out. */
+const LETTERS = 14;
 
-/** The round map in the corner, drawn on a small canvas of its own over the game. */
+/** How a place is drawn: its colour, and whether there is anything left. */
+interface Spot extends Place { colour: string; full?: boolean }
+
+/** The round map in the corner, drawn on a small canvas of its own over the game, and under it how far the dotted way is. */
 export function createMinimap(game: () => Session, nest: Nest, parent: HTMLElement): { update(dt: number, ahead: Vec3, up: Vec3): void } {
-  const canvas = document.createElement('canvas'), g = canvas.getContext('2d')!, view = new MapView(), k = 1.4 * Math.min(2, devicePixelRatio || 1);
-  canvas.width = canvas.height = SIZE * k;
-  canvas.style.cssText = `position:fixed;right:20px;top:16px;width:clamp(200px,27vh,350px);height:auto;aspect-ratio:1;pointer-events:none`;
-  canvas.dataset.testid = 'minimap';
-  canvas.setAttribute('role', 'img');
-  parent.append(canvas);
-  let wait = 0;
-  /** Nettle: a red dot with a light rim, larger than a nestmate. */
-  const NETTLE = '#e2492c';
+  const canvas = h('canvas', { testid: 'minimap', role: 'img' }), caption = h('p', { class: 'plate', 'aria-hidden': 'true', testid: 'map-caption' }), g = canvas.getContext('2d')!, view = new MapView();
+  parent.append(h('div', { class: 'map' }, canvas, caption));
+  const tokens = getComputedStyle(document.documentElement), token = (name: string) => tokens.getPropertyValue(`--${name}`).trim(), soil = token('soil'), root = token('root'), amber = token('amber'), blood = token('blood');
+  /** Points of the canvas for one unit, and the size of letters in units. Worked out anew for another window. */
+  let k = 0, letters = 0, font = '', wait = 0, stale = true;
+  const widths = new Map<string, number>(), again = () => { stale = true; };
+  addEventListener('resize', again);
+  // Letters of the font are wider than those that stood in for it.
+  void document.fonts.ready.then(again);
+  const measure = () => {
+    const wide = canvas.clientWidth;
+    if (!wide) return;
+    stale = false; widths.clear();
+    canvas.width = canvas.height = Math.round(wide * Math.min(2, devicePixelRatio || 1));
+    k = canvas.width / SIZE; letters = (LETTERS * parseFloat(getComputedStyle(parent).fontSize) / 20) * (SIZE / wide);
+    font = `600 ${letters}px ${token('font')}`;
+  };
+  const width = (text: string) => { let w = widths.get(text); if (w === undefined) { w = g.measureText(text).width; widths.set(text, w); } return w; };
 
   const draw = () => {
+    if (stale) measure();
+    if (!k) return;
     const run = game(), p = run.body.position, inside = run.inside, range = inside ? RANGE.nest : run.quests.has('reach') ? RANGE.high : RANGE.out, star = starOf(run);
-    const at = (q: Vec2) => { const m = view.project(q, p, range); return { x: m.x * R, y: m.y * R }; };
+    const project = (q: Vec2) => view.project(q, p, range), at = (q: Vec2) => { const m = project(q); return { x: m.x * R, y: m.y * R }; };
     const disc = (x: number, y: number, r: number, fill: string) => { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = fill; g.fill(); };
-    const line = (points: readonly Vec2[], colour: string, width: number) => { g.beginPath(); for (const q of points) { const m = at(q); g.lineTo(m.x, m.y); } g.strokeStyle = colour; g.lineWidth = width; g.stroke(); };
-    const label = (s: string, x: number, y: number, colour = INK) => { g.lineWidth = 3.5; g.strokeStyle = 'rgba(8,8,5,.9)'; g.strokeText(s, x, y); g.fillStyle = colour; g.fillText(s, x, y); };
-    /** A named place; from the rim it points the way when it is off the map. */
-    const place = (q: Vec2, name: string, colour: string, full = true) => {
-      const m = view.project(q, p, range), e = toRim(m, RIM), x = e.x * R, y = e.y * R;
-      if (e.outside) { g.save(); g.translate(x, y); g.rotate(Math.atan2(m.y, m.x)); g.beginPath(); g.moveTo(9, 0); g.lineTo(-5, 6.5); g.lineTo(-5, -6.5); g.closePath(); g.fillStyle = colour; g.fill(); g.restore(); }
-      else if (full) disc(x, y, 6, colour);
-      else { g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.strokeStyle = colour; g.lineWidth = 2; g.stroke(); }
-      if (!name) return;
-      // Names stay whole inside the circle.
-      const half = g.measureText(name).width / 2 + 4, ty = Math.max(-R + 16, Math.min(R - 16, e.outside ? y * 0.84 : y + (y > 0 ? 14 : -14))), room = Math.max(0, Math.sqrt(R * R - (Math.abs(ty) + 6) ** 2) - half);
-      label(name, Math.max(-room, Math.min(room, e.outside ? x * 0.8 : x)), ty);
-    };
+    const line = (points: readonly Vec2[], colour: string, wide: number) => { g.beginPath(); for (const q of points) { const m = at(q); g.lineTo(m.x, m.y); } g.strokeStyle = colour; g.lineWidth = wide; g.stroke(); };
+    const arrow = (x: number, y: number, turn: number, long: number, colour: string) => { g.save(); g.translate(x, y); g.rotate(turn); g.beginPath(); g.moveTo(long, 0); g.lineTo(-5, 7); g.lineTo(-5, -7); g.closePath(); g.fillStyle = colour; g.fill(); g.restore(); };
 
+    /** Nettle: a red dot with a light rim, larger than a nestmate. */
     const her = () => {
       const { errand, away, inside: below, who } = run.nettle;
       if (errand === 'stuck' || away || below !== inside) return;
-      const m = view.project(who.position, p, range), e = toRim(m, RIM), x = e.x * R, y = e.y * R;
-      disc(x, y, 6.5, '#fff1e2'); disc(x, y, 4.8, NETTLE);
+      const { x, y } = toRim(project(who.position), RIM);
+      disc(x * R, y * R, 6.5, root); disc(x * R, y * R, 4.8, blood);
     };
 
-    g.setTransform(k, 0, 0, k, (SIZE / 2) * k, R * k + 4 * k);
-    g.clearRect(-SIZE, -SIZE, SIZE * 2, SIZE * 2);
-    g.lineCap = g.lineJoin = 'round'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = '600 13px "Avenir Next",system-ui,sans-serif';
+    g.setTransform(k, 0, 0, k, (SIZE / 2) * k, (SIZE / 2) * k);
+    g.clearRect(-SIZE / 2, -SIZE / 2, SIZE, SIZE);
+    g.lineCap = g.lineJoin = 'round'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = font;
     g.save();
-    disc(0, 0, R, inside ? 'rgba(20,14,9,.82)' : 'rgba(24,28,16,.74)');
-    g.clip();
-    const way = wayOf(run, star), { boss } = run, goalAt = star && starAt(run, star);
-    // Longshadow: a dark body with eight legs, larger than anything else that lives. Where the star leads to it, its rim has the colour of the star.
-    const lurks = !inside && !boss.gone && !boss.dead && (boss.awake || run.quests.state.M4 !== 'closed'), wanted = lurks && !!goalAt && Math.hypot(goalAt.x - boss.position.x, goalAt.z - boss.position.z) < 16;
-    const longshadow = () => {
-      const m = view.project(boss.position, p, range), e = toRim(m, RIM), x = e.x * R, y = e.y * R, rim = wanted ? STAR : '#ffd9c8';
-      for (const [w, colour] of [[5, rim], [2.2, '#3a0d08']] as const) { g.beginPath(); for (let i = 0; i < 8; i++) { const a = (i + 0.5) * (Math.PI / 4); g.moveTo(x, y); g.lineTo(x + 10 * Math.cos(a), y + 10 * Math.sin(a)); } g.lineWidth = w; g.strokeStyle = colour; g.stroke(); }
-      disc(x, y, 6.4, rim); disc(x, y, 4.6, '#b3140a');
-    };
+    g.globalAlpha = 0.86; disc(0, 0, R, soil); g.globalAlpha = 1;
+    g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.clip();
+    const way = wayOf(run, star), { boss } = run, spots: Spot[] = [];
     if (inside) {
       // Deep tunnels first, so that the upper ones cross over them.
-      const shade = (y: number, a = 1) => { const t = Math.max(0, Math.min(1, (y - nest.y0 + 21) / 21)); return `rgba(${90 + 95 * t},${66 + 75 * t},${44 + 55 * t},${a})`; };
-      for (const t of [...nest.tunnels].sort((a, b) => a.middle.y - b.middle.y)) { line(t.points, '#120c07', 13); line(t.points, shade(t.middle.y), 9); }
+      const shade = (y: number) => { const t = Math.max(0, Math.min(1, (y - nest.y0 + 21) / 21)); return `rgb(${90 + 95 * t},${66 + 75 * t},${44 + 55 * t})`; };
+      for (const t of [...nest.tunnels].sort((a, b) => a.middle.y - b.middle.y)) { line(t.points, soil, 13); line(t.points, shade(t.middle.y), 9); }
       for (const id of NODE_IDS) {
-        const c = nest.at(id), h = nest.half(id);
-        if (!h) continue;
+        const c = nest.at(id), half = nest.half(id);
+        if (!half) continue;
         g.beginPath();
-        for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2, m = at({ x: c.x + h.x * Math.cos(a), z: c.z + h.z * Math.sin(a) }); g.lineTo(m.x, m.y); }
+        for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2, m = at({ x: c.x + half.x * Math.cos(a), z: c.z + half.z * Math.sin(a) }); g.lineTo(m.x, m.y); }
         g.closePath(); g.fillStyle = shade(c.y); g.fill();
       }
-      g.setLineDash([1, 7]); line(way.points, WAY, 4); g.setLineDash([]);
+      g.setLineDash([1, 7]); line(way.points, amber, 4); g.setLineDash([]);
       her();
-      for (const [id, name] of ROOMS) { const c = nest.at(id); place(c, `${name} ${level(c, p)}`.trim(), id === way.goal ? WAY : INK); }
+      for (const [id, name] of ROOMS) { const c = nest.at(id); spots.push({ at: c, name: `${name} ${level(c, p)}`.trim(), rank: RANKS[id] ?? 'other', colour: id === way.goal ? amber : root }); }
     } else {
-      line([{ x: -HALF, z: -HALF }, { x: HALF, z: -HALF }, { x: HALF, z: HALF }, { x: -HALF, z: HALF }, { x: -HALF, z: -HALF }], 'rgba(246,241,228,.45)', 2);
+      g.globalAlpha = 0.45; line([{ x: -HALF, z: -HALF }, { x: HALF, z: -HALF }, { x: HALF, z: HALF }, { x: -HALF, z: HALF }, { x: -HALF, z: -HALF }], root, 2); g.globalAlpha = 1;
       for (const o of LAYOUT.obstacles) { const m = at(o); disc(m.x, m.y, (o.r / range) * R, 'rgba(150,146,134,.75)'); }
-      const home = at({ x: 0, z: 0 });
-      disc(home.x, home.y, (NEST_RADIUS / range) * R, 'rgba(150,104,58,.9)');
-      g.setLineDash([1, 8]); line(way.points, WAY, 3.5); g.setLineDash([]);
+      const nestAt = at({ x: 0, z: 0 });
+      disc(nestAt.x, nestAt.y, (NEST_RADIUS / range) * R, 'rgba(150,104,58,.9)');
+      g.setLineDash([1, 8]); line(way.points, amber, 3.5); g.setLineDash([]);
       for (const a of run.colony.ants) if (isOut(a.state)) { const m = at(a); disc(m.x, m.y, 2, a.carrying ? FOOD[a.carrying] : '#d98a5c'); }
       for (const l of run.food.loose) if (!l.inside) { const m = at(l); disc(m.x, m.y, 2.5, FOOD[l.kind]); }
       // Ticks are small red crosses; one on the player's back needs no mark.
-      for (const t of run.enemy.all) if (t.open) { const m = at(t.position); g.beginPath(); for (const s of [-1, 1]) { g.moveTo(m.x - 4, m.y - 4 * s); g.lineTo(m.x + 4, m.y + 4 * s); } g.lineWidth = 5; g.strokeStyle = 'rgba(8,8,5,.8)'; g.stroke(); g.lineWidth = 2.5; g.strokeStyle = '#ff5a43'; g.stroke(); }
+      for (const t of run.enemy.all) if (t.open) { const m = at(t.position); g.beginPath(); for (const s of [-1, 1]) { g.moveTo(m.x - 4, m.y - 4 * s); g.lineTo(m.x + 4, m.y + 4 * s); } g.lineWidth = 5; g.strokeStyle = soil; g.stroke(); g.lineWidth = 2.5; g.strokeStyle = '#ff5a43'; g.stroke(); }
       her();
-      for (const s of run.food.sources) if (!s.once || Math.hypot(s.x - p.x, s.z - p.z) < range) place(s, s.once ? 'Meat' : FOOD_NAMES[s.kind], FOOD[s.kind], s.left > 0);
-      place({ x: 0, z: 0 }, 'Nest', WAY);
+      for (const s of run.food.sources) if (!s.once || Math.hypot(s.x - p.x, s.z - p.z) < range) spots.push({ at: s, name: s.once ? 'Meat' : FOOD_NAMES[s.kind], rank: 'other', colour: FOOD[s.kind], full: s.left > 0 });
+      spots.push({ at: { x: 0, z: 0 }, name: 'Nest', rank: 'home', colour: amber });
+      // Longshadow: a dark body with eight legs, larger than anything else that lives. Where the star leads to it, the star stands on its back.
+      if (!boss.gone && !boss.dead && (boss.awake || run.quests.state.M4 !== 'closed')) {
+        const e = toRim(project(boss.position), RIM), x = e.x * R, y = e.y * R;
+        for (const [wide, colour] of [[5, root], [2.4, blood]] as const) { g.beginPath(); for (let i = 0; i < 8; i++) { const a = (i + 0.5) * (Math.PI / 4); g.moveTo(x, y); g.lineTo(x + 14 * Math.cos(a), y + 14 * Math.sin(a)); } g.lineWidth = wide; g.strokeStyle = colour; g.stroke(); }
+        disc(x, y, 6.4, root); disc(x, y, 4.8, blood);
+      }
     }
     // The tracked quest: a star over everything, at the rim with an arrow when it is off the map.
     let goal = '';
     if (star) {
-      const there = goalAt!, m = view.project(there, p, range), e = toRim(m, RIM - 0.07), x = e.x * R, y = e.y * R;
-      if (e.outside) { g.save(); g.translate((x * RIM) / (RIM - 0.07), (y * RIM) / (RIM - 0.07)); g.rotate(Math.atan2(m.y, m.x)); g.beginPath(); g.moveTo(11, 0); g.lineTo(1, 7); g.lineTo(1, -7); g.closePath(); g.fillStyle = STAR; g.fill(); g.restore(); }
-      g.beginPath();
-      for (let i = 0; i < 10; i++) { const a = (i / 5) * Math.PI - Math.PI / 2, q = i % 2 ? 4.4 : 10; g.lineTo(x + q * Math.cos(a), y + q * Math.sin(a)); }
-      g.closePath(); g.lineWidth = 4; g.strokeStyle = '#120c07'; g.stroke(); g.fillStyle = STAR; g.fill();
+      const there = starAt(run, star);
+      spots.push({ at: there, name: inside && star.room ? `${star.label} ${level(there, p)}`.trim() : star.label, rank: 'star', colour: amber });
       goal = ` Star: ${star.label}, ${Math.round(Math.hypot(there.x - p.x, there.z - p.z))} cm.`;
     }
-    if (lurks) longshadow();
-    g.restore();
-    g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.lineWidth = 2.5; g.strokeStyle = 'rgba(246,241,228,.7)'; g.stroke();
+    const marks = marksOf(spots, project, R), last = marks.at(-1), top = last?.place.rank === 'star' ? last : null;
+    for (const m of marks) {
+      const { place: { colour, full = true }, x, y, outside, turn } = m;
+      if (m === top) continue;
+      if (outside) arrow(x, y, turn, 9, colour);
+      else if (full) disc(x, y, 6, colour);
+      else { g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.strokeStyle = colour; g.lineWidth = 2; g.stroke(); }
+    }
+    for (const n of names(marks, width, letters, R)) {
+      g.globalAlpha = 0.86; g.fillStyle = soil; g.beginPath(); g.roundRect(n.x - n.halfWidth, n.y - n.halfHeight, n.halfWidth * 2, n.halfHeight * 2, 3); g.fill(); g.globalAlpha = 1;
+      g.fillStyle = n.star ? amber : root; g.fillText(n.text, n.x, n.y + letters * 0.06);
+    }
+    if (top) {
+      const { x, y, outside, turn } = top;
+      if (outside) arrow(x + 7 * Math.cos(turn), y + 7 * Math.sin(turn), turn, 9, amber);
+      g.beginPath();
+      for (let i = 0; i < 10; i++) { const a = (i / 5) * Math.PI - Math.PI / 2, q = i % 2 ? 4.6 : 10; g.lineTo(x + q * Math.cos(a), y + q * Math.sin(a)); }
+      g.closePath(); g.lineWidth = 4; g.strokeStyle = soil; g.stroke(); g.fillStyle = amber; g.fill();
+    }
     // The player: always in the middle, looking up.
-    g.beginPath(); g.moveTo(0, -11); g.lineTo(7.5, 8); g.lineTo(0, 4); g.lineTo(-7.5, 8); g.closePath(); g.lineWidth = 3; g.strokeStyle = '#120c07'; g.stroke(); g.fillStyle = '#fff'; g.fill();
-    g.font = '600 15px "Avenir Next",system-ui,sans-serif';
-    const words = `${way.label} ${Math.round(way.distance)} cm`;
-    label(words, 0, R + 15, WAY);
-    canvas.setAttribute('aria-label', `Map. ${words}.${goal}`);
+    g.beginPath(); g.moveTo(0, -11); g.lineTo(7.5, 8); g.lineTo(0, 4); g.lineTo(-7.5, 8); g.closePath(); g.lineWidth = 3; g.strokeStyle = soil; g.stroke(); g.fillStyle = root; g.fill();
+    g.restore();
+    const words = `${way.label} ${Math.round(way.distance)} cm`, all = `Map. ${words}.${goal}`;
+    if (caption.textContent !== words) caption.textContent = words;
+    if (canvas.getAttribute('aria-label') !== all) canvas.setAttribute('aria-label', all);
   };
 
   return {
