@@ -28,6 +28,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | F-05 Digging | After "A Hungry Queen" talk to Tilly. Dig with E, press R for helpers, drop the soil outside. Hold F in the nest: does the line always show the way? [Pictures](pictures/f-05-digging.jpg) |
 | F-06 Nettle | After "A Hungry Queen" talk to Old Bark, find Nettle at the big stone, bring her home. She then follows and fights; `G` tells her to wait or come. Then "Meat for the Young" (20 ants): is it too long? [Pictures](pictures/f-06-nettle.jpg) |
 | F-10 Sound and music | Play with sound on, or listen: [forest](sounds/f-10-forest.m4a), [nest](sounds/f-10-nest.m4a), [fight](sounds/f-10-fight.m4a); music [outside](sounds/f-10-music-calm.m4a), [in the nest](sounds/f-10-music-home.m4a), [danger and back](sounds/f-10-music-change.m4a). Nobody has listened yet. Does any sound annoy you? Are the steps too loud after some minutes? `M` mutes, sliders in Settings |
+| F-07 Longshadow, how he looks | [Pictures](pictures/f-07-longshadow.jpg). Frightening enough, or too much? He is not in the game yet |
 | Vision | Read [vision](vision.md), correct what is wrong |
 
 ## Later (wanted, no approved spec yet)
