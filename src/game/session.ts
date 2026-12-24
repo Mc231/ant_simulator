@@ -72,8 +72,8 @@ export type GameEvent = 'bite' | 'pickup' | 'drop' | 'deliver' | 'nestmate-deliv
   | 'freed' | 'waits' | 'comes' | 'nettle-bite' | 'nettle-down' | 'nettle-back'
   /** The boss breathes in its sleep, somebody is near. */
   | 'breath'
-  /** The march begins; goes home without a fight; is called back to the legs in the fight. Old Bark sits down. The fight ends without a win. */
-  | 'march' | 'march-over' | 'rally' | 'bark-down' | 'boss-lost'
+  /** The march begins; cannot begin yet, because too many are still on their way home from the last; goes home without a fight; is called back to the legs in the fight. Old Bark sits down. The fight ends without a win. */
+  | 'march' | 'march-late' | 'march-over' | 'rally' | 'bark-down' | 'boss-lost'
   /** The player bites the boss while it is held, and while its belly is pressed to the ground. */
   | 'boss-hurt' | 'boss-pressed' | SpiderEvent;
 /** An event as something to be heard: where it happened, if that is not simply at the player's, and who speaks. */
@@ -95,6 +95,8 @@ const FLED = 25, FLED_FOR = Math.round(5 / DT);
 const BREATH = Math.round(3 / DT);
 /** What the boss leaves: meat. Old Bark says something about it from so far away; so near to it nobody has time for him. */
 const REMAINS = 30, IN_SIGHT = 20, BUSY = 5;
+/** From so near a voice is heard from its place. */
+const EARSHOT = IN_SIGHT + 1;
 /** Ticks live so far from the hollow. */
 const FREE_OF_TICKS = 20;
 
@@ -163,6 +165,8 @@ export class Session {
   readonly march: March;
   /** The figures of the chapter, once it is done (§9.3). */
   end: End | null = null;
+  /** It was done in this tick, whose end gives its figures. */
+  private ends = false;
   /** The page about it has been shown. */
   chapterSeen = false;
   /** Nettle, wherever she is. */
@@ -227,7 +231,7 @@ export class Session {
     this.dialogue = new Dialogue([...peopleOf(nest, this.soil), this.her], this.quests);
     this.bark = this.dialogue.people.find((p) => p.who === 'bark')!;
     this.dialogue.passes = (p) => (p === this.her || p === this.bark) && !this.addresses(p);
-    this.dialogue.word = () => (this.march.state !== 'none' || this.battle !== 'none' ? { line: 'wait', calls: false } : this.beaten ? { line: 'lost', calls: true } : this.march.ready ? { line: 'wait', calls: true } : { line: 'few', calls: false });
+    this.dialogue.word = () => (this.march.state !== 'none' || this.battle !== 'none' ? { line: 'wait', calls: false } : this.beaten ? { line: 'lost', calls: true } : this.march.ready || this.march.late ? { line: 'wait', calls: true } : { line: 'few', calls: false });
     this.brood = new Brood(nest, this.store, o.laying ?? this.quests.has('laying'));
     this.brood.second = this.quests.has('places');
     this.caretakers = new Caretakers(nest, new Rng(lot + 2), this.brood.places);
@@ -346,7 +350,6 @@ export class Session {
     this.enemies(landed, ridden);
     this.hunt();
     this.escort(input);
-    this.judge();
     // Whoever an enemy has just killed does nothing more.
     if (!this.acts) input = NO_INPUT;
 
@@ -358,6 +361,8 @@ export class Session {
       this.energy.step(effort);
       this.health.step(this.inside, this.energy.value <= 0);
     }
+    // After everything that takes health from the player, hunger too, and before the next turn of the boss.
+    this.judge();
 
     const p = this.body.position;
     if (!input.scent || this.inside || Math.max(Math.abs(p.x), Math.abs(p.z)) > HALF) this.trail.stop();
@@ -384,6 +389,8 @@ export class Session {
     this.births += born;
     this.gap = born || quests.changes !== before ? 0 : this.gap + 1;
     this.longestGap = Math.max(this.longestGap, this.gap);
+    // Only now everybody who was born or died in this tick is counted.
+    if (this.ends) { this.ends = false; this.end = { playS: this.seconds, longestGapS: this.longestGap * DT, sideDone: quests.sideDone, births: this.births, deaths: this.lost }; }
   }
 
   /** @param at where it is heard, if not simply at the player's */
@@ -407,7 +414,7 @@ export class Session {
     if (input.track) quests.next();
     dialogue.step(this.body.position);
     if (pressed && !this.combat.biting && !this.target && (dialogue.box || this.battle !== 'on') && dialogue.press(this.body.position)) this.spoke = true;
-    if (dialogue.marches) { dialogue.marches = this.beaten = false; if (this.march.call(this.body.position)) this.tell('march', this.bark.at); }
+    if (dialogue.marches) { dialogue.marches = this.beaten = false; if (this.march.call(this.body.position)) this.tell('march', this.bark.at); else if (this.march.late) this.tell('march-late', this.bark.at); }
     for (const n of quests.news) if (n.state === 'done') this.reward(n.id);
     return this.spoke ? { ...input, bite: false } : input;
   }
@@ -418,7 +425,7 @@ export class Session {
     if (reward === 'laying') { this.brood.laying = true; this.layFree(FREE_EGGS); }
     if (reward === 'helpers') this.colony.called = MORE_HELPERS;
     if (reward === 'companion') this.nettle.enter('with');
-    if (reward === 'end') this.end = { playS: this.seconds, longestGapS: this.longestGap * DT, sideDone: this.quests.sideDone, births: this.births, deaths: this.lost };
+    if (reward === 'end') this.ends = true;
     if (reward === 'places') { this.brood.second = true; this.caretakers.open('D'); }
   }
 
@@ -435,7 +442,11 @@ export class Session {
     const top = body.stem ? this.blades.indexOf(body.stem) : -1;
     if (top >= 0 && !this.dying && closest(body.stem!, body.position).s > TOP * body.stem!.length && quests.climb(top)) dialogue.call('s2.top');
     for (const n of quests.news) if (n.state === 'open') this.tell('quest-new'); else if (n.state === 'done') this.tell('quest-done');
-    if (dialogue.said.length) this.tell('talk', undefined, LINES[dialogue.said[dialogue.said.length - 1]].who);
+    if (dialogue.said.length) {
+      const { who } = LINES[dialogue.said[dialogue.said.length - 1]], at = dialogue.people.find((q) => q.who === who)!.at;
+      // From farther away it is a memory of that voice, and has no place.
+      this.tell('talk', len(sub(at, body.position)) <= EARSHOT ? at : undefined, who);
+    }
   }
 
   /** The player is hurt by an enemy, which also ends a talk. */
@@ -505,7 +516,7 @@ export class Session {
     if (boss.carcass?.left === 0 && !boss.gone) { this.food.remove(boss.carcass); boss.bury(); }
   }
 
-  /** How the fight stands, after everybody who can hurt the boss. */
+  /** How the fight stands, after everybody who can hurt the boss or the player. If both have died in this tick it is won. */
   private judge(): void {
     const { boss, march, dialogue, body: { position: p } } = this;
     for (const e of boss.events) this.tell(e, boss.position);

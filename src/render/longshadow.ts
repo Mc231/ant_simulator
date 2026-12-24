@@ -5,6 +5,7 @@ import type { Frame } from '../sim/gait';
 import type { Spider as Boss } from '../sim/spider';
 import { add, cross, dot, len, lerp, norm, sub, UP, vec, type Vec3 } from '../sim/vec';
 import { createHollow, HOLLOW } from './hollow';
+import { smoothstep } from './noise';
 import { createLandingShadow, createSpider, type SpiderPose } from './spider';
 import type { View } from './standing';
 import type { ClimbWorld } from './surface';
@@ -19,6 +20,10 @@ const FUR = 0.16;
 const LEAP = 1.7;
 /** What takes so much of its health at one blow makes it flinch. */
 const BLOW = 4;
+/** In the quest it rises from its sleep while somebody comes nearer, from so far away to so near. It is drawn so; for the rules it sleeps on. */
+const STIRS = { from: 27, to: 19 };
+/** How soon the eyes of the player get used to its distance, in seconds. */
+const KEEN = 0.35;
 /** How strongly the picture shakes: when it lands, strikes and drums; how soon that is over, and how far away it is still felt. */
 const QUAKE = { land: 0.075, strike: 0.022, drum: 0.013 }, FADES = 0.16, FELT = 9;
 
@@ -44,6 +49,8 @@ export interface Longshadow extends Hands {
   seen: ClimbWorld;
   /** The view, shaken by what it does to the ground. */
   shaken<V extends View>(view: V): V | View;
+  /** How far away the player's eyes see sharp because of it; 0 without it. */
+  sharp(): number;
   /** Ends the first pictures, in which everything is drawn so that nothing has to be prepared later. */
   warmed(): void;
 }
@@ -70,7 +77,7 @@ export async function createLongshadow(ground: ClimbWorld, soil: (x: number, z: 
   const [spider, hollow] = await Promise.all([createSpider(ground.plant, soil), createHollow(soil)]), shadow = createLandingShadow(soil), group = new THREE.Group();
   group.add(spider.root, hollow.group, shadow.mesh);
   const flies = new Map<number, number>(), middle = vec(HOLLOW.x, soil(HOLLOW.x, HOLLOW.z), HOLLOW.z);
-  let from = momentOf(game().boss), to = from, barkFrom = walkOf(game()), barkTo = barkFrom, health = game().boss.health, warming = true, part = 1, quake = 0, clock = 0;
+  let from = momentOf(game().boss), to = from, barkFrom = walkOf(game()), barkTo = barkFrom, health = game().boss.health, warming = true, part = 1, quake = 0, clock = 0, stirs = 0, keen = 0, away = 0;
 
   const felt = (run: Session) => 1 / (1 + (Math.hypot(run.body.position.x - run.boss.position.x, run.body.position.z - run.boss.position.z) / FELT) ** 4);
   const tick = () => {
@@ -85,18 +92,23 @@ export async function createLongshadow(ground: ClimbWorld, soil: (x: number, z: 
     const shakes = run.events.includes('boss-lands') ? QUAKE.land : run.events.includes('boss-strikes') ? QUAKE.strike : run.events.includes('breath') ? QUAKE.drum : 0;
     if (shakes && !run.inside) quake = Math.max(quake, shakes * felt(run));
   };
-  const clear = () => { const run = game(); from = to = momentOf(run.boss); barkFrom = barkTo = walkOf(run); health = run.boss.health; flies.clear(); quake = 0; };
+  const clear = () => { const run = game(); from = to = momentOf(run.boss); barkFrom = barkTo = walkOf(run); health = run.boss.health; flies.clear(); quake = keen = 0; };
 
   const pose: SpiderPose = { state: 'sleeping', time: 0, position: middle, height: 0, heading: vec(1, 0, 0), speed: 0, health: 0, blind: false };
   const draw: Longshadow['draw'] = (dt, alpha, eye, outside) => {
     const { boss } = game(), at = lerp(from.position, to.position, alpha), near = (p: Vec3) => Math.hypot(p.x - eye.x, p.z - eye.z) < SEEN;
+    const run = game(), { position: p } = run.body, dx = p.x - at.x, dz = p.z - at.z;
+    away = Math.hypot(dx, dz);
+    const comes = run.quests.state.M4 === 'active' && outside && !run.dying && !boss.dead ? 1 - smoothstep(STIRS.to, STIRS.from, away) : 0;
+    stirs = boss.state === 'sleeping' ? comes : 0;
+    keen += (Math.max(comes, run.battle === 'on' ? 1 : 0) - keen) * (1 - Math.exp(-dt / KEEN));
     part = alpha; clock += dt; quake *= Math.exp(-dt / FADES);
     hollow.group.visible = warming || (outside && near(middle));
     spider.root.visible = warming || (outside && !boss.gone && near(at));
     if (spider.root.visible) {
       // `time` counts ticks; between two of them it goes on evenly.
       const { state, speed, blind } = boss;
-      Object.assign(pose, { state, time: Math.max(0, boss.seconds - (1 - alpha) * DT), position: at, height: from.height + (to.height - from.height) * alpha, heading: norm(lerp(from.heading, to.heading, alpha)), speed, health: boss.health, blind });
+      Object.assign(pose, { state, time: Math.max(0, boss.seconds - (1 - alpha) * DT), position: at, height: from.height + (to.height - from.height) * alpha, heading: norm(lerp(from.heading, to.heading, alpha)), speed, health: boss.health, blind, stirs, beside: Math.atan2(boss.heading.x * dz - boss.heading.z * dx, boss.heading.x * dx + boss.heading.z * dz) });
       spider.draw(dt, pose);
     }
     if (warming) shadow.draw(1, middle, 0); else shadow.draw(dt, outside ? boss.landing : null, Math.min(1, boss.seconds / LEAP));
@@ -128,6 +140,7 @@ export async function createLongshadow(ground: ClimbWorld, soil: (x: number, z: 
     group, seen, tick, clear, draw, shaken, grip,
     air: (id) => { const t = flies.get(id); return t === undefined ? null : Math.min(1, (t + part) / AIR); },
     elder: (alpha) => ({ position: lerp(barkFrom.position, barkTo.position, alpha), up: norm(lerp(barkFrom.up, barkTo.up, alpha)), heading: norm(lerp(barkFrom.heading, barkTo.heading, alpha)), speed: barkTo.speed }),
+    sharp: () => keen * away,
     warmed: () => { warming = false; },
   };
 }

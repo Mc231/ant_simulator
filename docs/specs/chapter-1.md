@@ -164,7 +164,7 @@ Added 2026-12-24 ([decision 11](../decisions.md)). Replaces "`Q` drops the piece
 - **After M3** nothing announces M4: `m3.done.2` sends the player to Old Bark, who had only `bark.idle` until M4 was made (§7.1). No line was invented for this.
 - **S1 steps** are `s1Step`: `searching`, `freed` (by the end of the talk), `home` (she is within 4 of the entrance). The star: the big stone while further than 14 from her, then Nettle, then the entrance. The amber drop hangs over her only within 14, so that one looks for the stone first.
 - **Her last steps:** within 8 of the entrance she goes alone to her place beside Old Bark. Whoever walks straight to him and stops would otherwise keep her just short of home, and he would have nothing new to say.
-- **Her tick** is a seventh one, `Ticks.guard`. It never leaves, does not come back, and stays dead (`s1TickDead`), also if killed before the quest. The six ordinary ticks keep more than 20 away from her place. Loose litter is left out within 2.3 of her, since a dead leaf hid her.
+- **Her tick** is a seventh one, `Ticks.guard`. It never leaves, does not come back, and stays dead (`s1TickDead`), also if killed before the quest. The six ordinary ticks keep more than 20 away from her place, also those that come back later. Loose litter is left out within 2.3 of her, since a dead leaf hid her.
 - **Measured, fight at her place right after M1** (12 directions each, health 100): careful player 0 deaths, 4 to 7 s; careless one (shakes the tick off after 6 s, aims 0.7 s late) 0 deaths, 5 to 24 s, lowest health 78; one who never shakes it off dies 8 times of 12, and 2 of 12 if they call with `R`.
 - **Measured, course from the first second** (M1, M2, S1, M3; simulated player, seeds 1 to 3): M3 done after 577, 569 and 576 s; longest time without progress 217, 210 and 216 s; no deaths.
 
@@ -194,7 +194,7 @@ Added 2026-12-24 ([decision 11](../decisions.md)). Replaces "`Q` drops the piece
 - **Body:** a point on the ground with a front direction. Two spheres: *belly*, centre 0.9 behind the point and 0.6 up, radius 0.7; *head*, centre 0.6 in front and 0.5 up, radius 0.5. Eight *leg places* on the ground on a circle of 2.0, every 45° beginning 22.5° beside the front.
   Nettle, Old Bark and nestmates are pushed out of the spheres sideways, to 0.2 from their surface; the player to 1.2 from the middle of the belly and 0.95 from that of the head, so that the eyes stay out of the fur; legs do not block.
 - **Hitting it:** as in colony spec §5.2 and §5.3, but measured to the nearest point of each sphere; the nearer sphere is hit. Nestmates that hold bite from their leg place.
-- **March:** in M4, with at least 12 nestmates alive, talking to Old Bark calls 12 of them (idle first, then the nearest) and himself: state `marching`; they follow the player in a loose column at up to 7 units/s. Fewer: `m4.few`. After 240 s without a fight they go home; he can be asked again.
+- **March:** in M4, with at least 12 nestmates alive, talking to Old Bark calls 12 of them (idle first, then the nearest) and himself: state `marching`; they follow the player in a loose column at up to 7 units/s. Fewer: `m4.few`. Those who are still `homing` do not count and are not called: with 12 alive but fewer than 12 free he calls nobody, and a message says that the others are still on their way home. After 240 s without a fight they go home; he can be asked again.
   There is one march at a time: while it lasts he says `m4.wait` and calls nobody. A marcher that dies is not replaced; an ant that the player takes over leaves the march, and the march goes on with it if no fight was on. After a win, a loss or the time limit every marcher changes in the same tick to a new state `homing`: it walks straight to the entrance at its normal speed, follows no scent, takes no food, answers no call of `R` or Old Bark, and becomes `idle` within 4 of the entrance. Nettle follows the player again. `R` before the fight does not touch marchers.
 - **The fight starts** when M4 is active and the player is within 10 of the hollow, with or without marchers.
 
@@ -225,15 +225,15 @@ Added 2026-12-24 ([decision 11](../decisions.md)). Replaces "`Q` drops the piece
 - **Whom acid hits:** the ball straight ahead first; otherwise the cone of 12° has to touch some part of a ball.
 - **Pushing out** moves at most at 8 units/s, so that nobody jumps when it turns. Those who are thrown off fly for 0.2 s.
 - **Old Bark** chooses his leg place before the others.
-- **The word to march** comes at the end of a talk *after* `m4.start`: a player who has just heard the story still has time to eat. The line is `m4.few` with fewer than 12, after a lost fight `m4.lost`, else `m4.wait`; a lost fight goes before too few nestmates, and then calls only if there are enough. During march and fight `m4.wait` calls nobody. The star stands at Old Bark until the march, then at the hollow.
+- **The word to march** comes at the end of a talk *after* `m4.start`: a player who has just heard the story still has time to eat. The line is `m4.few` with fewer than 12 alive, after a lost fight `m4.lost`, else `m4.wait` (also when too few are free; then the event `march-late` brings the message); a lost fight goes before too few nestmates, and then calls only if there are enough. During march and fight `m4.wait` calls nobody. The star stands at Old Bark until the march, then at the hollow.
 - **On the march** Old Bark and Nettle are spoken to only by looking at them. **In the fight** nobody is spoken to: there `E` must not open a box.
 - **`R` in the fight** does something only during a pause between holds. Otherwise nothing happens, and it costs no waiting time.
 - **`m4.done.1`** is called out if Old Bark is within 20 of the player at the win, otherwise he says it at the next talk. That he still has to say it, and that a fight was lost, is not saved.
 - **The meat** lies where the belly was and stays until it is eaten; then `run.boss.gone`. It is not saved: after loading a won game the hollow is empty. Nestmates take from it when a scent trail leads there, like from any other source; without one they do not search so far from home.
 - **Ticks** keep more than 20 away from the hollow. No obstacle is within 20 of it (checked by a test).
-- **The fight ends in the same tick** in which the player dies or enters the nest. The save after it is due at once.
+- **The fight ends in the same tick** in which the player dies, of whatever cause (boss, tick, hunger), or enters the nest: it is judged after all harm of the tick. If the player and the boss die in the same tick, it is won. The save after it is due at once.
 - **Nettle** bites the belly for 0.8 every 0.8 s, only in a hold.
-- **Saving:** version 1 with two new fields, `end` (the figures of §9.3, frozen in the tick in which M4 is done) and `counters.chapterSeen`. Older saves load; those with M3 done find M4 open. `run.chapterEnds` says that the page of §8 is due, `run.seeChapter()` that it has been shown.
+- **Saving:** version 1 with two new fields, `end` (the figures of §9.3, frozen at the end of the tick in which M4 is done, with the births and deaths of that tick) and `counters.chapterSeen`. Older saves load; those with M3 done find M4 open. `run.chapterEnds` says that the page of §8 is due, `run.seeChapter()` that it has been shown.
 - **Measured** with simulated players on level ground without grass blades, seeds 1 to 20, each without and with Nettle:
 
 | Player | Won | Length | Hits taken | Of 12, alive | Holds | Strikes | Leaps | Not held |
@@ -251,7 +251,7 @@ Added 2026-12-24 ([decision 11](../decisions.md)). Replaces "`Q` drops the piece
 ### 7.2 As built (slice 7: the picture, the words and the sounds)
 
 - **Where:** `render/longshadow.ts` (the body between two ticks, hollow, shadow of the leap, who holds a leg or flies, the camera's way round the body, the shaking of the picture), `render/sisters.ts` and `render/old-bark.ts` (those who march, hold, fly and sit), `game/advice.ts` (which order or advice applies), `ui/boss.ts` (name, bar, words).
-- **The ground:** `hollowed` in `render/hollow.ts` shapes it: even at 2.2 round the bank, 0.55 lower in the middle, unchanged from 7.4 on. Rules and picture share the height. The large plant at (−60, 60) moved to (−80, 80). Checked against the world before: the blades of S2, Nettle's place and Old Bark's are the same to the last digit; 10 blades of 2979 near the hollow are gone or moved.
+- **The ground:** `hollowed` in `render/hollow.ts` shapes it: even at 1.8 round the bank, 0.30 lower in the middle (2.2 and 0.55 before B-14), unchanged from 7.4 on. Rules and picture share the height. The large plant at (−60, 60) moved to (−80, 80). Checked against the world before: the blades of S2, Nettle's place and Old Bark's are the same to the last digit; 10 blades of 2979 near the hollow are gone or moved.
 - **Holding:** the rules put an ant at the leg place, where the drawn foot stands. It is drawn a little farther out, jaws at the lower leg, leaning back and tugging. **Thrown off:** the rules move it for 0.2 s; it is drawn for a third of a second in an arc 0.75 high and turns over once.
 - **Old Bark** walks with real steps from the march on, holds like the others, and lies low on one side when he is hurt.
 - **Changed after playing in the forest:**
@@ -262,6 +262,11 @@ Added 2026-12-24 ([decision 11](../decisions.md)). Replaces "`Q` drops the piece
 - **Map:** a dark body with eight legs, seen as soon as M4 can be done; its rim has the colour of the star when the star leads to it.
 - **The picture shakes** when it lands, strikes and drums, less with the distance; not with reduced motion.
 - **Fights in the real forest**, played by a script through the game's own key handling that turns the view like a mouse: 0.25 s late with `R` and acid it won after 61 s alone with the march and 59 s with Nettle too, 8 of the twelve alive both times; 0.55 s late without `R` and acid after 81 s, all twelve alive; it was never hit itself; always in front of it: dead after 22 s; fleeing: the fight ends, and a save is written. None of the twelve stood still on the way to the hollow; they are at most 15 behind.
+- **The first sight (B-14).** Who came from the nest saw only small dark knees at 13 to 18 away. Causes, each change tried alone in the game: above all, through the ant's eyes everything beyond about 10 was soft; then, it slept folded up and very low; least, the bank hid its lowest 0.4 to 0.6. Now, only while M4 is active and before the fight:
+  - It rises on its legs and turns its front to the player, from 27 away (nothing) to 19 (fully). **Only the picture:** for the rules it sleeps on, cannot be hurt, and its balls and heading are unchanged.
+  - The eyes get used to its distance: the sharp zone reaches 3 beyond it, there and during the fight. Everywhere else it ends at 9.6 as before.
+  - The bank is 0.4 lower and the dip flatter. Checked against the world before B-14: S2 blades, Nettle's and Old Bark's places are the same; one blade of 2970 moved, 7.2 from the middle.
+  - Before and after at 25, 18, 13 and 10: `docs/pictures/b-14-first-sight.jpg`.
 - **Speed (Q15 c)**, 2560×1440, High, 3 from the boss with 12 marchers: median 11.5 to 11.8 ms, 95% of the pictures under 13.6 ms; with the eye at its belly 13.3 and 15.3 ms.
 
 ## 8. End of the chapter

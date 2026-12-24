@@ -185,7 +185,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     stage.camera.up.copy(from.up as THREE.Vector3);
     stage.camera.lookAt(from.target.x, from.target.y, from.target.z);
     if (Math.abs(stage.camera.fov - from.fov) > 0.01) { stage.camera.fov = from.fov; stage.camera.updateProjectionMatrix(); }
-    stage.render(subject.copy((title ? from.target : frame.position) as THREE.Vector3), first && !title);
+    stage.render(subject.copy((title ? from.target : frame.position) as THREE.Vector3), first && !title, boss.sharp());
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__ant = { stage, get run() { return run; }, walk, view, gait, world, ground, people, shell, hearing, boss, go: (x: number, z: number, y?: number) => { walk.place(vec(x, (y ?? ground.terrain(x, z)) + STANCE, z), walk.heading); last = next = now(); world.update(x, z, true); } };
     document.documentElement.dataset.frames = String(++frames);
     if (frames === 4) { warmed(); people.warmed(); chapter.warmed(); boss.warmed(); shell.ready(); done(); }

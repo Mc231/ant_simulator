@@ -72,7 +72,7 @@ Longshadow, added with F-07. All are low (most of their strength below 450 Hz) a
 | `boss-dead` | `boss-dead` | Long breath out, legs that fold, a dull fall |
 | `march` | `march` | Three rasping calls, each higher, and many feet |
 
-`rally` is `alarm` at 0.9 of its pitch, `march-over` a talk of Old Bark, `bark-down` is `shaken`, a bite is `strike` or `clank`. **Silent:** `boss-lost`, whose cause was just heard.
+`rally` is `alarm` at 0.9 of its pitch, `march-over` a talk of Old Bark, `bark-down` is `shaken`, a bite is `strike` or `clank`. **Silent:** `boss-lost`, whose cause was just heard, and `march-late`, which comes with a line of Old Bark.
 
 Events that came with digging and Nettle use the sounds above:
 
@@ -85,7 +85,7 @@ Events that came with digging and Nettle use the sounds above:
 | **Silent:** `laid` | Eggs are laid out of sight; the birth is heard |
 | **Silent:** `freed` | Comes with the last line of the talk, which was just heard |
 
-- A sound that comes from a place is panned by its direction in the view and gets quieter with distance `d`: level 1 / (1 + (d / 2)²). What Longshadow does carries farther: 10 in place of 2, its breath 12.
+- A sound that comes from a place is panned by its direction in the view and gets quieter with distance `d`: level 1 / (1 + (d / 2)²). What Longshadow does carries farther: 10 in place of 2, its breath 12. Voices (`talk`) carry 10 too.
 - Pitch and level of `step`, `bite`, `strike`, `clank` vary by ±12% and ±20%, so that repetitions do not sound like a machine.
 - **Voices:** one effect that is sounding is one voice, whatever it is made of. Beds, `heart` and music do not count. At most 24 voices, those that are fading out included. *Protected* are `alarm`, `attached`, `die`, `ended`, `quest-new`, `quest-done`, `boss-hiss`, `boss-creak`; the last 4 places are kept for them.
   | Newcomer | Fewer than 24 voices in all, and (if unprotected) fewer than 20 unprotected | Otherwise |
@@ -154,7 +154,7 @@ Events that came with digging and Nettle use the sounds above:
 - `src/audio` counts as a shell like `src/render`; the lint rule for `src/sim` and `src/game` forbids it too. `docs/architecture.md` gets a row.
 - `cues.scene` needs no session: before the first colony a `cues` without one is made for it. **Seeds:** `cues` takes the seed of the session; the music takes one drawn by the shell at each visit, so that no two visits sound the same, and a fixed one in tests.
 - **Snapshot** for `cues.step`: player (position, health, `inside`, depth, dying, ended), direction of the view and its right side, number of ants, strength of the shown scent, nestmates and enemies (index, state, position), and `events`. `cues` only reads. The game must be the same with and without sound.
-- **Events with a place:** `session.events` stays a list of words, since the shell and tests use it. Beside it comes `session.heard: { id: GameEvent, at?: Vec3, who?: string }[]`, filled in the same places: `tick-dead` with the tick's position, `nestmate-deliver` with the store's (so it is heard in and near the store only), `soil` with the place of the load, `talk` with the character. Without `at`, as for the player's own `deliver`, it sounds in the middle at full level.
+- **Events with a place:** `session.events` stays a list of words, since the shell and tests use it. Beside it comes `session.heard: { id: GameEvent, at?: Vec3, who?: string }[]`, filled in the same places: `tick-dead` with the tick's position, `nestmate-deliver` with the store's (so it is heard in and near the store only), `soil` with the place of the load, `talk` with the place of the character if that is within 21 (farther away it is a memory of the voice and has no place). Without `at`, as for the player's own `deliver`, it sounds in the middle at full level.
 - **Signals of chapter 1:** `quest-new` when a quest changes from `closed` to `open`, `quest-done` when it becomes `done`; both at most once per step. `talk` when a line appears, call-outs too. `born` at every birth, at most one per second. `soil` when the player gets a load, and at every dumping by player or helper.
 - **Steps of the player:** `Gait.update` runs once per drawn frame and moves the feet; there `touched: { leg, at, ground }[]` is filled anew in each call with the feet that ended their swing in it. After a fall, a takeover, or being placed elsewhere no foot counts as touched in that call. `Plant` returns `{ at, ground }`; `ground` is `grass` on a blade, `wood` when the hit of `World.ray` has `solid: true` (new, optional), else `soil`.
   All touches of one call make one `step`, with the ground that most of them have (ties: the first). Limit, with remainder: in every call `wait = max(wait − dt, −1/21)`; it sounds when `wait ≤ 0`, then `wait += 1/21`. Three feet land together every 72 ms when walking, so every landing is heard at an even pace. `cues.feet` has a random row of its own, so the number of frames changes no other cue. A group of feet that `Gait` skips because a frame was too long does not count as touched.

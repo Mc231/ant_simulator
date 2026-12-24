@@ -59,7 +59,7 @@ const AT_LEAST = 3, HEARS = 25, HELP_SPEED = 6, HELP = secs(20), WAIT = secs(3),
 export const DIG_CREW = 4, LOAD = secs(20);
 const CALLABLE: readonly State[] = ['searching', 'following', 'lost', 'fetching', 'returning'];
 
-const lives = (a: Nestmate) => a.state !== 'dead' && a.state !== 'unborn';
+const lives = (a: Nestmate) => a.state !== 'dead' && a.state !== 'unborn', goes = (a: Nestmate) => lives(a) && a.state !== 'homing';
 const fresh = (state: State): Nestmate => ({ state, x: 0, z: 0, heading: 0, carrying: null, time: 0, noScent: 0, source: null, piece: null, layer: new ScentLayer(0.15), health: FULL, body: false, struck: 0, place: 0 });
 /** How far a place is from the line in a solid body, seen from above. */
 const beside = (c: Capsule, x: number, z: number) => len(fromAxis(c, vec(x, c.a.y, z)));
@@ -99,6 +99,8 @@ export class Colony {
   }
 
   get alive(): number { return this.ants.filter(lives).length; }
+  /** Those who can be sent on a march: all but those who are on their way home from one. */
+  get free(): number { return this.ants.filter(goes).length; }
 
   /** A new idle ant in the lowest free place. @returns false if living ants and bodies fill them all */
   birth(): boolean {
@@ -140,20 +142,20 @@ export class Colony {
       if (called.length >= AT_LEAST) break;
       if (a.state !== state) continue;
       a.heading = way + (called.length - 1) * 0.35;
-      Object.assign(a, this.free({ x: Math.cos(a.heading) * NEST_RADIUS, z: Math.sin(a.heading) * NEST_RADIUS }));
+      Object.assign(a, this.outside({ x: Math.cos(a.heading) * NEST_RADIUS, z: Math.sin(a.heading) * NEST_RADIUS }));
       called.push(a);
     }
     for (const a of called) { this.enter(a, 'helping'); a.struck = 0; }
     return called.length;
   }
 
-  /** Sends so many on a march: idle ones first, who come out at the edge of the mound, then the nearest to a place. */
+  /** Sends so many on a march, but nobody who is still on the way home from the last: idle ones first, who come out at the edge of the mound, then the nearest to a place. */
   march(count: number, p: Vec2): void {
-    const far = (a: Vec2) => Math.hypot(a.x - p.x, a.z - p.z), indoors = (a: Nestmate) => !isOut(a.state), living = this.ants.filter(lives);
+    const far = (a: Vec2) => Math.hypot(a.x - p.x, a.z - p.z), indoors = (a: Nestmate) => !isOut(a.state), living = this.ants.filter(goes);
     const rest = living.filter((a) => a.state !== 'idle').sort((a, b) => far(a) - far(b)), way = Math.atan2(p.z, p.x);
     [...living.filter((a) => a.state === 'idle'), ...rest].slice(0, count).forEach((a, i) => {
       // All round the entrance, those on both sides of the place first.
-      if (indoors(a)) { a.heading = way + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.4; Object.assign(a, this.free({ x: Math.cos(a.heading) * NEST_RADIUS, z: Math.sin(a.heading) * NEST_RADIUS })); }
+      if (indoors(a)) { a.heading = way + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.4; Object.assign(a, this.outside({ x: Math.cos(a.heading) * NEST_RADIUS, z: Math.sin(a.heading) * NEST_RADIUS })); }
       if (a.carrying) this.food.drop({ x: a.x, y: this.heightAt(a.x, a.z), z: a.z }, a.carrying);
       a.carrying = null;
       this.enter(a, 'marching');
@@ -202,12 +204,12 @@ export class Colony {
     let best = -1, v = TRAIL_THRESHOLD;
     for (const c of this.entrance) if (this.scent.cells[c] > v || (best < 0 && this.scent.cells[c] >= v)) { best = c; v = this.scent.cells[c]; }
     if (best < 0) return;
-    Object.assign(ant, this.free(cellCentre(best)));
+    Object.assign(ant, this.outside(cellCentre(best)));
     this.follow(ant);
   }
 
   /** The nearest place outside all solid bodies, for whoever comes out of the nest. */
-  private free({ x, z }: Vec2): Vec2 {
+  private outside({ x, z }: Vec2): Vec2 {
     for (const c of this.solid) if (beside(c, x, z) < c.radius) { const out = wayOut(c, vec(x, c.a.y, z), UP, c.radius); x += out.x; z += out.z; }
     return { x, z };
   }

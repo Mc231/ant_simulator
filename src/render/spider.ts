@@ -20,6 +20,8 @@ export interface SpiderPose {
   health: number;
   /** Acid in the face. */
   blind: boolean;
+  /** Asleep, but somebody comes: 0 to 1, how far it has risen on its legs, and by what angle that one stands beside its front, to the right. */
+  stirs?: number; beside?: number;
 }
 export interface Spider {
   root: THREE.Object3D;
@@ -162,7 +164,12 @@ export async function createSpider(plant: Plant, soil: (x: number, z: number) =>
     want.lift -= 0.07 * weak * weak;
     const lift = (i: number, share: number, x: number, y: number, z: number) => { freeWant[i] = share; airWant[i].set(x * (i & 1 ? 1 : -1), y, -z); };
     switch (p.state) {
-      case 'sleeping': Object.assign(want, { lift: -0.16, pitch: -0.05, hind: 0.06, spread: 0.57, palp: 0 }); return 0.7;
+      case 'sleeping': {
+        // Folded up; the nearer somebody comes, the higher it stands, and it turns its eyes there.
+        const k = p.stirs ?? 0, turns = max(-0.65, min(0.65, p.beside ?? 0));
+        Object.assign(want, { lift: -0.16 + 0.64 * k, pitch: -0.05 + 0.17 * k, hind: 0.06 - 0.20 * k, spread: 0.57 + 0.27 * k, jaw: 0.5 * k, fang: 0.35 * k, palp: 0.35 * k, yaw: -turns * k });
+        return 0.7;
+      }
       case 'stalking': {
         // Body low between the knees; it sways a little from side to side with the steps.
         const w = steps.phase * PI * 2;

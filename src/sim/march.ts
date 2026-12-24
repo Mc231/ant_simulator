@@ -119,8 +119,10 @@ export class March {
   get marchers(): { ant: Nestmate; index: number }[] { return this.colony.ants.map((ant, index) => ({ ant, index })).filter(({ ant }) => ant.state === 'marching'); }
   /** Enough are left in the fight to hold the boss. */
   get enough(): boolean { return this.marchers.length + (this.elder.sits ? 0 : 1) >= NEED; }
-  /** Enough nestmates live, and none marches yet. */
-  get ready(): boolean { return this.state === 'none' && this.colony.alive >= MARCHERS; }
+  /** Enough nestmates are free to go, and none marches yet. */
+  get ready(): boolean { return this.state === 'none' && this.colony.free >= MARCHERS; }
+  /** Enough nestmates live, but too many of them are still on their way home from the last march. */
+  get late(): boolean { return this.state === 'none' && !this.ready && this.colony.alive >= MARCHERS; }
 
   /** Old Bark calls. @returns whether they come */
   call(p: Vec2): boolean {

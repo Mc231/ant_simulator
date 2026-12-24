@@ -23,8 +23,8 @@ const QUEUE = 4;
 
 export interface Stage {
   renderer: THREE.WebGPURenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera;
-  /** Keeps the subject sharp and the shadows centred on it, then draws the frame. */
-  render(subject: THREE.Vector3, firstPerson?: boolean): void;
+  /** Keeps the subject sharp and the shadows centred on it, then draws the frame. @param reach through the ant's eyes everything up to here is sharp too */
+  render(subject: THREE.Vector3, firstPerson?: boolean, reach?: number): void;
   /** Time of day: sun height in degrees, colour temperature, and 0 to 1 from afternoon to dusk. */
   daylight(elevation: number, kelvin: number, progress: number): void;
   /** 0 in the open, 1 deep in the nest: no daylight, only a dim glow round the ant's head. @param room 0 near the entrance, 1 near the queen's room, see `chamber` */
@@ -114,15 +114,16 @@ export async function createStage(params: URLSearchParams, scene: THREE.Scene, f
   });
 
   const offset = sun.position.clone(), ahead = new THREE.Vector3(), rel = new THREE.Vector3();
-  const render = (subject: THREE.Vector3, firstPerson = false) => {
+  const render = (subject: THREE.Vector3, firstPerson = false, reach = 0) => {
     // Move the shadow map in coarse steps, so that shadow edges do not crawl while the ant walks.
     sun.target.position.copy(subject).divideScalar(2).round().multiplyScalar(2);
     sun.position.copy(sun.target.position).add(offset);
     // The ant itself stays sharp, wherever the camera points; the zone covers its length.
     const d = rel.copy(subject).sub(camera.position).dot(camera.getWorldDirection(ahead));
     // Through the ant's eyes everything near is sharp; only the distance and the antennae soften.
-    focus.value = firstPerson ? 5 : d;
-    range.value = firstPerson ? 4.6 : 0.22 + d * 0.17;
+    const far = Math.max(9.6, reach + 3);
+    focus.value = firstPerson ? (far + 0.4) / 2 : d;
+    range.value = firstPerson ? (far - 0.4) / 2 : 0.22 + d * 0.17;
     clearing.value = firstPerson ? 0 : d - 0.75;
     pipeline.render();
   };

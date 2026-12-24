@@ -12,7 +12,7 @@ import { carried } from './sets';
 import { reliefNormal, type N } from './tsl-util';
 
 /** Where Longshadow lives. `r` is the floor covered with silk, `rim` the bank of soil round it, `depth` how deep the floor lies below `level`, the height of the even ground round it, and `bare` how far no loose litter lies. */
-export const HOLLOW = { ...LAYOUT.hollow, r: 2.9, rim: 3.7, depth: 0.55, level: 2.2, bare: 4.6 };
+export const HOLLOW = { ...LAYOUT.hollow, r: 2.9, rim: 3.7, depth: 0.30, level: 1.8, bare: 4.6 };
 const TAU = Math.PI * 2, SHEET = 3.1;
 /** Threads that lie in the silk of the floor, that run out over the bank, and that hang loose over the shells. */
 const LYING = 2600, GUYS = 95, HUNG = 130;

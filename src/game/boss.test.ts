@@ -71,8 +71,22 @@ describe('the march', () => {
 describe('homing', () => {
   it('goes straight to the entrance past scent, food and calls, and rests there', () => {
     const c = ready(1), { run } = c; c.word(); run.march.end(); const homing = run.colony.ants.filter((a) => a.state === 'homing'); expect(homing).toHaveLength(12); homing.forEach((a, i) => { a.x = -20 - i; a.z = 20; }); run.food.drop(vec(-19, 0, 19), 'meat', true); run.scent.cells.fill(5);
-    c.go(-14, 14); c.tick({ alarm: true }); expect(homing.every((a) => a.state === 'homing')).toBe(true); expect(run.colony.march(0, vec(0, 0, 0))).toBeUndefined(); c.rest(4); expect(homing.every((a) => a.state === 'homing' && !a.carrying)).toBe(true); run.scent.cells.fill(0); c.rest(12); expect(homing.some((a) => a.state === 'homing')).toBe(false);
+    c.go(-14, 14); c.tick({ alarm: true }); expect(homing.every((a) => a.state === 'homing')).toBe(true); c.rest(4); expect(homing.every((a) => a.state === 'homing' && !a.carrying)).toBe(true); run.scent.cells.fill(0); c.rest(12); expect(homing.some((a) => a.state === 'homing')).toBe(false);
   });
+});
+
+describe('a second march', () => {
+  /** A march that has just been given up, its ants so far from home. */
+  const over = (nestmates: number, far: number) => {
+    const c = ready(1, { nestmates }), { run } = c; c.word(); const homing = marching(c); run.march.end(); homing.forEach((a, i) => { a.x = -far; a.z = far + i * 0.3; }); run.march.elder.put(BARK, vec(-1, 0, 0)); c.tick(); expect(homing).toHaveLength(12); return { c, run, homing };
+  };
+  it('waits for those who are on their way home, and says so', () => {
+    const { c, run, homing } = over(19, 40); beside(c); expect(lines(c)[0]).toBe('m4.wait'); expect(run.march.state).toBe('none'); expect(homing.every((a) => a.state === 'homing')).toBe(true);
+    beside(c); let told = 0; for (let i = 0; i < 4; i++) { c.tick({ bite: true }); told += Number(run.events.includes('march-late')); c.tick(); } expect(told).toBeGreaterThan(0); expect(run.march.elder.duty).not.toBe('march');
+    c.rest(25); expect(homing.some((a) => a.state === 'homing')).toBe(false); beside(c); lines(c); expect(run.march.state).toBe('going'); expect(marching(c)).toHaveLength(MARCHERS);
+  });
+  it('takes only those who are free', () => { const { c, run, homing } = over(26, 60); beside(c); lines(c); expect(run.march.state).toBe('going'); expect(marching(c)).toHaveLength(MARCHERS); expect(homing.some((a) => a.state === 'marching')).toBe(false); });
+  it('is refused with too few of them alive, wherever they are', () => { const { c, run } = over(12, 40); run.colony.ants.find((a) => a.state === 'homing')!.health = 0; c.tick(); beside(c); expect(lines(c)).toContain('m4.few'); expect(run.events).not.toContain('march-late'); expect(run.march.state).toBe('none'); });
 });
 
 describe('the fight', () => {
@@ -102,12 +116,26 @@ describe('the end of the fight', () => {
   it('comes with the death of the player, who hears of it from Old Bark and marches again', () => {
     const c = ready(1), { run } = c; c.word(); meet(c); run.health.value = 0; c.tick(); expect(run.events).toContain('boss-lost'); lost(c); c.rest(60); expect(run.boss.state).toBe('sleeping'); expect(run.march.elder.duty).toBe('post'); expect(run.colony.alive).toBeGreaterThanOrEqual(12); beside(c); const said: string[] = []; for (let i = 0; i < 8 && run.march.state === 'none'; i++) { c.tick({ bite: true }); if (run.dialogue.box) said.push(run.dialogue.box.line); c.tick(); } expect(said).toContain('m4.lost'); expect(marching(c)).toHaveLength(12);
   });
+  /** Eight hold it, and it has so little left that one more tick of theirs kills it. */
+  const held = () => { const c = ready(3), { run } = c; c.word(); meet(c); for (let i = 0; i < 600 && run.boss.holders < 8; i++) { run.health.value = 100; c.tick(); } expect(run.boss.state).toBe('held'); expect(run.boss.holders).toBe(8); run.boss.health = 0.4; return c; };
+  const dies = (c: Ready) => { expect(c.run.events).toContain('die'); expect(c.run.events).toContain('boss-lost'); expect(c.run.events).not.toContain('boss-dead'); lost(c); c.tick(); expect(c.run.boss.dead).toBe(false); expect(c.run.boss.health).toBe(HEALTH); };
+  it('comes in the tick in which the player starves, bleeds to death under a tick, or is struck down', () => {
+    const starved = held(); starved.run.energy.value = 0; starved.run.health.value = 0.01; starved.run.energy.step = () => { starved.run.energy.value = 0; }; Object.defineProperty(starved.run.energy, 'value', { get: () => 0, set: () => { /* stays empty */ } }); starved.tick(); dies(starved);
+    const ridden = held(); ridden.run.health.value = 0.01; Object.defineProperty(ridden.run.enemy, 'attached', { get: () => ({}) }); ridden.tick(); dies(ridden);
+    const struck = held(); struck.run.health.value = 5; const { step } = struck.run.boss; struck.run.boss.step = (v, f) => { step.call(struck.run.boss, v, f); v.find((o) => o.kind === 'player')?.lose(30); }; struck.tick(); dies(struck);
+  });
+  it('is a win if both die in the same tick', () => { const c = held(); c.run.boss.health = 0.1; c.run.health.value = 0.01; Object.defineProperty(c.run.energy, 'value', { get: () => 0, set: () => { /* stays empty */ } }); c.tick(); expect(c.run.events).toEqual(expect.arrayContaining(['die', 'boss-dead'])); expect(c.run.battle).toBe('none'); expect(c.run.quests.state.M4).toBe('ready'); });
   it('comes with the way into the nest', () => { const c = ready(1), { run } = c; c.word(); meet(c); c.body.place(c.nest.at('G')); c.tick(); c.tick(); lost(c); expect(run.savable).toBe(true); });
   it('is a win when the boss dies: meat, his words, all go home, and the queen ends the chapter', () => {
     const c = ready(1), { run } = c, saved: SaveData[] = [], auto = new Autosave({ write: (d) => { saved.push(d); return true; } }, run); c.word(); meet(c); const twelve = marching(c), f = finish(c, fighter(run, STYLES.together, 1), twelve); expect(f.won).toBe(true); expect(run.events).toEqual(expect.arrayContaining(['boss-dead'])); auto.step(); expect(saved.at(-1)!.quests.M4).toBe('ready'); expect(run.dialogue.heard).toBe('m4.done.1'); expect(run.colony.ants.some((a) => a.state === 'marching')).toBe(false); expect(run.quests.tracked).toBe('M4'); expect(starOf(run)?.label).toBe('Orsa');
     const { carcass } = run.boss; expect(carcass).toMatchObject({ kind: 'meat', left: 30, once: true }); const { belly: p, heading: h } = run.boss; c.go(p.x + h.z * 1.25, p.z - h.x * 1.25); c.look(vec(-h.z, 0, h.x)); c.rest(0.5); c.rest(1.2, { bite: true }); expect(run.mandibles.carrying).toBe('meat'); carcass!.left = 0; c.tick({ drop: true }); expect(run.boss.gone).toBe(true); expect(run.food.sources).not.toContain(carcass); expect(repair(snapshot(run))).toEqual(snapshot(run));
     const orsa = run.dialogue.people.find((q) => q.who === 'orsa')!.at; c.body.place(vec(orsa.x + 2, orsa.y, orsa.z)); const said: string[] = []; for (let i = 0; i < 6 && !run.end; i++) { c.tick({ bite: true }); if (run.dialogue.box) said.push(run.dialogue.box.line); c.tick(); } expect(said).toEqual(['m4.done.2', 'm4.done.3']); expect(run.quests.state.M4).toBe('done'); expect(run.chapterEnds).toBe(true); const { end } = run; expect(end!.sideDone).toBe(1); auto.step(); expect(saved.at(-1)!.end).toEqual(end);
     c.rest(3); run.colony.losses++; expect(snapshot(run).end).toEqual(end); auto.step(); run.seeChapter(); expect(run.chapterEnds).toBe(false); expect(auto.step()).toBe(true); expect(saved.at(-1)!.counters.chapterSeen).toBe(true);
+  });
+  it('counts whoever is born or dies in the tick of the last line', () => {
+    const c = ready(1), { run } = c; run.quests.state.M4 = 'ready'; const orsa = run.dialogue.people.find((q) => q.who === 'orsa')!.at; c.body.place(vec(orsa.x + 2, orsa.y, orsa.z)); c.tick(); c.tick({ bite: true }); c.tick(); c.tick({ bite: true }); expect(run.dialogue.box?.line).toBe('m4.done.3'); c.tick();
+    run.brood.layFree(1, run.ants); Object.assign(run.brood.young[0], { stage: 'cocoon', time: 1e6 }); run.colony.ants.find((a) => a.state === 'idle')!.health = 0; const { births, lost: died } = run;
+    c.tick({ bite: true }); expect(run.quests.state.M4).toBe('done'); expect(run.events).toContain('born'); expect([run.births, run.lost]).toEqual([births + 1, died + 1]); expect(run.end).toMatchObject({ births: run.births, deaths: run.lost, playS: run.seconds, longestGapS: run.longestGap / 30 }); expect(run.chapterEnds).toBe(true);
   });
   it('leaves meat that nestmates who follow a trail there bite off', () => { const c = ready(1), { run } = c; c.word(); meet(c); run.boss.health = 1; run.boss.state = 'held'; run.boss.gnawed(5); const { begin } = run.boss; run.boss.begin = () => { /* keeps the event of this test */ }; c.tick(); run.boss.begin = begin; const meat = run.boss.carcass!, a = run.colony.ants[0]; expect(meat.left).toBe(30); Object.assign(a, { x: meat.x, z: meat.z + 3, state: 'following', carrying: null }); run.scent.cells.fill(0.5); a.heading = -Math.PI / 2; for (let i = 0; i < 900 && meat.left === 30; i++) c.tick(); expect(meat.left).toBeLessThan(30); });
   it('out of his sight he says it at the next talk', () => { const c = ready(1), { run } = c; c.word(); meet(c); run.march.elder.put({ x: 0, z: 30 }, vec(1, 0, 0)); run.boss.health = 1; run.boss.state = 'held'; run.combat.sprays = 0; run.boss.gnawed(5); run.boss.begin = () => { /* keeps the event of this test */ }; c.tick(); expect(run.boss.dead).toBe(true); expect(run.dialogue.owes).toBe(true); expect(run.dialogue.calls('bark')).toBe(true); beside(c); c.tick({ bite: true }); expect(run.dialogue.box?.line).toBe('m4.done.1'); c.tick(); c.tick({ bite: true }); expect(run.dialogue.owes).toBe(false); });

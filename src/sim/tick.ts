@@ -248,11 +248,11 @@ export class Ticks {
   private readonly waits: number[] = [];
   private nextId = 0;
 
-  /** @param post a place from which the others begin well away @param guarded whether one crawls round it */
-  constructor(blades: readonly Stem[], private readonly ground: Ground, private readonly food: Food, private readonly rng: Rng, post: Vec2 | null = null, guarded = false) {
+  /** @param post a place from which the others stay well away, also those that come later @param guarded whether one crawls round it */
+  constructor(blades: readonly Stem[], private readonly ground: Ground, private readonly food: Food, private readonly rng: Rng, private readonly post: Vec2 | null = null, guarded = false) {
     this.places = blades.filter((m) => suits(m) && !ground.blocked(m.points[0].x, m.points[0].z));
     const order = this.shuffled();
-    for (const m of order) { if (this.all.length === MOST) break; if (this.apart(m) && (!post || flat(post, m.points[0]) > APART)) this.put(m); }
+    for (const m of order) { if (this.all.length === MOST) break; if (this.apart(m)) this.put(m); }
     if (post && guarded) this.all.push(this.guard = new Tick(this.nextId++, null, ground, food, post));
   }
 
@@ -278,7 +278,8 @@ export class Ticks {
   private readonly counted = new Set<number>();
 
   private put(m: Stem): void { this.all.push(new Tick(this.nextId++, m, this.ground, this.food)); }
-  private apart(m: Stem): boolean { return this.all.every((t) => t.state === 'dead' || ((!t.blade || flat(t.blade.points[0], m.points[0]) > APART) && flat(t.position, m.points[0]) > APART)); }
+  /** Whether a blade is far enough from the post and from all the others. */
+  private apart(m: Stem): boolean { return (!this.post || flat(this.post, m.points[0]) > APART) && this.all.every((t) => t.state === 'dead' || ((!t.blade || flat(t.blade.points[0], m.points[0]) > APART) && flat(t.position, m.points[0]) > APART)); }
   private shuffled(): Stem[] {
     const a = [...this.places];
     for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(this.rng.next() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }

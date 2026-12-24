@@ -6,13 +6,13 @@ The one list of everything we build, plan or might build. Order = priority. How 
 
 | Id | What | State | Spec |
 |---|---|---|---|
-| B-13, B-14 | Faults of code review 3; Longshadow's first sight | being built | [review](specs/reviews/code/r3-boss-nettle-sound.md) |
+| F-08 | Designed screens with the full main menu (I-07) | being built: step 1 and 2 of 6 (look and font, pages) | [screens](specs/screens.md) §8 |
 
 ## Next: chapter 1, "The Hungry Queen" (approved)
 
 | Id | What | You get | Spec |
 |---|---|---|---|
-| F-08 | Designed screens, among them the main menu (I-07), tests with real keys, code review, play-test | Chapter 1 finished | [screens](specs/screens.md), reviewed |
+| – | Nothing: F-08 is the last step of chapter 1 | Chapter 1 finished | chapter-1 §12 |
 
 ## For the owner to test (no hurry; work goes on)
 
@@ -28,7 +28,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | F-05 Digging | After "A Hungry Queen" talk to Tilly. Dig with E, press R for helpers, drop the soil outside. Hold F in the nest: does the line always show the way? [Pictures](pictures/f-05-digging.jpg) |
 | F-06 Nettle | After "A Hungry Queen" talk to Old Bark, find Nettle at the big stone, bring her home. She then follows and fights; `G` tells her to wait or come. Then "Meat for the Young" (20 ants): is it too long? [Pictures](pictures/f-06-nettle.jpg) |
 | F-10 Sound and music | Play with sound on, or listen: [forest](sounds/f-10-forest.m4a), [nest](sounds/f-10-nest.m4a), [fight](sounds/f-10-fight.m4a); music [outside](sounds/f-10-music-calm.m4a), [in the nest](sounds/f-10-music-home.m4a), [danger and back](sounds/f-10-music-change.m4a). Nobody has listened yet. Does any sound annoy you? Are the steps too loud after some minutes? `M` mutes, sliders in Settings |
-| F-07 Longshadow and the end of the chapter | After "Meat for the Young" talk to Old Bark twice: he tells of the spider, then calls twelve ants. Lead them to the hollow (star). Bite while they hold it, keep out of its front, `R` calls them back. Then go down to Orsa. Too easy? Frightening enough, or too much? How do its sounds feel? [Fight](pictures/f-07-fight.jpg), [body](pictures/f-07-longshadow.jpg) |
+| F-07 Longshadow and the end of the chapter | After "Meat for the Young" talk to Old Bark twice: he tells of the spider, then calls twelve ants. Lead them to the hollow (star). Bite while they hold it, keep out of its front, `R` calls them back. Then go down to Orsa. Too easy? Frightening enough, or too much? How do its sounds feel? [First sight](pictures/b-14-first-sight.jpg), [fight](pictures/f-07-fight.jpg), [body](pictures/f-07-longshadow.jpg) |
 | Vision | Read [vision](vision.md), correct what is wrong |
 
 ## Later (wanted, no approved spec yet)
@@ -60,8 +60,8 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | B-02 | Files are 185 MB; goal 120 MB | medium, needed for F-11 |
 | B-04 | View rolls a lot when walking over stones with the automatic camera | small |
 | B-07 | One frame in twenty takes 16 to 17 ms in the queen's room and the nursery (goal 16.6); it was so before the characters came in, cause unknown | small |
-| B-13 | Six faults and a nit from [code review 3](specs/reviews/code/r3-boss-nettle-sound.md): starving in the fight, a second march, ticks at Nettle's place, figures of the chapter, place of voices, a weak test | **now** |
-| B-14 | The first sight of Longshadow is weak: from 13 away the spider is small and half hidden by a rise, while the text already warns of it | **now** |
+| B-15 | In the view from behind (`V`) the spider can stand between camera and ant during its leap and hide much of the picture | small |
+| B-16 | To check by hand: can one get lost at the ceiling of the queen's room? A test script hung there for up to 27 s, probably because of its own steering | small |
 | B-12 | In a pause the eggs and young in sight are still sent to the graphics card in every picture (`render/brood.ts`) | small |
 
 ## Done
@@ -87,6 +87,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | B-11 Five faults of the second code review: never more than 60 ants, star and line end where one can dig or store | 2026-12-24 |
 | F-10 Sound and music, all made by code; volume, music, mute (`M`) | 2026-12-24 |
 | F-07 Longshadow: march, fight, sounds, the page "Chapter 1 complete" | 2026-12-24 |
+| B-13 Seven findings of the third code review; B-14 Longshadow is seen from afar and rises when one comes near; the whole quest played in one go | 2026-12-24 |
 
 ## How to use it
 

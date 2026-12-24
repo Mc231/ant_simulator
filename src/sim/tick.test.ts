@@ -96,6 +96,10 @@ describe('places', () => {
     expect([w.killed, w.killedWithHelp, food.sources.length]).toEqual([1, 1, 1]); for (let i = 0; i < 3700; i++) w.step(AWAY, []); expect(food.sources).toHaveLength(0); expect(w.all).toHaveLength(5);
     for (let i = 0; i < 1800; i++) w.step(AWAY, []); expect(w.all).toHaveLength(6); const n = w.all[5].blade!.points[0]; expect(Math.hypot(n.x + 80, n.z + 80)).toBeGreaterThan(30);
   });
+  it('keeps all of them away from a post for good, also those that come later, when its guard is long gone', () => {
+    const post = { x: 45, z: 45 }, near = field.filter((m) => Math.hypot(m.points[0].x - 45, m.points[0].z - 45) < 20), far = [grass(-60, -60)], w = new Ticks([...near, ...far], ground, new Food([]), new Rng(1), post, true), flat = (t: Tick) => Math.hypot(t.blade!.points[0].x - 45, t.blade!.points[0].z - 45);
+    expect(w.all.filter((t) => t.blade)).toHaveLength(1); for (const t of w.all) { t.health = 0; t.enter('dead'); } w.count(); const p = prey(0, 0); for (let i = 0; i < 400 / DT; i++) w.step(p, []); expect(w.guard!.gone).toBe(true); const later = w.all.filter((t) => t.blade); expect(later).toHaveLength(1); for (const t of later) expect(flat(t)).toBeGreaterThan(20);
+  });
   it('tries again every 5 s when no blade is free', () => {
     const w = all(1, [grass(40, 0)]); w.all[0].sprayed(40); w.count(); const p = prey(60, 0); for (let i = 0; i < 180 / DT + 10; i++) w.step(p, []); expect(w.all).toHaveLength(0); for (let i = 0; i < 151; i++) w.step(AWAY, []); expect(w.all).toHaveLength(1);
   });

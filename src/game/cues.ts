@@ -47,7 +47,7 @@ export interface Snapshot {
   enemies: readonly { id: number; state: TickState; position: Vec3 }[];
   heard: readonly Heard[];
   /** A boss fight is on. */
-  battle?: boolean;
+  battle: boolean;
 }
 
 /** Where the player is outside the rules. */
@@ -82,7 +82,7 @@ export const PAST: ReadonlySet<CueId> = new Set<CueId>(['die', 'takeover', 'ende
 interface Sound { id: CueId; level?: number; pitch?: number; varies?: true; /** Seconds that must pass until it is heard again. */ rests?: number; /** How far away it is half as loud; without it `NEAR`. */ carries?: number }
 /** Events that make no sound, each because another signal of the same moment tells it. */
 const NONE = null;
-/** How far away sounds are half as loud: those of ants and ticks, of the boss and a march, and the breath that warns of it. */
+/** How far away sounds are half as loud: those of ants and ticks, of the boss, a march and whoever speaks, and the breath that warns of it. */
 export const NEAR = 2;
 const BIG = 10, BREATHES = 12;
 /** Sounds of the events (sound.md §4.2). */
@@ -92,12 +92,12 @@ export const EVENTS: Record<GameEvent, Sound | null> = {
   spray: { id: 'spray' }, strike: { id: 'strike', varies: true }, clank: { id: 'clank', varies: true },
   alarm: { id: 'alarm' }, attached: { id: 'attached' }, shaken: { id: 'shaken' }, 'tick-dead': { id: 'tick-dead' },
   die: { id: 'die' }, takeover: { id: 'takeover' }, ended: { id: 'ended' },
-  born: { id: 'born', rests: 1 }, 'quest-new': { id: 'quest-new' }, 'quest-done': { id: 'quest-done' }, talk: { id: 'talk' },
+  born: { id: 'born', rests: 1 }, 'quest-new': { id: 'quest-new' }, 'quest-done': { id: 'quest-done' }, talk: { id: 'talk', carries: BIG },
   dig: { id: 'soil' }, dump: { id: 'soil' }, grown: { id: 'soil', pitch: 0.7 }, help: { id: 'alarm', level: 0.5 },
   waits: { id: 'talk', pitch: 0.9 }, comes: { id: 'talk', pitch: 1.1 }, 'nettle-back': { id: 'talk' },
   'nettle-bite': { id: 'strike', level: 0.6, varies: true }, 'nettle-down': { id: 'shaken', level: 0.6 },
   // Longshadow is as large as a house: what it does is heard all over the fight.
-  breath: { id: 'boss-breath', carries: BREATHES }, march: { id: 'march', carries: BIG }, 'march-over': { id: 'talk', pitch: 0.78 }, rally: { id: 'alarm', pitch: 0.9 }, 'bark-down': { id: 'shaken', level: 0.8, pitch: 0.8 }, 'boss-lost': NONE,
+  breath: { id: 'boss-breath', carries: BREATHES }, march: { id: 'march', carries: BIG }, 'march-late': NONE, 'march-over': { id: 'talk', pitch: 0.78 }, rally: { id: 'alarm', pitch: 0.9 }, 'bark-down': { id: 'shaken', level: 0.8, pitch: 0.8 }, 'boss-lost': NONE,
   'boss-wakes': { id: 'boss-wakes', carries: BIG }, 'boss-lifts': { id: 'boss-hiss', carries: BIG }, 'boss-strikes': { id: 'boss-strike', carries: BIG }, 'boss-crouches': { id: 'boss-creak', carries: BIG }, 'boss-leaps': { id: 'boss-strike', level: 0.5, pitch: 0.7, carries: BIG }, 'boss-lands': { id: 'boss-thud', carries: BIG },
   'boss-held': { id: 'boss-caught', carries: BIG }, 'boss-shakes': { id: 'boss-shake', carries: BIG }, 'boss-throws': { id: 'boss-strike', level: 0.7, pitch: 1.2, carries: BIG }, 'boss-blind': { id: 'boss-hiss', level: 0.7, pitch: 1.25, carries: BIG }, 'boss-dead': { id: 'boss-dead', carries: BIG },
   'boss-hurt': { id: 'strike', varies: true }, 'boss-pressed': { id: 'clank', varies: true },

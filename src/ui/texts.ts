@@ -57,7 +57,7 @@ export const BOSS = {
   advice: { breathes: 'Something large is breathing', leaving: 'You are leaving the fight. Go back, or it is lost', alone: 'You cannot win alone. Run, and ask Old Bark for a march', few: 'Too few are left to hold it. Run to the nest', call: 'They let go. R calls them back to its legs', behind: 'Stay behind it until they hold its legs' },
   /** A bite that did next to nothing. */
   hard: { leaving: 'You are leaving the fight. Go back, or it is lost', alone: 'Its hide is too hard for one ant. Run, and ask Old Bark for a march', few: 'Its hide is too hard, and too few are left. Run to the nest', call: 'Its hide is too hard now. Press R, so that they hold its legs', behind: 'Its hide is too hard now. Bite when they hold its legs' },
-  told: { march: 'Twelve march with you. Follow the star to Longshadow', 'march-over': 'The march is over. Ask Old Bark for another', 'bark-down': 'Old Bark is hurt and must sit down', 'boss-lost': 'The fight is lost. Longshadow heals. Ask Old Bark for another march', 'boss-dead': 'Longshadow is dead' },
+  told: { march: 'Twelve march with you. Follow the star to Longshadow', 'march-late': 'The others are still on their way home. Ask Old Bark again when they are back', 'march-over': 'The march is over. Ask Old Bark for another', 'bark-down': 'Old Bark is hurt and must sit down', 'boss-lost': 'The fight is lost. Longshadow heals. Ask Old Bark for another march', 'boss-dead': 'Longshadow is dead' },
 };
 export const CHAPTER = {
   title: 'Chapter 1 complete', next: 'Chapter 2 is not made yet', keep: 'Keep playing', start: 'Start screen',

@@ -20,10 +20,10 @@ describe('following', () => {
   it.each([[1, false], [2, true]])('through every room, on the walls and through the entrance, seed %i, sprinting %s', (seed, sprint) => {
     const c = company(), r = new Rng(seed); c.rest(1);
     for (let k = 0; k < 22; k++) {
-      const goal = ROOMS[Math.floor(r.next() * 9)]; c.reset(); c.to(goal, sprint); expect(c.seen.leaps).toBe(0); expect(c.seen.gap).toBeLessThan(sprint ? 7 : 2.6); expect(c.seen.off).toBeLessThan(0.2); expect(c.seen.jump).toBeLessThan(0.75);
+      const goal = ROOMS[Math.floor(r.next() * 9)]; c.reset(); expect(c.to(goal, sprint), goal).not.toBeNull(); expect(c.seen.leaps).toBe(0); expect(c.seen.gap).toBeLessThan(sprint ? 7 : 2.6); expect(c.seen.off).toBeLessThan(0.2); expect(c.seen.jump).toBeLessThan(0.75);
       // She stands still beside a player who stands still.
       c.rest(2); c.reset(); c.rest(1); expect(c.seen.moved).toBeLessThan(0.02); expect(c.seen.near).toBeGreaterThan(0.6);
-      if (goal === 'E') { c.over(5, -5, sprint); c.over(-6, 3, sprint); c.over(0, -2, sprint); }
+      if (goal === 'E') for (const [x, z] of [[5, -5], [-6, 3], [0, -2]] as const) expect(c.over(x, z, sprint), `${x}, ${z}`).not.toBeNull();
     }
   });
   it('stays behind and beside in the open, and steps up beside a player who rests', () => {

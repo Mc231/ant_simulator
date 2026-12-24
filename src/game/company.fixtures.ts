@@ -35,7 +35,9 @@ export function company(save: object = {}, blades: readonly Stem[] = [], seed = 
   const along = (points: readonly Vec3[], sprint = false, near = 0.8, most = 60): number | null => {
     let i = 0;
     for (let t = 0; t < most * 30; t++) {
-      const p = walk.position; for (let k = i + 1; k < Math.min(points.length, i + 6); k++) if (clear(p, points[k])) i = k;
+      const p = walk.position;
+      // At a run its middle dips into the rim of the entrance now and then, and from inside the soil every line looks free.
+      if (!world.depth(p)) for (let k = i + 1; k < Math.min(points.length, i + 6); k++) if (clear(p, points[k])) i = k;
       if (len(sub(points[points.length - 1], p)) < near) return t / 30;
       const f = flatten(sub(points[i], p), walk.up); if (len(f) > 0.12) face = norm(f);
       tick({ move: face ?? walk.heading, sprint });

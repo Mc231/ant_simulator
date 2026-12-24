@@ -11,14 +11,14 @@ import { NO_INPUT, Session, type GameEvent, type Heard } from './session';
 
 type Scene = { -readonly [K in keyof Snapshot]: Snapshot[K] };
 /** Somebody at the origin who looks along -z, so that +x is on the right. */
-const world = (more: Partial<Scene> = {}): Scene => ({ position: vec(0, 0, 0), health: 100, inside: false, depth: 0, dying: false, ended: false, right: vec(1, 0, 0), ants: 13, scent: 0, nestmates: [], nettle: { away: true, inside: false, who: { position: vec(50, 0, 50), speed: 0 } }, soil: () => 0, enemies: [], heard: [], ...more });
+const world = (more: Partial<Scene> = {}): Scene => ({ position: vec(0, 0, 0), health: 100, inside: false, depth: 0, dying: false, ended: false, right: vec(1, 0, 0), ants: 13, scent: 0, nestmates: [], nettle: { away: true, inside: false, who: { position: vec(50, 0, 50), speed: 0 } }, soil: () => 0, enemies: [], heard: [], battle: false, ...more });
 const steps = (c: Cues, s: Scene, n: number, each?: (i: number) => void): Cue[] => { const all: Cue[] = []; for (let i = 0; i < n; i++) { each?.(i); all.push(...c.step(s)); s.heard = []; } return all; };
 const hear = (heard: Heard[], more: Partial<Scene> = {}) => new Cues(1).step(world({ heard, ...more })).map((c) => ({ ...c }));
 const count = (all: Cue[], id: CueId) => all.filter((c) => c.id === id).length;
 
 describe('events', () => {
   it('have a sound, or stand in the list of silent ones', () => {
-    const silent: GameEvent[] = ['laid', 'freed', 'boss-lost'];
+    const silent: GameEvent[] = ['laid', 'freed', 'boss-lost', 'march-late'];
     for (const id of Object.keys(EVENTS) as GameEvent[]) { const all = hear([{ id }]); if (silent.includes(id)) expect(all).toEqual([]); else { expect(all).toHaveLength(1); expect(CUES).toContain(all[0].id); expect(all[0].pan).toBe(0); expect(all[0].level).toBeGreaterThan(0.2); } }
   });
   it('of a quest are heard once in a step, both kinds', () => { expect(hear([{ id: 'quest-done' }, { id: 'quest-new' }, { id: 'quest-new' }]).map((c) => c.id)).toEqual(['quest-done', 'quest-new']); expect(count(steps(new Cues(1), world(), 2, () => undefined), 'quest-new')).toBe(0); });
@@ -162,7 +162,7 @@ it('the game is the same with and without it', () => {
     for (let i = 0; i < 1800; i++) {
       tick({ move: vec(Math.sin(i / 70), 0, Math.cos(i / 90)), sprint: i % 300 > 200, bite: i % 40 < 20, alarm: i % 500 === 9, wait: i === 700, scent: i % 200 < 100, acid: i % 400 === 5 });
       if (!listens) continue;
-      heard += cues.step({ position: walk.position, health: run.health.value, inside: run.inside, depth: 0, dying: run.dying > 0, ended: run.ended, right: view, ants: run.ants, scent: 0.5, nestmates: run.colony.ants, nettle: run.nettle, soil: () => 0, enemies: run.enemy.all, heard: run.heard }).length;
+      heard += cues.step({ position: walk.position, health: run.health.value, inside: run.inside, depth: 0, dying: run.dying > 0, ended: run.ended, right: view, ants: run.ants, scent: 0.5, nestmates: run.colony.ants, nettle: run.nettle, soil: () => 0, enemies: run.enemy.all, heard: run.heard, battle: false }).length;
       cues.feet([{ leg: 'FL', at: walk.position, ground: 'soil' }], 1 / 30); cues.scene({ page: false, hidden: false, dying: false, ended: false, session: true });
     }
     if (listens) expect(heard).toBeGreaterThan(10);
@@ -188,5 +188,9 @@ describe('what the session gives to be heard', () => {
   it('knows who speaks', () => {
     const { run, nest } = company({ quests: {} }), orsa = run.dialogue.people.find((p) => p.who === 'orsa')!; run.body.place({ ...orsa.at, x: orsa.at.x + 1 }); expect(nest).toBeDefined(); let who: string | undefined;
     for (let i = 0; i < 60 && !who; i++) { run.tick({ ...NO_INPUT, bite: i % 10 === 5 }); who = run.heard.find((h) => h.id === 'talk')?.who; } expect(who).toBe('orsa'); expect(LINES['m1.start.1'].who).toBe('orsa');
+  });
+  it('hears a voice from where the speaker is, as far as a call carries; from farther away it is only a memory', () => {
+    const { run, go, look, tick } = company({ quests: { M1: 'done', S2: 'active' } }), bark = run.dialogue.people.find((p) => p.who === 'bark')!, hears = (dx: number) => { go(bark.at.x + dx, bark.at.z); look(vec(0, 0, -1)); const { step } = run.dialogue; run.dialogue.step = (p) => { step.call(run.dialogue, p); run.dialogue.call('m4.done.1'); }; tick(); run.dialogue.step = step; return run.heard.find((h) => h.id === 'talk')!; };
+    const near = hears(15); expect(near.at).toEqual(bark.at); const [cue] = hear([near], { position: run.body.position }); expect(cue.pan).toBeLessThan(-0.95); expect(cue.level).toBeLessThan(0.4); expect(cue.level).toBeGreaterThan(0.2); expect(hears(35).at).toBeUndefined(); expect(hear([{ id: 'talk', at: vec(1, 0, 0) }])[0].level).toBeGreaterThan(0.95);
   });
 });
