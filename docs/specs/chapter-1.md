@@ -158,6 +158,16 @@ Added 2026-12-24 ([decision 11](../decisions.md)). Replaces "`Q` drops the piece
 - **Laying in tests and scripts:** `SessionOptions.laying`, in the browser `?play&laying`.
 - **What later slices do:** set `made`; report progress with `quests.add(id, n)` or `reach(id, n)` in `Session.advance`; put a lasting reward into `Session.reward` **and** into the constructor (`quests.has(...)`); give the star its goals in `starOf`; add people in `peopleOf`; say lines in passing with `dialogue.call`; add their fields to `QuestRecord`, `repairQuests` and `Quests.numbers`. M2: `quests.has('places')` already switches `brood.second` and the 10 places in `save.ts` on. M4: `m4.done.1` is not part of the queen's lines; `Dialogue` has no rule yet for a line depending on the number of ants (`m4.few`).
 
+### 5.2 As built (slice 5: M3, S1)
+
+- **M3:** `Session` reports the number of living ants with `quests.reach('M3', ants)`. It may fall again while the quest runs; a fall is no progress. The star stands at the nearest meat: a carcass, loose meat or the beetle, or at the store for whoever carries meat.
+- **After M3** nothing announces M4: `m3.done.2` sends the player to Old Bark, who has only `bark.idle` until M4 is made. No line was invented for this.
+- **S1 steps** are `s1Step`: `searching`, `freed` (by the end of the talk), `home` (she is within 4 of the entrance). The star: the big stone while further than 14 from her, then Nettle, then the entrance. The amber drop hangs over her only within 14, so that one looks for the stone first.
+- **Her last steps:** within 8 of the entrance she goes alone to her place beside Old Bark. Whoever walks straight to him and stops would otherwise keep her just short of home, and he would have nothing new to say.
+- **Her tick** is a seventh one, `Ticks.guard`. It never leaves, does not come back, and stays dead (`s1TickDead`), also if killed before the quest. The six ordinary ticks keep more than 20 away from her place. Loose litter is left out within 2.3 of her, since a dead leaf hid her.
+- **Measured, fight at her place right after M1** (12 directions each, health 100): careful player 0 deaths, 4 to 7 s; careless one (shakes the tick off after 6 s, aims 0.7 s late) 0 deaths, 5 to 24 s, lowest health 78; one who never shakes it off dies 8 times of 12, and 2 of 12 if they call with `R`.
+- **Measured, course from the first second** (M1, M2, S1, M3; simulated player, seeds 1 to 3): M3 done after 577, 569 and 576 s; longest time without progress 217, 210 and 216 s; no deaths.
+
 ## 6. Nettle, the companion
 
 - From S1 `done` on she follows 1.2 behind and beside the player, above and below ground, at up to 9.5 units/s; if she is more than 15 away or cannot get there for 3 s she reappears behind the player out of view.
@@ -165,6 +175,17 @@ Added 2026-12-24 ([decision 11](../decisions.md)). Replaces "`Q` drops the piece
 - At 0 she says `nettle.down`, walks home without being a target, and is back beside the player 120 s later at 60. She never dies, is not one of the 60 and is no ant to take over.
 - `G` tells her to wait where she is, and again to come. Waiting, she does not reappear and fights only what comes within 1.5 of her. Being down comes before everything; afterwards she follows, even if she was waiting. The player's death changes nothing: she goes to the new ant, or keeps waiting.
 - Against Longshadow the damage **she does** is that of a nestmate; what she suffers stands in the table of §7. She holds no leg, and bites the belly.
+
+### 6.1 As built (slice 5)
+
+- **Where:** `sim/companion.ts` (`Companion`: errands `stuck`, `limping`, `home`, `with`, `down`), driven by `Session.escort`; `render/nettle.ts` draws her. No new navigation: in the open she uses the field of the ways home and tries turns round obstacles; at the entrance and in the nest she follows the player's own marks, a third of the way round the tunnel beside them (`tread` and `towardsSide` of `sim/walkway.ts`).
+- **On blades, the branch and in the air** the player is not `grounded`: she waits at the foot.
+- **Making room:** she steps aside for whoever comes within 0.8. She is not solid, so she can never close a tunnel.
+- **Reappearing** needs both places, old and new, to be out of the picture. For this the shell gives the place of the camera in `PlayerInput.eye`.
+- **Talking to her** as a companion takes `E` only if the player looks at her and the key has nothing else to do.
+- **Down:** she walks to the entrance and down the shaft, is `away` until 120 s are over, and comes back unseen. If there is no unseen place for 10 s more, she comes back beside the player all the same. Limping she walks at 3, hurt at 3.5 units/s.
+- **Picture:** she casts no shadow in the nest. The camera behind the player (`V`) can pass right through her at the entrance; nearer than 0.5 she is then left out. In first person she is always drawn.
+- **Measured** (60 to 80 journeys through all rooms and the entrance, 5 seeds): walking she is never more than 1.8 behind, sprinting 6.4; never lost, no visible leap.
 
 ## 7. Longshadow, the boss
 

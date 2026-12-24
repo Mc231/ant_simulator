@@ -1,11 +1,12 @@
 import { NAMES } from '../game/lines';
 import type { GameEvent, Session } from '../game/session';
+import { HEALTH as HERS } from '../sim/companion';
 import type { Locomotion } from '../sim/locomotion';
 import { HEALTH } from '../sim/tick';
 import { h } from './dom';
 import { Messages } from './messages';
 import { TalkHud } from './talk';
-import { DYING, ENDED, FLASH, HINT, MESSAGE, NOTICE, PROMPT, QUEST, SOIL, WARNING } from './texts';
+import { COMPANION, DYING, ENDED, FLASH, HINT, MESSAGE, NOTICE, PROMPT, QUEST, SOIL, WARNING } from './texts';
 
 const SHORT = 0.7, HINTED = 10;
 /** What the player is told at once about something that happened. */
@@ -15,6 +16,8 @@ const FLASHES: Partial<Record<GameEvent, keyof typeof FLASH>> = { strike: 'strik
 export class Hud {
   readonly root = h('div', { class: 'ui hud hidden' });
   private readonly status = this.line('status');
+  /** Nettle, once she goes with the player. */
+  private readonly companion = this.line('companion');
   private readonly prompt = this.line('prompt');
   private readonly warning = this.line('warning');
   private readonly blow = this.line('blow');
@@ -53,11 +56,13 @@ export class Hud {
   /** After every tick of the rules. */
   tick(run: Session): void {
     for (const e of run.events) { const f = FLASHES[e]; if (f) this.flash(FLASH[f], f !== 'clank'); }
+    if (run.events.includes('waits')) this.flash(COMPANION.waits); else if (run.events.includes('comes')) this.flash(COMPANION.comes);
     if (run.events.includes('born')) this.tell('born', true);
     if (run.events.includes('grown')) this.tell('grown', true);
     for (const { id, state } of run.quests.news) {
       const { name, ender } = run.quests.def(id);
-      if (state === 'done') this.tell({ text: QUEST.done(name) }, true); else if (state === 'ready') this.tell({ text: QUEST.ready(NAMES[ender]) }, true);
+      if (state === 'done') this.tell({ text: QUEST.done(name) }, true);
+      if (state === 'done' && id === 'S1') this.tell({ text: COMPANION.hint }, true); else if (state === 'ready') this.tell({ text: QUEST.ready(NAMES[ender]) }, true);
     }
     this.talk.tick(run);
   }
@@ -66,6 +71,9 @@ export class Hud {
   read(run: Session, walk: Locomotion, lurks: boolean, ticksHint: boolean, smells: boolean): void {
     const put = (e: HTMLElement, s: string) => { if (e.textContent !== s) e.textContent = s; }, loaded = run.mandibles.carrying, foe = run.target;
     put(this.status, `Health ${Math.ceil(run.health.value)}   Energy ${Math.round(run.energy.value)}   Food in the nest ${run.store.total}   Ants ${run.ants}   Young ${run.brood.young.length}   Acid ${run.combat.sprays}`);
+    const { errand, health, waiting } = run.nettle;
+    put(this.companion, errand === 'with' ? COMPANION.health(Math.ceil(health), HERS) + (waiting ? `, ${COMPANION.still}` : '') : errand === 'down' ? COMPANION.down : '');
+    this.companion.classList.toggle('low', errand === 'with' && health < HERS / 3);
     put(this.warning, run.enemy.attached && !run.dying ? WARNING.ridden : lurks ? WARNING.lurks : ticksHint ? WARNING.ticks : '');
     const near = Math.hypot(walk.position.x, walk.position.z) < 6;
     const { partner } = run, answer = foe && !loaded ? PROMPT.enemy(Math.ceil((foe.health / HEALTH) * 100)) : run.dialogue.box ? '' : partner ? PROMPT.talk(NAMES[partner.who]) : run.prompt === 'digging' ? PROMPT.digging(run.mandibles.progress) : run.prompt ? PROMPT[run.prompt] : walk.stem ? PROMPT.letGo : walk.within ? PROMPT.climb : run.soilTo ? SOIL[run.soilTo] : loaded && !run.inside && near ? PROMPT.carry : '';

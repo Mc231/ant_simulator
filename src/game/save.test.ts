@@ -22,7 +22,7 @@ describe('repair', () => {
     expect(plain).toEqual({
       seed: 1, playS: 0, gapS: 0, longestGapS: 0, store: { fruit: 0, seed: 0, meat: 0, pile: [] }, nestmates: 12, brood: [], eggTimer: 0, energy: 100, health: 100,
       sources: { F1: { left: 12, empty: 0 }, F2: { left: 14, empty: 0 }, F3: { left: 20, empty: 0 } }, counters: { births: 0, deaths: 0, playerDeliveries: 0, nestmateDeliveries: 0, ticksKilled: 0, ticksKilledWithHelp: 0 }, loose: [], carried: [], load: null,
-      quests: { M1: 'open', M2: 'closed', M3: 'closed', M4: 'closed', S1: 'closed', S2: 'closed' }, m1Units: 0, loads: 0, s2: [false, false, false],
+      quests: { M1: 'open', M2: 'closed', M3: 'closed', M4: 'closed', S1: 'closed', S2: 'closed' }, m1Units: 0, loads: 0, s2: [false, false, false], s1Step: 'searching', s1TickDead: false,
     });
   });
   it('gives the default to fields of the wrong type', () => {
@@ -36,6 +36,17 @@ describe('repair', () => {
     const high = repair(JSON.parse(text))!;
     expect(high).toMatchObject({ seed: 2 ** 32 - 1, playS: 1e7, gapS: 2.5, longestGapS: 1e7, nestmates: 60, eggTimer: 30, energy: 100, health: 55.5, sources: { F1: { left: 12, empty: 0 }, F2: { left: 0, empty: 3600 }, F3: { left: 7, empty: 0 } }, counters: { deaths: 3 } });
     expect([high.store.fruit, high.store.seed, high.store.meat, high.store.pile.length]).toEqual([2, 2 ** 53 - 1, 2 ** 53 - 1, 60]);
+  });
+  it('fits the step of S1 to the state of the quest', () => {
+    const s1 = (S1: string, s1Step?: unknown, s1TickDead?: unknown) => { const d = repair({ ...least, quests: { M1: 'done', S1 }, s1Step, s1TickDead })!; expect(repair(d)).toEqual(d); return [d.quests.S1, d.s1Step, d.s1TickDead]; };
+    expect(s1('open')).toEqual(['open', 'searching', false]); expect(s1('open', 'freed', true)).toEqual(['open', 'searching', true]); expect(s1('active', 'searching', false)).toEqual(['active', 'searching', false]); expect(s1('active', 'searching', true)).toEqual(['active', 'searching', true]); expect(s1('active', 'freed', false)).toEqual(['active', 'freed', true]); expect(s1('active', 'home')).toEqual(['ready', 'home', true]);
+    expect(s1('ready', 'searching')).toEqual(['ready', 'home', true]); expect(s1('done')).toEqual(['done', 'home', true]); expect(s1('active', 'x', 'yes')).toEqual(['active', 'searching', false]); expect(s1('active', 7, 1)).toEqual(['active', 'searching', false]);
+  });
+  it('comes back in every step of S1 as it was saved', () => {
+    for (const [S1, s1Step, s1TickDead] of [['open', 'searching', false], ['open', 'searching', true], ['active', 'searching', false], ['active', 'searching', true], ['active', 'freed', true], ['ready', 'home', true], ['done', 'home', true]] as const) {
+      const d = repair({ ...least, quests: { M1: 'done', S1 }, s1Step, s1TickDead })!, run = quested(d); expect(snapshot(run)).toMatchObject({ quests: { S1 }, s1Step, s1TickDead }); expect(run.enemy.guard !== null).toBe(!s1TickDead);
+      expect(run.nettle.errand).toBe(S1 === 'done' ? 'with' : s1Step === 'searching' ? 'stuck' : 'home');
+    }
   });
   it('lets the counts decide about the pile', () => {
     const pile = (store: object) => repair({ ...least, store })!.store.pile;

@@ -6,19 +6,24 @@ import type { Session } from '../game/session';
 import { outward, reachOf, spotAt, type Stem } from '../sim/stems';
 import { add, len, sub, type Vec3 } from '../sim/vec';
 import { micro } from './micro';
+import { createNettle } from './nettle';
 import { createOldBark } from './old-bark';
 import type { ClimbWorld } from './surface';
 import type { N } from './tsl-util';
 
 /** How high the mark hangs over a body centre, and how far away it is drawn. */
-const OVER: Partial<Record<Speaker, number>> = { orsa: 1.15 }, HIGH = 0.52, FAR = 40;
+const OVER: Partial<Record<Speaker, number>> = { orsa: 1.15, nettle: 0.62 }, HIGH = 0.52, FAR = 40;
+/** Nettle is marked only near her: until then one looks for the big stone. */
+const NEAR: Partial<Record<Speaker, number>> = { nettle: 14 };
 /** How far away Old Bark is drawn, and how near his ant must be for him to be posed anew. */
 const SEEN = 45;
 
 export interface QuestWorld {
   group: THREE.Group;
-  /** @param eye where the picture is taken from @param inside whether that is in the nest @param title behind the first page nothing is marked @param still nothing floats up and down */
-  draw(dt: number, time: number, eye: Vec3, inside: boolean, title: boolean, still: boolean): void;
+  /** Who goes into the nest too, and needs its light. */
+  goes: THREE.Object3D;
+  /** @param alpha share of the way between the last two ticks @param eye where the picture is taken from @param inside whether that is in the nest @param title behind the first page nothing is marked @param still nothing floats up and down */
+  draw(dt: number, alpha: number, time: number, eye: Vec3, inside: boolean, title: boolean, still: boolean, behind: boolean): void;
   /** Ends the first pictures, in which everything is drawn so that nothing has to be prepared later. */
   warmed(): void;
 }
@@ -82,17 +87,17 @@ function earOf(stem: Stem): THREE.Mesh {
   return ear;
 }
 
-/** What the quests bring into the world: Old Bark on the mound, the marks over whoever has something new, and the three tall blades of S2. */
+/** What the quests bring into the world: Old Bark on the mound, Nettle and where she was stuck, the marks over whoever has something new, and the three tall blades of S2. */
 export async function createQuestWorld(ground: ClimbWorld, game: () => Session): Promise<QuestWorld> {
-  const group = new THREE.Group(), bark = await createOldBark(ground.plant), { dialogue: { people }, blades } = game(), his = people.find((p) => p.who === 'bark')!.at;
+  const group = new THREE.Group(), [bark, nettle] = await Promise.all([createOldBark(ground.plant), createNettle(ground.plant, ground.terrain, game)]), { dialogue: { people }, blades } = game(), his = people.find((p) => p.who === 'bark')!.at;
   // He stands upright on the slope and looks past the entrance.
   const h = (x: number, z: number) => ground.terrain(his.x + x, his.z + z), up = new THREE.Vector3(h(-0.4, 0) - h(0.4, 0), 0.8, h(0, -0.4) - h(0, 0.4)).normalize(), back = new THREE.Vector3().copy(BARK_LOOKS as THREE.Vector3).negate();
   back.addScaledVector(up, -back.dot(up)).normalize();
   bark.root.position.set(his.x, his.y, his.z);
   bark.root.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(up, back), up, back));
-  group.add(bark.root);
+  group.add(bark.root, nettle.root, nettle.place);
 
-  const marks = people.map((person) => { const drop = dropOf(); drop.position.copy(person.at as THREE.Vector3); group.add(drop); return { person, drop }; });
+  const marks = people.map(({ who }) => { const drop = dropOf(); group.add(drop); return { who, drop }; });
   const skin = ripe(), tops = blades.map((stem) => {
     const m = new THREE.Mesh(sheath(stem), skin);
     const ear = earOf(stem); ear.material = skin;
@@ -101,14 +106,15 @@ export async function createQuestWorld(ground: ClimbWorld, game: () => Session):
   });
 
   let warming = true;
-  const draw: QuestWorld['draw'] = (dt, time, eye, inside, title, still) => {
+  const draw: QuestWorld['draw'] = (dt, alpha, time, eye, inside, title, still, behind) => {
     const { dialogue, quests, body } = game(), far = (p: Vec3) => len(sub(p, eye));
     bark.root.visible = warming || (!inside && far(his) < SEEN) || far(his) < 6;
     if (bark.root.visible) bark.draw(dt, time, dialogue.box?.person.who === 'bark' ? body.position : undefined);
-    for (const { person: { who, at, inside: below }, drop } of marks) {
-      const away = far(at);
-      drop.visible = warming || (!title && below === inside && away < FAR && quests.calls(who) && dialogue.box?.person.who !== who);
-      drop.position.y = at.y + (OVER[who] ?? HIGH) + (still ? 0 : 0.025 * Math.sin(time * 1.8));
+    nettle.draw(dt, alpha, time, eye, inside, warming, behind);
+    for (const { who, drop } of marks) {
+      const { at, inside: below } = dialogue.people.find((p) => p.who === who)!, away = far(at);
+      drop.visible = warming || (!title && below === inside && away < (NEAR[who] ?? FAR) && dialogue.calls(who) && dialogue.box?.person.who !== who);
+      drop.position.set(at.x, 0, at.z); drop.position.y = at.y + (OVER[who] ?? HIGH) + (still ? 0 : 0.025 * Math.sin(time * 1.8));
       drop.rotation.y = still ? 0 : time * 0.7;
       // It keeps its size on the screen from some way off.
       drop.scale.setScalar(Math.max(0.8, Math.min(5, away * 0.2)));
@@ -119,5 +125,5 @@ export async function createQuestWorld(ground: ClimbWorld, game: () => Session):
       ear.scale.setScalar(Math.max(1, Math.min(2.2, far(ear.position) / 16)));
     });
   };
-  return { group, draw, warmed: () => { warming = false; } };
+  return { group, goes: nettle.root, draw, warmed: () => { warming = false; } };
 }

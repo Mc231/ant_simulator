@@ -23,6 +23,7 @@ A layer imports only from the layers below it. `npm run lint` checks this.
 - `game/save.ts`: what is kept of a colony (`SaveData`, `repair`, `snapshot`), the one place it is kept in (`SaveBook`), and when (`Autosave`). `SessionOptions.from` builds a session from it. A new system adds its fields with a default, so that older saves load.
 - Talking and quests: `game/quests.ts` (states) reads the table `quest-data.ts`; `dialogue.ts` chooses lines from `lines.ts` and reports a finished talk to `Quests`; `goals.ts` says where the star stands. `Session` feeds both and gives the rewards. A new quest is a row in the table with its switch `made`.
 - Solid bodies that nobody climbs (the queen, Old Bark) are capsules (`sim/queen.ts`, `barkBody` in `game/people.ts`); `Locomotion` slides along them, and nestmates go round those in `Colony.solid`. A character that moves must move its capsule with it.
+- Nettle: `sim/companion.ts` is one ant beside the colony, never counted among `Colony.ants`. It sees the player as `Lead` and the world as `Paths`, and walks with `tread` over a `Surface` (`sim/walkway.ts`). `Session.escort` drives it after the enemies, turns what she does into events (`freed`, `waits`, `comes`, `nettle-bite`, `nettle-down`, `nettle-back`) and shows her to enemies as a `helper`. Whoever adds an enemy gives it the same list.
 - Nothing in it reads a clock, the screen or an unseeded random number. Same seed and inputs give the same game.
 
 ## What a shell must provide
@@ -31,7 +32,8 @@ A layer imports only from the layers below it. `npm run lint` checks this.
 |---|---|---|
 | `World` | `sim/locomotion.ts` | `ray` against everything solid, `terrain` height, optional `stems` to climb |
 | `Body` | `game/session.ts` | The player's body; `PlayerBody` (`game/body.ts`) makes it from `Locomotion` |
-| `PlayerInput` | `game/session.ts` | What the player wants in this step, whatever device it comes from. Touch and gamepad fill the same structure |
+| `PlayerInput` | `game/session.ts` | What the player wants in this step, whatever device it comes from. Touch and gamepad fill the same structure. `eye` is the place of the camera if it is not the ant's head: what must happen unseen is held against it |
+| `litter` | `SessionOptions` | Optional: whether a loose thing of the shell's own scenery lies on the ground there; Nettle goes round it |
 | `SessionOptions` | `game/session.ts` | Seed, heights, nest, blades of grass, free line of sight |
 | storage | `game/storage.ts`, `game/save.ts` | An object with the methods of the browser's `localStorage`, or null |
 
@@ -76,6 +78,7 @@ Plain DOM and one style sheet, no framework.
 - `render/stage.ts`: things in the nest are lit by three lights only (sun, head, and one that moves between the entrance and the queen's room by depth). A further one would cost time on every wall; move this one instead. Deep in the nest there is no sun, and the pass for its shadows is left out.
 - `render/smell.ts`: the mist over scent trails is worked out only while F is held. It is part of the pass that finishes the picture, where three.js' own camera nodes (`cameraWorldMatrix`, `cameraProjectionMatrixInverse`) mean the camera of that pass and not the one in the forest: give the matrices as uniforms.
 - `render/quest-world.ts`: what the quests add to the world above ground; also drawn once during the first pictures.
+- `render/nettle.ts`: Nettle's body and her place. She belongs to `quest-world.ts` but is drawn in the nest too, there without a shadow.
 - `render/stage.ts`: at most 4 frames wait for the graphics card.
 - Never give an attribute `DynamicDrawUsage`: three.js then sends it again in every pass.
 - Measure with `?gpu`, and with Chrome's `--disable-frame-rate-limit --disable-gpu-vsync`; otherwise the screen's own rate is measured.

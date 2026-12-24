@@ -14,8 +14,12 @@ const TRIANGLES = 24000, BRISTLES = /^(mesosoma|gaster|skull|petiole)_hair/, STU
 /** Scars on the back, in the parts' own millimetres: from, to (across, along) and half the width. */
 const SCARS = { gaster: [[-0.62, 0.55, 0.42, 2.05, 0.085]], mesosoma: [[0.34, -0.75, -0.16, 0.10, 0.05]] } as const;
 
-/** Worn, almost black cuticle, grey with dust wherever dust can lie. */
-function worn(scars: readonly (readonly number[])[] = []): THREE.NodeMaterial {
+/** Colour of a shell from the model's colours and a broad pattern, of its scars, how much dust lies on it, and how rough it is. */
+export interface Skin { hide(col: N, broad: N): N; healed: N; dust: number; rough: number }
+const OLD: Skin = { hide: (col) => col.rgb.mul(0.42).add(vec3(0.006, 0.005, 0.004)), healed: vec3(0.115, 0.070, 0.045), dust: 1, rough: 0.46 };
+
+/** Worn cuticle with scars, grey with dust wherever dust can lie. Without a skin of its own: almost black. */
+export function worn(scars: readonly (readonly number[])[] = [], skin: Skin = OLD): THREE.NodeMaterial {
   const p: N = positionLocal, col: N = attribute('color', 'vec4'), fine: N = micro(p, 46), broad: N = micro(p, 9), wide: N = micro(p, 3), m = new THREE.MeshPhysicalNodeMaterial();
   let cut: N = float(0), rim: N = float(0);
   for (const [x0, z0, x1, z1, half] of scars) {
@@ -23,13 +27,13 @@ function worn(scars: readonly (readonly number[])[] = []): THREE.NodeMaterial {
     const away: N = p.x.sub(k.mul(dx).add(x0)).add(wobble).length().max(p.z.sub(k.mul(dz).add(z0)).abs()).div(k.mul(Math.PI).sin().mul(0.7).add(0.3).mul(half)), top: N = smoothstep(0.1, 0.3, p.y);
     cut = cut.max((smoothstep(0.45, 1.0, away) as N).oneMinus().mul(top)); rim = rim.max((smoothstep(1.0, 2.1, away) as N).oneMinus().mul(top));
   }
-  const lies: N = smoothstep(0.38, 0.72, wide.g.mul(0.5).add(broad.g.mul(0.35)).add(fine.r.mul(0.2))), dust: N = (smoothstep(0.05, 0.85, (normalWorld as N).y) as N).mul(lies.mul(0.62).add(0.16)).mul(cut.oneMinus());
-  const hide: N = col.rgb.mul(0.42).add(vec3(0.006, 0.005, 0.004)).mul(broad.g.sub(0.5).mul(0.6).add(1)).mul(fine.r.mul(0.22).add(0.84));
+  const lies: N = smoothstep(0.38, 0.72, wide.g.mul(0.5).add(broad.g.mul(0.35)).add(fine.r.mul(0.2))), dust: N = (smoothstep(0.05, 0.85, (normalWorld as N).y) as N).mul(lies.mul(0.62).add(0.16)).mul(cut.oneMinus()).mul(skin.dust);
+  const hide: N = skin.hide(col, broad).mul(broad.g.sub(0.5).mul(0.6).add(1)).mul(fine.r.mul(0.22).add(0.84));
   // Healed skin is paler and smoother than the shell round it.
-  const healed: N = mix(vec3(0.115, 0.070, 0.045), vec3(0.030, 0.014, 0.010), cut);
+  const healed: N = mix(skin.healed, vec3(0.030, 0.014, 0.010), cut);
   m.colorNode = mix(mix(hide, healed, rim.mul(0.85)), vec3(0.215, 0.195, 0.165), dust);
   m.normalNode = reliefNormal(fine.r.mul(0.0008).add(broad.g.mul(0.0070)).add(dust.mul(0.006)).add(rim.mul(0.030)).sub(cut.mul(0.075)).mul(0.1));
-  m.roughnessNode = mix(broad.g.sub(0.5).mul(0.2).add(0.46).add(fine.r.mul(0.1)), float(0.9), dust);
+  m.roughnessNode = mix(broad.g.sub(0.5).mul(0.2).add(skin.rough).add(fine.r.mul(0.1)), float(0.9), dust);
   m.specularIntensity = 0.8;
   return m;
 }

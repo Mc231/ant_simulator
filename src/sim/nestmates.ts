@@ -52,7 +52,7 @@ const NOTICE = 4, TAKE = 0.5, GIVE_UP = secs(6);
 /** How long a body lies there. */
 export const BODY = secs(20);
 /** Helpers: how many, how far they hear, and how they fight. */
-const CALLED = 6, AT_LEAST = 3, HEARS = 25, HELP_SPEED = 6, HELP = secs(20), WAIT = secs(3), AROUND = 6, CLOSE = 0.6, STAND = 1, HELP_BITE = secs(1), HELP_DAMAGE = 4;
+const AT_LEAST = 3, HEARS = 25, HELP_SPEED = 6, HELP = secs(20), WAIT = secs(3), AROUND = 6, CLOSE = 0.6, STAND = 1, HELP_BITE = secs(1), HELP_DAMAGE = 4;
 /** Helpers in the nest: how many dig at a time, and how many ticks a load takes each, with the way out and back. */
 export const DIG_CREW = 4, LOAD = secs(20);
 const CALLABLE: readonly State[] = ['searching', 'following', 'lost', 'fetching', 'returning'];
@@ -76,6 +76,10 @@ export class Colony {
   site: Site | null = null;
   /** Bodies above ground that nestmates go round. They are too small for the field of the ways home, which knows whole cells. */
   solid: readonly Capsule[] = [];
+  /** How many come at most when the player calls for help. */
+  called = 6;
+  /** Others above ground whom they step round, but who are none of them. */
+  others: readonly Vec2[] = [];
   private alarmAt: Vec2 = { x: 0, z: 0 };
   private alarmTime = 0;
   private clock = 0;
@@ -125,7 +129,7 @@ export class Colony {
     this.alarmAt = { x: p.x, z: p.z };
     this.alarmTime = 0;
     const far = (a: Vec2) => Math.hypot(a.x - p.x, a.z - p.z);
-    const called = this.ants.filter((a) => CALLABLE.includes(a.state) && !a.carrying && far(a) <= HEARS).sort((a, b) => far(a) - far(b)).slice(0, CALLED);
+    const called = this.ants.filter((a) => CALLABLE.includes(a.state) && !a.carrying && far(a) <= HEARS).sort((a, b) => far(a) - far(b)).slice(0, this.called);
     const way = Math.atan2(p.z, p.x);
     // Those who dig leave their work only if nobody else is free.
     for (const state of ['idle', 'digging']) for (const a of this.ants) {
@@ -338,13 +342,14 @@ export class Colony {
   private walk(a: Nestmate, speed: number): void {
     const step = speed * DT;
     // Lean away from the nearest ant in front.
-    for (const b of this.ants) {
-      if (b === a || !isOut(b.state)) continue;
+    const leans = (b: Vec2) => {
       const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
-      if (d >= PERSONAL) continue;
-      const side = wrap(Math.atan2(dz, dx) - a.heading);
-      if (Math.abs(side) < Math.PI / 2) { this.shift(a, a.heading + (side > 0 ? -1 : 1) * (Math.PI / 2), step * 0.5 * (1 - d / PERSONAL)); break; }
-    }
+      if (d >= PERSONAL) return false;
+      const side = wrap(Math.atan2(dz, dx) - a.heading), ahead = Math.abs(side) < Math.PI / 2;
+      if (ahead) this.shift(a, a.heading + (side > 0 ? -1 : 1) * (Math.PI / 2), step * 0.5 * (1 - d / PERSONAL));
+      return ahead;
+    };
+    if (!this.others.some(leans)) for (const b of this.ants) if (b !== a && isOut(b.state) && leans(b)) break;
     // Try straight on, then ever wider to both sides.
     for (const turn of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6, 2.4, -2.4]) if (this.shift(a, a.heading + turn, step)) { a.heading += turn; return; }
     a.heading += Math.PI / 2;

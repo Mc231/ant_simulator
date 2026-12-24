@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { BARK } from '../game/people';
+import { LOST } from '../sim/companion';
 import { HALF, LAYOUT, type FoodKind, type SourceDef } from '../sim/config';
 import type { Source } from '../sim/food';
 import { Nest } from '../sim/nest';
@@ -132,10 +133,12 @@ export async function createWorld(): Promise<GameWorld> {
   // Loose litter keeps clear of the nest, the food and everything solid.
   const taken = [...stones.map((o) => ({ x: o.x, z: o.z, r: o.r * 0.9 })), { x: 0, z: 0, r: 3.6 }, { x: F1.x, z: F1.z, r: 0.8 }, { x: F2.x, z: F2.z, r: 1 }, ...LAYOUT.obstacles.slice(6).map((o) => ({ x: o.x, z: o.z, r: 1.6 }))];
   const free = (x: number, z: number, margin = 0) => taken.every((t) => Math.hypot(x - t.x, z - t.z) > t.r + margin);
+  // The place where Nettle is stuck is trampled bare. Blades of grass do not mind it, or the tall ones of quest S2 would be others.
+  const bare = (x: number, z: number, margin = 0) => free(x, z, margin) && Math.hypot(x - LOST.x, z - LOST.z) > 2.3 + margin;
   const at = (x: number, z: number, sink: number, scale: THREE.Vector3, q: THREE.Quaternion) => new THREE.Matrix4().compose(new THREE.Vector3(x, terrain.height(x, z) - sink, z), q, scale);
   const lie = (x: number, z: number, yaw: number, amount: number) => new THREE.Quaternion().setFromUnitVectors(UP, UP.clone().lerp(terrain.normal(x, z), amount).normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(UP, yaw));
   const tumble = (rand: () => number) => euler(rand() * 6, rand() * 6, rand() * 6);
-  const chunk = (rand: () => number, x: number, z: number, s: number) => (free(x, z) ? at(x, z, s * 0.005, new THREE.Vector3(s, s * (0.75 + rand() * 0.8), s * (0.75 + rand() * 0.7)), tumble(rand)) : null);
+  const chunk = (rand: () => number, x: number, z: number, s: number) => (bare(x, z) ? at(x, z, s * 0.005, new THREE.Vector3(s, s * (0.75 + rand() * 0.8), s * (0.75 + rand() * 0.7)), tumble(rand)) : null);
   const one = (geometry: THREE.BufferGeometry, material: THREE.Material) => [{ geometry, material }];
 
   const fields = [
@@ -144,13 +147,13 @@ export async function createWorld(): Promise<GameWorld> {
     new Field({ meshes: one(simplified(kit.st.geometry, 1400), kit.chipMat), cell: 9, across: 7, count: 1, place: (rand, x, z) => (rand() < 0.55 ? chunk(rand, x + rand() * 9, z + rand() * 9, 2 + 5 * rand() ** 2) : null) }, 3),
     new Field({
       meshes: [1, 2, 3, 4].map((k) => ({ geometry: flake(k), material: kit.flakeMat })), cell: 4, across: 9, count: 1,
-      place: (rand, x, z) => { const a = x + rand() * 4, b = z + rand() * 4, s = 0.2 + 0.95 * rand() ** 2.2; return free(a, b) ? at(a, b, -0.01 - s * 0.02, new THREE.Vector3(s, s * (rand() < 0.35 ? -1 : 1), s), lie(a, b, rand() * TAU, 0.8).multiply(euler((rand() - 0.5) * 0.5, 0, (rand() - 0.5) * 0.5))) : null; },
+      place: (rand, x, z) => { const a = x + rand() * 4, b = z + rand() * 4, s = 0.2 + 0.95 * rand() ** 2.2; return bare(a, b) ? at(a, b, -0.01 - s * 0.02, new THREE.Vector3(s, s * (rand() < 0.35 ? -1 : 1), s), lie(a, b, rand() * TAU, 0.8).multiply(euler((rand() - 0.5) * 0.5, 0, (rand() - 0.5) * 0.5))) : null; },
     }, 4),
     new Field({
       meshes: kit.kinds.map((geometry) => ({ geometry, material: kit.mossMat })), cell: 5, across: 11, count: 3,
       place: (rand, x, z) => {
         const a = x + rand() * 5, b = z + rand() * 5, bed = noise2(a * 0.11 + 50, b * 0.11 + 20);
-        if (bed < 0.56 || noise2(a * 0.7, b * 0.7) < 0.3 || !free(a, b, 1.2) || Math.hypot(a, b) < 9) return null;
+        if (bed < 0.56 || noise2(a * 0.7, b * 0.7) < 0.3 || !bare(a, b, 1.2) || Math.hypot(a, b) < 9) return null;
         const s = (45 + rand() * 50) * Math.min(1, 0.55 + (bed - 0.56) * 4);
         return at(a, b, 0.15, new THREE.Vector3(s, s, s), lie(a, b, rand() * TAU, 0.6));
       },
@@ -159,7 +162,7 @@ export async function createWorld(): Promise<GameWorld> {
       meshes: one(kit.needle, kit.needleMat), cell: 6, across: 11, count: 8,
       place: (rand, x, z) => {
         const a = x + rand() * 6, b = z + rand() * 6, yaw = rand() * TAU, L = 2.2 + rand() * 2.8, d = new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw));
-        if (!free(a, b, 0.2) || !free(a + d.x * L, b + d.z * L, 0.2) || !free(a + d.x * L * 0.5, b + d.z * L * 0.5, 0.2)) return null;
+        if (!bare(a, b, 0.2) || !bare(a + d.x * L, b + d.z * L, 0.2) || !bare(a + d.x * L * 0.5, b + d.z * L * 0.5, 0.2)) return null;
         const p0 = new THREE.Vector3(a, terrain.height(a, b), b), p1 = p0.clone().addScaledVector(d, L);
         p1.y = terrain.height(p1.x, p1.z);
         let lift = 0;

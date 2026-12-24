@@ -88,13 +88,13 @@ describe('places', () => {
   const field = Array.from({ length: 400 }, (_, i) => grass(-95 + (i % 20) * 10, -95 + Math.floor(i / 20) * 10));
   const all = (seed: number, blades = field, g = ground) => new Ticks(blades, g, new Food([]), new Rng(seed));
   it('puts six far enough apart, for every seed', () => {
-    for (let seed = 1; seed <= 20; seed++) { const at = all(seed).all.map((t) => t.blade.points[0]); expect(at).toHaveLength(6); at.forEach((a, i) => { expect(Math.hypot(a.x, a.z)).toBeGreaterThan(20); at.slice(i + 1).forEach((b) => { expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(20); }); }); }
+    for (let seed = 1; seed <= 20; seed++) { const at = all(seed).all.map((t) => t.blade!.points[0]); expect(at).toHaveLength(6); at.forEach((a, i) => { expect(Math.hypot(a.x, a.z)).toBeGreaterThan(20); at.slice(i + 1).forEach((b) => { expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(20); }); }); }
     expect(all(3).all.map((t) => t.blade)).toEqual(all(3).all.map((t) => t.blade)); expect(suits(grass(50, 0, 8))).toBe(false); expect(suits(grass(91, 0))).toBe(false); expect(all(1, field, { soil: () => 0, blocked: () => true }).all).toHaveLength(0);
   });
   it('counts a death, gives the meat back and sends a new one 180 s later, far from the player', () => {
     const food = new Food([]), w = new Ticks(field, ground, food, new Rng(1)), t = w.all[0]; t.health = 1; t.position = vec(40, 0.1, 0); t.state = 'flipped'; t.bitten(vec(40, 0, 0), 4, true); expect([w.count(), w.count()]).toEqual([1, 0]); w.step(AWAY, []); expect(w.count()).toBe(0);
     expect([w.killed, w.killedWithHelp, food.sources.length]).toEqual([1, 1, 1]); for (let i = 0; i < 3700; i++) w.step(AWAY, []); expect(food.sources).toHaveLength(0); expect(w.all).toHaveLength(5);
-    for (let i = 0; i < 1800; i++) w.step(AWAY, []); expect(w.all).toHaveLength(6); const n = w.all[5].blade.points[0]; expect(Math.hypot(n.x + 80, n.z + 80)).toBeGreaterThan(30);
+    for (let i = 0; i < 1800; i++) w.step(AWAY, []); expect(w.all).toHaveLength(6); const n = w.all[5].blade!.points[0]; expect(Math.hypot(n.x + 80, n.z + 80)).toBeGreaterThan(30);
   });
   it('tries again every 5 s when no blade is free', () => {
     const w = all(1, [grass(40, 0)]); w.all[0].sprayed(40); w.count(); const p = prey(60, 0); for (let i = 0; i < 180 / DT + 10; i++) w.step(p, []); expect(w.all).toHaveLength(0); for (let i = 0; i < 151; i++) w.step(AWAY, []); expect(w.all).toHaveLength(1);

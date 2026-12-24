@@ -6,7 +6,8 @@ interface Hook {
     ticks: number; ants: number; ended: boolean; seed: number; playerDeliveries: number;
     inside: boolean; colony: { giveUp(): boolean; diggers: number }; digging: { wall: number; dumped: number; loose: object[] }; brood: { young: object[]; layFree(n: number, ants: number): number }; health: { value: number }; store: { total: number; add(k: string): void };
     body: { position: { x: number; y: number; z: number }; place(p: object): void }; mandibles: { carrying: string | null }; food: { loose: { kind: string; x: number; z: number }[] };
-    quests: { state: Record<string, string>; count(id: string): number }; dialogue: { people: { who: string; at: { x: number; y: number; z: number } }[] };
+    quests: { state: Record<string, string>; count(id: string): number }; enemy: { guard: { health: number; state: string } | null };
+    nettle: { errand: string; waiting: boolean; who: { position: { x: number; y: number; z: number } }; put(errand: string, p: object, ahead: object): void }; dialogue: { people: { who: string; at: { x: number; y: number; z: number } }[] };
   };
   world: { nest: { digStage: number; mouths(n: string): { x: number; y: number; z: number }[][]; at(n: string): object; floor(n: string, x: number, z: number): { x: number; y: number; z: number } } };
   walk: { place(p: object, heading: object): void };
@@ -40,7 +41,7 @@ export class Game {
   /** Lets the rules run on for so many ticks. */
   async run(ticks: number): Promise<void> { const from = await this.ask((a) => a.run.ticks); await expect.poll(() => this.ask((a) => a.run.ticks)).toBeGreaterThanOrEqual(from + ticks); }
   kept(key: string): Promise<string | null> { return this.page.evaluate((k) => localStorage.getItem(k), key); }
-  async colony(): Promise<{ seed: number; playS: number; nestmates: number; store: Record<string, number>; counters: Record<string, number>; brood: object[]; quests: Record<string, string>; m1Units: number; loads: number }> { return JSON.parse((await this.kept('ant.save'))!).data; }
+  async colony(): Promise<{ seed: number; playS: number; nestmates: number; store: Record<string, number>; counters: Record<string, number>; brood: object[]; quests: Record<string, string>; m1Units: number; loads: number; s1Step: string; s1TickDead: boolean }> { return JSON.parse((await this.kept('ant.save'))!).data; }
 }
 
 export const test = base.extend<{ game: Game }>({

@@ -1,9 +1,10 @@
 import { expect } from 'vitest';
 import { DT, LAYOUT } from '../sim/config';
+import { LOST } from '../sim/companion';
 import { FlatBody } from '../sim/fixtures';
 import { HomeField } from '../sim/flow';
 import { Nest } from '../sim/nest';
-import { add, vec, type Vec3 } from '../sim/vec';
+import { add, sub, vec, type Vec3 } from '../sim/vec';
 import type { SaveData } from './save';
 import { CARRY_FACTOR, NO_INPUT, Session, WALK, type PlayerInput } from './session';
 import type { Speaker } from './lines';
@@ -67,8 +68,8 @@ function* talk(run: Session, who: Speaker, from: NodeId): Generator<Act> {
   do { yield { input: { ...NO_INPUT, bite: true } }; for (let t = 0; t < secs(2.5); t++) yield { input: NO_INPUT }; } while (run.dialogue.box);
 }
 export interface Marks { m1: number; m2: number; m2Done: number }
-/** The way a real chapter goes: M1 with fruit, M2 at walking speed, then as `player`. @param help calls nestmates to dig */
-export function* chapter(run: Session, help: boolean, meat: number, marks: Marks): Generator<Act> {
+/** M1 with fruit and M2 at walking speed. @param help calls nestmates to dig */
+function* begins(run: Session, help: boolean, marks: Marks): Generator<Act> {
   const [F1] = run.food.sources;
   yield* talk(run, 'orsa', 'E');
   yield* through('Q', 'E', false, OUT);
@@ -97,8 +98,47 @@ export function* chapter(run: Session, help: boolean, meat: number, marks: Marks
   }
   yield* talk(run, 'tilly', 'D');
   marks.m2Done = run.seconds;
+}
+/** The way a real chapter goes: M1, M2, then as `player`. */
+export function* chapter(run: Session, help: boolean, meat: number, marks: Marks): Generator<Act> {
+  yield* begins(run, help, marks);
   yield* through('N', 'E', false, OUT);
   yield* player(run, meat);
+}
+
+/** Speaks with somebody within reach until they are silent. */
+function* hear(run: Session): Generator<Act> { do { yield { input: { ...NO_INPUT, bite: true } }; for (let t = 0; t < secs(2.5); t++) yield { input: NO_INPUT }; } while (run.dialogue.box); }
+/** Goes to Nettle, bites her tick to death, frees her and leads her home to Old Bark. */
+function* fetchHer(run: Session): Generator<Act> {
+  const to = (d: Vec3): Vec3 => { const l = Math.hypot(d.x, d.z) || 1; return vec(d.x / l, 0, d.z / l); }, bark = run.dialogue.people.find((p) => p.who === 'bark')!.at;
+  yield* walk(run, bark.x + 0.8, bark.z + 0.8, false); yield* hear(run);
+  yield* walk(run, LOST.x - 3, LOST.z - 5, false);
+  while (!run.quests.s1TickDead) {
+    const t = run.enemy.guard!, d = sub(t.position, run.body.position), away = Math.hypot(d.x, d.z), dir = to(d), shakes = t.state === 'attached';
+    if (!shakes) Object.assign(run.body, { heading: dir });
+    yield { input: { ...NO_INPUT, bite: true, sprint: shakes, move: shakes ? run.heading : away > 0.85 ? dir : away < 0.6 ? vec(-dir.x, 0, -dir.z) : vec(0, 0, 0) } };
+  }
+  yield* walk(run, LOST.x - 0.6, LOST.z - 0.4, false); yield { input: NO_INPUT }; yield* hear(run);
+  while (run.quests.s1Step === 'freed') {
+    const p = run.body.position, q = run.nettle.who.position, w = home.direction(p);
+    yield { input: Math.hypot(p.x - q.x, p.z - q.z) < 3 && Math.hypot(p.x, p.z) > 2 ? { ...NO_INPUT, move: vec(w.x, 0, w.z) } : NO_INPUT };
+  }
+  yield* walk(run, bark.x + 0.8, bark.z + 0.8, false); yield* hear(run);
+}
+export interface Course extends Marks { s1: number; m3: number; fetched: number }
+/** From the first second to the end of M3: M1, M2, S1, M3. */
+export function* course(run: Session, marks: Course): Generator<Act> {
+  yield* begins(run, true, marks);
+  yield* talk(run, 'tilly', 'N');
+  yield* through('N', 'E', false, OUT);
+  yield* throwDown(run, 6); yield* trailHome(run);
+  yield* fetchHer(run);
+  marks.s1 = run.seconds;
+  const rest = player(run, 6);
+  while (run.quests.state.M3 === 'active') yield rest.next().value as Act;
+  marks.fetched = run.seconds;
+  yield* talk(run, 'tilly', 'E');
+  marks.m3 = run.seconds;
 }
 
 export function act(run: Session, a: Act): void {

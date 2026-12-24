@@ -26,7 +26,10 @@ const secs = (s: number) => Math.round(s / DT);
 const SPEED = 1.6 * DT, FALL = 981, PERCH = 0.85, REAR = Math.cos((50 * Math.PI) / 180), BESIDE = Math.cos(Math.PI / 3);
 const FLIPPED = secs(4), THREE_BITES = secs(3), GONE = secs(120), SHAKE = secs(1.5), HELPED = secs(1), BITE = secs(2), BITE_DAMAGE = 5;
 const KEEP_OUT = 6, NEAR = 8, REACH = 0.6, MEAT = 3;
+/** One that has a post stays this near to it, crawls round it at that distance, and keeps so far off whoever lies there. */
+const LEASH = 3, ROUND = 1.9, BESIDE_POST = 0.85;
 const flat = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.z - b.z);
+const within = (post: Vec2, p: Vec2): Vec2 => { const k = Math.min(1, LEASH / Math.max(1e-6, flat(post, p))); return { x: post.x + (p.x - post.x) * k, z: post.z + (p.z - post.z) * k }; };
 
 export class Tick {
   state: TickState = 'waiting';
@@ -50,9 +53,13 @@ export class Tick {
   private beside = 0;
   private lastBite = -BITE;
 
-  constructor(readonly id: number, readonly blade: Stem, private readonly ground: Ground, private readonly food: Food) {
-    this.rise = blade.length * PERCH;
-    this.perch(false);
+  /** @param post a place that it crawls round and does not leave; such a one has no blade */
+  constructor(readonly id: number, readonly blade: Stem | null, private readonly ground: Ground, private readonly food: Food, readonly post: Vec2 | null = null) {
+    this.rise = (blade?.length ?? 0) * PERCH;
+    if (blade) { this.perch(blade, false); return; }
+    this.state = 'crawling';
+    if (post) this.position = vec(post.x + ROUND, 0, post.z);
+    this.settle();
   }
 
   /** Whether it can be bitten, sprayed or fought. */
@@ -97,8 +104,8 @@ export class Tick {
   private level(h: Vec3): Vec3 { const f = vec(h.x, 0, h.z); return len(f) > 0.05 ? norm(f) : vec(1, 0, 0); }
 
   /** Holds on to its blade. */
-  private perch(headsUp: boolean): void {
-    const at = spotAt(this.blade, this.rise), out = outward(at, 0);
+  private perch(blade: Stem, headsUp: boolean): void {
+    const at = spotAt(blade, this.rise), out = outward(at, 0);
     this.position = add(at.centre, out, reachOf(at, 0) + SIT * 0.6);
     this.up = out;
     this.heading = scale(at.along, headsUp ? 1 : -1);
@@ -118,12 +125,14 @@ export class Tick {
     this.time++; this.clock++;
     switch (this.state) {
       case 'waiting': if (this.senses(p)) this.letGo(); return;
-      case 'climbing':
+      case 'climbing': {
+        const blade = this.blade!;
         if (this.senses(p)) { this.letGo(); return; }
-        this.rise = Math.min(this.blade.length * PERCH, this.rise + SPEED);
-        this.perch(true);
-        if (this.rise >= this.blade.length * PERCH) { this.enter('waiting'); this.perch(false); }
+        this.rise = Math.min(blade.length * PERCH, this.rise + SPEED);
+        this.perch(blade, true);
+        if (this.rise >= blade.length * PERCH) { this.enter('waiting'); this.perch(blade, false); }
         return;
+      }
       case 'dropping': this.drop(p, free); return;
       case 'attached': this.ride(p, helpers); return;
       case 'crawling': this.crawl(p, free, helpers); return;
@@ -134,7 +143,7 @@ export class Tick {
 
   private senses(p: Prey): boolean {
     if (!p.alive || p.inside) return false;
-    if (p.stem === this.blade) return Math.abs(closest(this.blade, p.position).s - this.rise) <= 2.5;
+    if (this.blade && p.stem === this.blade) return Math.abs(closest(this.blade, p.position).s - this.rise) <= 2.5;
     return p.onGround && flat(p.position, this.position) <= 1.2;
   }
 
@@ -170,14 +179,21 @@ export class Tick {
   }
 
   private crawl(p: Prey, free: boolean, helpers: readonly Helper[]): void {
-    const leaving = Math.hypot(this.position.x, this.position.z) < KEEP_OUT, root = this.blade.points[0];
+    const leaving = Math.hypot(this.position.x, this.position.z) < KEEP_OUT, root = this.blade?.points[0];
     const hunting = p.alive && !p.inside && len(sub(p.position, this.position)) <= NEAR;
     if (!leaving && hunting && free && p.onGround && len(sub(p.position, this.position)) <= 0.4 && dot(norm(sub(this.position, p.position)), p.heading) < BESIDE) { this.enter('attached'); this.hold(p); return; }
-    if (!leaving && !hunting && flat(root, this.position) < 0.3) { this.enter('climbing'); this.rise = 0.3; this.perch(true); return; }
+    if (this.blade && root && !leaving && !hunting && flat(root, this.position) < 0.3) { this.enter('climbing'); this.rise = 0.3; this.perch(this.blade, true); return; }
     const victim = helpers.find((h) => h.health > 0 && h.state === 'helping' && flat(h, this.position) <= REACH);
     if (victim && this.clock - this.lastBite >= BITE) { this.lastBite = this.clock; victim.health = Math.max(0, victim.health - BITE_DAMAGE); }
-    const goal = leaving ? { x: this.position.x * 1e3 + 1, z: this.position.z * 1e3 } : hunting ? add(p.position, p.heading, -0.3) : root;
-    this.walk(goal, leaving);
+    const goal = leaving ? { x: this.position.x * 1e3 + 1, z: this.position.z * 1e3 } : hunting ? add(p.position, p.heading, -0.3) : root ?? this.onRound(this.post!);
+    this.walk(this.post && !leaving ? within(this.post, goal) : goal, leaving);
+  }
+
+  /** The next point on its round. */
+  private onRound(post: Vec2): Vec2 {
+    if (flat(post, this.position) > LEASH) return post;
+    const a = Math.atan2(this.position.z - post.z, this.position.x - post.x) + 0.6;
+    return { x: post.x + ROUND * Math.cos(a), z: post.z + ROUND * Math.sin(a) };
   }
 
   /** One step towards a place, round obstacles on the side it began with. */
@@ -187,7 +203,7 @@ export class Tick {
       const a = Math.atan2(goal.z - z, goal.x - x);
       for (const turn of [0, 0.4, 0.8, 1.2, 1.6, -0.4, -0.8, -1.2, -1.6, 2.2, -2.2]) {
         const b = a + turn * this.side, nx = x + Math.cos(b) * step, nz = z + Math.sin(b) * step;
-        if (Math.max(Math.abs(nx), Math.abs(nz)) > HALF - 1 || this.ground.blocked(nx, nz) || (!leaving && Math.hypot(nx, nz) < KEEP_OUT)) continue;
+        if (Math.max(Math.abs(nx), Math.abs(nz)) > HALF - 1 || this.ground.blocked(nx, nz) || this.crowds(nx, nz) || (!leaving && Math.hypot(nx, nz) < KEEP_OUT)) continue;
         if (turn < 0) this.side = -this.side;
         this.position = vec(nx, 0, nz);
         const look = vec(Math.cos(b), 0, Math.sin(b));
@@ -197,6 +213,9 @@ export class Tick {
     }
     this.settle();
   }
+
+  /** Whether a step would lead on to whoever lies at its post. */
+  private crowds(x: number, z: number): boolean { const { post, position } = this; if (!post) return false; const d = Math.hypot(x - post.x, z - post.z); return d < BESIDE_POST && d < flat(post, position); }
 
   private lie(): void {
     if (this.carcass || !this.sink()) return;
@@ -219,14 +238,18 @@ export class Ticks {
   all: Tick[] = [];
   killed = 0;
   killedWithHelp = 0;
+  /** The one that crawls round a post, beyond the usual number; it does not come back. */
+  readonly guard: Tick | null = null;
   private readonly places: Stem[];
   private readonly waits: number[] = [];
   private nextId = 0;
 
-  constructor(blades: readonly Stem[], private readonly ground: Ground, private readonly food: Food, private readonly rng: Rng) {
+  /** @param post a place from which the others begin well away @param guarded whether one crawls round it */
+  constructor(blades: readonly Stem[], private readonly ground: Ground, private readonly food: Food, private readonly rng: Rng, post: Vec2 | null = null, guarded = false) {
     this.places = blades.filter((m) => suits(m) && !ground.blocked(m.points[0].x, m.points[0].z));
     const order = this.shuffled();
-    for (const m of order) { if (this.all.length === MOST) break; if (this.apart(m)) this.put(m); }
+    for (const m of order) { if (this.all.length === MOST) break; if (this.apart(m) && (!post || flat(post, m.points[0]) > APART)) this.put(m); }
+    if (post && guarded) this.all.push(this.guard = new Tick(this.nextId++, null, ground, food, post));
   }
 
   get attached(): Tick | null { return this.all.find((t) => t.state === 'attached') ?? null; }
@@ -234,7 +257,7 @@ export class Ticks {
   /** Counts those that have died, once everybody who can kill one has had its turn, so that no save falls between a death and its count. @returns how many are new */
   count(): number {
     const died = this.all.filter((t) => t.state === 'dead' && !this.counted.has(t.id));
-    for (const t of died) { this.counted.add(t.id); this.killed++; if (t.helped) this.killedWithHelp++; this.waits.push(AGAIN); }
+    for (const t of died) { this.counted.add(t.id); this.killed++; if (t.helped) this.killedWithHelp++; if (t !== this.guard) this.waits.push(AGAIN); }
     return died.length;
   }
 
@@ -251,7 +274,7 @@ export class Ticks {
   private readonly counted = new Set<number>();
 
   private put(m: Stem): void { this.all.push(new Tick(this.nextId++, m, this.ground, this.food)); }
-  private apart(m: Stem): boolean { return this.all.every((t) => t.state === 'dead' || (flat(t.blade.points[0], m.points[0]) > APART && flat(t.position, m.points[0]) > APART)); }
+  private apart(m: Stem): boolean { return this.all.every((t) => t.state === 'dead' || ((!t.blade || flat(t.blade.points[0], m.points[0]) > APART) && flat(t.position, m.points[0]) > APART)); }
   private shuffled(): Stem[] {
     const a = [...this.places];
     for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(this.rng.next() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }

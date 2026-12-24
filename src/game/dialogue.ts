@@ -9,7 +9,7 @@ import type { Quests } from './quests';
 const CALLED = Math.round(4 / DT);
 
 /** A conversation: its lines, and what its last line does. */
-interface Talk { lines: readonly LineId[]; quest?: QuestId; again?: true }
+interface Talk { lines: readonly LineId[]; quest?: QuestId; again?: true; frees?: true }
 
 /** What is said, by whom and when. It knows no keys and no screens. */
 export class Dialogue {
@@ -28,6 +28,9 @@ export class Dialogue {
   /** Greets the next ant after a death. */
   private greets: Speaker | null = null;
 
+  /** Who is not to be spoken to now, though near enough. */
+  passes: (p: Person) => boolean = () => false;
+
   constructor(readonly people: readonly Person[], private readonly quests: Quests) {}
 
   /** What somebody has to say now, the first that applies (§5). */
@@ -35,6 +38,11 @@ export class Dialogue {
     const { quests } = this, first = (role: 'giver' | 'ender', state: 'ready' | 'open' | 'active') => quests.of(who, role, state)[0];
     const about = (id: QuestId, what: string) => linesOf(`${id.toLowerCase()}.${what}`);
     if (this.greets === who) return { lines: linesOf(`${who}.again`), again: true };
+    if (who === 'nettle' && !quests.has('companion')) {
+      if (quests.frees) return { lines: linesOf('s1.free'), frees: true };
+      // With her tick beside her, or on the way home, she has no time.
+      if (!quests.s1TickDead || quests.s1Step !== 'searching') return null;
+    }
     const ends = first('ender', 'ready');
     if (ends) return { lines: ends.done ? ends.done.flatMap(linesOf) : about(ends.id, 'done'), quest: ends.id };
     const starts = first('giver', 'open');
@@ -44,18 +52,22 @@ export class Dialogue {
     return lines.length ? { lines } : null;
   }
 
+  /** Whether somebody has something new to say, or is looked for. */
+  calls(who: Speaker): boolean { const { quests } = this; return quests.calls(who) || (who === 'nettle' && quests.state.S1 === 'active' && quests.s1Step === 'searching'); }
+
   /** The nearest in reach who has something to say. */
   near(from: Vec3): Person | null {
     const far = (p: Person) => len(sub(p.at, from));
-    return this.people.filter((p) => inReach(p, from) && this.topic(p.who)).sort((a, b) => far(a) - far(b))[0] ?? null;
+    return this.people.filter((p) => !p.away && inReach(p, from) && !this.passes(p) && this.topic(p.who)).sort((a, b) => far(a) - far(b))[0] ?? null;
   }
 
   /** The key for talking was pressed: opens the box, shows the next line, or closes it after the last. @returns whether it was used */
   press(from: Vec3): boolean {
     if (this.box) {
       if (++this.at < this.talk!.lines.length) { this.show(this.box.person); return true; }
-      const { quest, again } = this.talk!;
+      const { quest, again, frees } = this.talk!;
       if (quest) this.quests.turn(quest);
+      if (frees) this.quests.bring('freed');
       if (again) this.greets = null;
       this.close();
       return true;

@@ -25,7 +25,7 @@ import { createSisters } from './sisters';
 import { createSmell } from './smell';
 import { createStage } from './stage';
 import { overNest, sway } from './standing';
-import { createClimbWorld, mound } from './surface';
+import { createClimbWorld, litterOn, mound } from './surface';
 import { createSpray, createTicks } from './ticks';
 import { createWorld } from './world';
 
@@ -40,7 +40,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
   const scene = new THREE.Scene(), world = await createWorld();
   scene.add(world.group, world.below);
   scene.updateMatrixWorld(true);
-  const ground = createClimbWorld(world.terrain, world.solids, HALF + 2, mound, world.stems, world.nest), smell = createSmell(ground.terrain, world.nest, () => run);
+  const ground = createClimbWorld(world.terrain, world.solids, HALF + 2, mound, world.stems, world.nest), smell = createSmell(ground.terrain, world.nest, () => run), litter = litterOn(ground);
   const [stage, ant] = await Promise.all([createStage(params, scene, FOV.first, undefined, smell), createAnt(world.terrain)]);
   scene.add(ant.root);
 
@@ -55,7 +55,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
   let home: Session['colony']['home'] | undefined;
   const colony = (from?: SaveData): Session => {
     walk.place(begins, LOOKS);
-    const s = new Session({ seed: direct ? 1 : crypto.getRandomValues(new Uint32Array(1))[0], from, laying, body, home, heightOf: world.heightOf, nest: world.nest, soil: ground.terrain, blades,
+    const s = new Session({ seed: direct ? 1 : crypto.getRandomValues(new Uint32Array(1))[0], from, laying, body, home, heightOf: world.heightOf, nest: world.nest, soil: ground.terrain, blades, litter,
       clear: (a, b) => { const d = sub(b, a), l = len(d); return l < 0.15 || !ground.ray(a, scale(d, 1 / l), l - 0.12); } });
     home = s.colony.home;
     view.switchTo('first'); lookAhead();
@@ -77,7 +77,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
 
   const [sisters, ticks, people, chapter] = await Promise.all([createSisters(world.terrain, () => run.colony.ants, ground.terrain), createTicks(() => run.enemy.all), createNestPeople(world.nest, ground, () => run), createQuestWorld(ground, () => run)]), spray = createSpray(ground.terrain);
   scene.add(sisters.group, ticks.group, spray.mesh, people.group, chapter.group);
-  stage.lit(people.group);
+  stage.lit(people.group, chapter.goes);
   const chamber = queenLight(world.nest);
   stage.chamber(chamber.at);
 
@@ -125,7 +125,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     for (let n = playing ? clock.advance(dt) : 0; n > 0; n--) {
       const i = controls.read();
       last = next;
-      run.tick({ move: view.direction(steers ? 0 : i.right, i.ahead, walk.up), sprint: i.sprint, bite: i.bite, drop: i.drop, scent: i.scent, climb: i.climb, acid: i.acid, alarm: i.alarm, track: i.track, aim: aim() });
+      run.tick({ move: view.direction(steers ? 0 : i.right, i.ahead, walk.up), sprint: i.sprint, bite: i.bite, drop: i.drop, scent: i.scent, climb: i.climb, acid: i.acid, alarm: i.alarm, track: i.track, wait: i.wait, aim: aim(), eye: view.position });
       next = now();
       sisters.tick();
       ticks.tick();
@@ -166,7 +166,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     stage.underground(dark, subject.copy(from.position as THREE.Vector3).addScaledVector(from.up as THREE.Vector3, 0.32).addScaledVector(view.forward as THREE.Vector3, -0.25), chamber.share(from.position));
     world.group.visible = !inside || away < 6; world.below.visible = inside || away < 12; sisters.group.visible = ticks.group.visible = world.group.visible;
     people.draw(dt, a, lived, from.position, world.below.visible, still);
-    chapter.draw(dt, lived, from.position, inside, title, still);
+    chapter.draw(dt, a, lived, from.position, inside, title, still, !first);
     world.update(at.x, at.z, title !== wasTitle);
     wasTitle = title;
     world.look(from.position);

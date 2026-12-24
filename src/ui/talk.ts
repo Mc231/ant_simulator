@@ -39,7 +39,7 @@ export class TalkHud {
 
   /** What rarely changes. @param smells the player smells the ways now */
   read(run: Session, up: Vec3, smells: boolean): void {
-    const text = questLine(run.quests), { state } = run.quests, over = run.inside && up.y < 0.3 ? run.dialogue.people.find((p) => p.inside && len(sub(p.at, run.body.position)) < NEAR) : undefined;
+    const text = questLine(run.quests), { state } = run.quests, over = run.inside && up.y < 0.3 ? run.dialogue.people.find((p) => p.inside && p.who !== 'nettle' && len(sub(p.at, run.body.position)) < NEAR) : undefined;
     const digs = run.digs && run.inside && !run.mandibles.carrying && run.digging.wall > 0 && !run.colony.diggers && run.callWait === 0;
     const guide = run.dying || run.ended || run.dialogue.box ? '' : smells && run.inside ? SIGNPOSTS : over && !run.partner ? BELOW(NAMES[over.who]) : state.M1 === 'open' && run.dialogue.silent ? (run.inside ? GUIDE_INSIDE : GUIDE) : digs && run.nest?.inRoom('D', run.body.position) ? HELPERS : digs && run.quests.tracked === 'M2' && !run.digging.dumped ? WAY_TO_DIG : '';
     if (this.quest.textContent !== text) this.quest.textContent = text;

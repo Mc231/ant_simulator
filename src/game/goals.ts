@@ -1,6 +1,7 @@
 import type { FoodKind } from '../sim/config';
 import { HEAP } from '../sim/dig';
 import type { NodeId } from '../sim/nest';
+import { BIG_STONE } from '../sim/companion';
 import { HUNGRY } from '../sim/energy';
 import { vec, type Vec3 } from '../sim/vec';
 import { NAMES, type Speaker } from './lines';
@@ -9,6 +10,9 @@ import type { Session } from './session';
 
 const ROOM_OF: Partial<Record<Speaker, NodeId>> = { orsa: 'Q', tilly: 'N' };
 export const FOOD_NAMES: Record<FoodKind, string> = { fruit: 'Berry', seed: 'Seeds', meat: 'Beetle' };
+
+/** From where on the star of S1 shows Nettle herself: when she is looked for, and when she has fallen behind. */
+const SMELLS = 14, STRAYS = 10;
 
 /** Where the star stands for the tracked quest (§5), or null. Quests that are not made yet add their goals here. */
 export function starOf(run: Session): Goal | null {
@@ -29,6 +33,17 @@ export function starOf(run: Session): Goal | null {
     if (run.mandibles.carrying === 'soil') return { at: vec(HEAP.x, digging.level(HEAP), HEAP.z), label: 'Soil heap' };
     if (clod) return { at: clod, label: 'Soil', room: clod.inside && nest ? nest.nearest(clod) : undefined };
     return nest ? { at: nest.at('D'), label: 'Dig here', room: 'D' } : null;
+  }
+  if (id === 'M3') {
+    if (run.mandibles.carrying && run.nest) return { at: run.nest.at('S'), label: 'Store', room: 'S' };
+    const lying = food.loose.filter((l) => l.kind === 'meat').map((l) => ({ at: l, label: 'Meat', room: l.inside && run.nest ? run.nest.nearest(l) : undefined }));
+    const there = food.sources.filter((f) => f.kind === 'meat' && f.left > 0).map((f) => ({ at: f, label: f.once ? 'Meat' : FOOD_NAMES.meat, room: undefined }));
+    return [...there, ...lying].sort((a, b) => far(a.at) - far(b.at))[0] ?? null;
+  }
+  if (id === 'S1') {
+    const her = run.nettle.who.position, d = far(her);
+    if (quests.s1Step === 'searching') return d > SMELLS ? { at: vec(BIG_STONE.x, her.y, BIG_STONE.z), label: 'Big stone' } : { at: her, label: NAMES.nettle };
+    return d > STRAYS ? { at: her, label: NAMES.nettle } : { at: run.nest?.at('E') ?? vec(0, 0, 0), label: 'Nest' };
   }
   if (id === 'S2') {
     const root = run.blades.filter((_, i) => !quests.hasClimbed(i)).map((m) => m.points[0]).sort((a, b) => far(a) - far(b))[0];

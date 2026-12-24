@@ -6,7 +6,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 
 | Id | What | State | Spec |
 |---|---|---|---|
-| F-06 | "Meat for the Young"; "Nettle Is Missing" and Nettle as companion | being built | [chapter-1](specs/chapter-1.md) §5, §6, slice 5 |
+| B-11 | Five smaller faults from [code review 2](specs/reviews/code/r2-nest-digging.md): 61 ants after loading, guiding line in the new room, a weak test, two nits | being fixed | - |
 
 ## Next: chapter 1, "The Hungry Queen" (approved)
 
@@ -28,6 +28,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | B-06 Meat thrown down | Climb the branch to the beetle, hold E, press Q, several times. Go home laying a trail (Space): your helpers fetch the pieces. [Pictures](pictures/b-06-growth.jpg) |
 | F-04 First quests | New colony, follow the star down to Orsa, do "A Hungry Queen"; then Old Bark on the mound and his three tall blades. Hold F over a trail. Is it always clear where to go? [Pictures](pictures/f-04-quests.jpg) |
 | F-05 Digging | After "A Hungry Queen" talk to Tilly. Dig with E, press R for helpers, drop the soil outside. Hold F in the nest: does the line always show the way? [Pictures](pictures/f-05-digging.jpg) |
+| F-06 Nettle | After "A Hungry Queen" talk to Old Bark, find Nettle at the big stone, bring her home. She then follows and fights; `G` tells her to wait or come. Then "Meat for the Young" (20 ants): is it too long? [Pictures](pictures/f-06-nettle.jpg) |
 | Vision | Read [vision](vision.md), correct what is wrong |
 
 ## Later (wanted, no approved spec yet)
@@ -59,7 +60,6 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | B-02 | Files are 185 MB; goal 120 MB | medium, needed for F-11 |
 | B-04 | View rolls a lot when walking over stones with the automatic camera | small |
 | B-07 | One frame in twenty takes 16 to 17 ms in the queen's room and the nursery (goal 16.6); it was so before the characters came in, cause unknown | small |
-| B-11 | Five smaller faults from [code review 2](specs/reviews/code/r2-nest-digging.md): 61 ants after loading, guiding line in the new room, a weak test, two nits | **right after F-06** |
 
 ## Done
 
@@ -80,6 +80,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | F-05 Digging, quest "Room to Grow", second nursery; B-03 signs and guiding line in the nest | 2026-12-24 |
 | B-10 Six faults of the first code review, 9 loads instead of 12, nobody walks through Old Bark (B-09), messages wait for each other | 2026-12-24 |
 | B-05 Independent review of the nest and the fighting | 2026-12-24 |
+| F-06 Quests "Nettle Is Missing" and "Meat for the Young"; Nettle as companion | 2026-12-24 |
 
 ## How to use it
 

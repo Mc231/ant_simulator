@@ -66,9 +66,22 @@ export function marksTo(nest: Nest, from: Vec3, goal: NodeId, end?: Vec3): Mark[
   return [...(past ? round(nest, 'Q', angleOf(nest, 'Q', from), angleOf(nest, 'Q', first)) : []), ...way, ...(last ? [last] : [])];
 }
 
+/** Something to walk on, by how far a place is from it: negative in the air, positive in the ground. */
+export interface Surface { distance(p: Vec3): number }
+
+/** One step on a surface, at standing height off it. @param going unit direction along it */
+export function tread(on: Surface, w: Pick<Stroll, 'who' | 'wall'>, going: Vec3, pace: number): void {
+  const { who } = w, d = (q: Vec3) => on.distance(q), next = add(who.position, going, pace * DT), out = gradient(d, next, 0.05);
+  who.position = add(next, out, -STANCE - d(next));
+  w.wall = scale(out, -1);
+  who.up = norm(lerp(who.up, w.wall, 0.3));
+  who.heading = norm(flatten(lerp(who.heading, going, 0.3), who.up));
+  who.speed = pace;
+}
+
 /** One step on the way. @param player somebody to make room for @returns false once the way is at its end */
-export function stride(nest: Nest, w: Stroll, pace: number, player: Vec3 | null): boolean {
-  const { who, way } = w, p = who.position, d = (q: Vec3) => nest.distance(q);
+export function stride(nest: Surface, w: Stroll, pace: number, player: Vec3 | null): boolean {
+  const { who, way } = w, p = who.position;
   // A point counts as passed too once the walker is nearer to the next than it is itself.
   while (way.length && (len(sub(way[0].at, p)) < way[0].near || (way.length > 1 && len(sub(way[1].at, p)) < len(sub(way[1].at, way[0].at))))) way.shift();
   if (!way.length) { who.speed = 0; return false; }
@@ -78,21 +91,21 @@ export function stride(nest: Nest, w: Stroll, pace: number, player: Vec3 | null)
   else if (away && near < SHY) going = add(going, norm(flatten(away, up)), 0.7 * (1 - near / SHY));
   // Straight below or above the next point there is no direction to it; then it just goes on.
   going = norm(flatten(add(going, who.heading, 0.3), up));
-  const next = add(p, going, pace * DT), out = gradient(d, next, 0.05);
-  who.position = add(next, out, -STANCE - d(next));
-  w.wall = scale(out, -1);
-  who.up = norm(lerp(who.up, w.wall, 0.3));
-  who.heading = norm(flatten(lerp(who.heading, going, 0.3), who.up));
-  who.speed = pace;
+  tread(nest, w, going, pace);
   return true;
+}
+
+/** Round a tunnel towards the side `want` of its axis: a direction to add to the way along it, of length 0 to 1. @param at the axis beside `p` */
+export function towardsSide(p: Vec3, at: Vec3, along: Vec3, want: Vec3): Vec3 {
+  const side = norm(flatten(sub(p, at), along)), off = Math.atan2(dot(cross(side, want), along), dot(side, want));
+  return scale(cross(along, side), Math.max(-1, Math.min(1, off)));
 }
 
 /** Which way round a tunnel it should go: to its lane near the floor, or opposite the player when that one is near. */
 function aside(p: Vec3, at: Vec3, along: Vec3, player: Vec3 | null): Vec3 {
-  const across = (v: Vec3) => flatten(v, along), side = norm(across(sub(p, at)));
+  const across = (v: Vec3) => flatten(v, along);
   const lane = rotate(norm(across(vec(0, -1, 0))), along, LANE), minds = player ? Math.max(0, 1 - len(sub(player, p)) / MINDS) : 0;
-  const want = player ? norm(add(lane, norm(across(sub(at, player))), 4 * minds)) : lane, off = Math.atan2(dot(cross(side, want), along), dot(side, want));
-  return scale(cross(along, side), Math.max(-1, Math.min(1, off)));
+  return towardsSide(p, at, along, player ? norm(add(lane, norm(across(sub(at, player))), 4 * minds)) : lane);
 }
 
 /** Where somebody comes along who walks this way alone, step by step. @param most steps at most @param until ends the way early */

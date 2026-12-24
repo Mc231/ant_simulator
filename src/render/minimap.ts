@@ -19,6 +19,8 @@ export function createMinimap(game: () => Session, nest: Nest, parent: HTMLEleme
   canvas.setAttribute('role', 'img');
   parent.append(canvas);
   let wait = 0;
+  /** Nettle: a red dot with a light rim, larger than a nestmate. */
+  const NETTLE = '#e2492c';
 
   const draw = () => {
     const run = game(), p = run.body.position, inside = run.inside, range = inside ? RANGE.nest : run.quests.has('reach') ? RANGE.high : RANGE.out, star = starOf(run);
@@ -36,6 +38,13 @@ export function createMinimap(game: () => Session, nest: Nest, parent: HTMLEleme
       // Names stay whole inside the circle.
       const half = g.measureText(name).width / 2 + 4, ty = Math.max(-R + 16, Math.min(R - 16, e.outside ? y * 0.84 : y + (y > 0 ? 14 : -14))), room = Math.max(0, Math.sqrt(R * R - (Math.abs(ty) + 6) ** 2) - half);
       label(name, Math.max(-room, Math.min(room, e.outside ? x * 0.8 : x)), ty);
+    };
+
+    const her = () => {
+      const { errand, away, inside: below, who } = run.nettle;
+      if (errand === 'stuck' || away || below !== inside) return;
+      const m = view.project(who.position, p, range), e = toRim(m, RIM), x = e.x * R, y = e.y * R;
+      disc(x, y, 6.5, '#fff1e2'); disc(x, y, 4.8, NETTLE);
     };
 
     g.setTransform(k, 0, 0, k, (SIZE / 2) * k, R * k + 4 * k);
@@ -58,6 +67,7 @@ export function createMinimap(game: () => Session, nest: Nest, parent: HTMLEleme
         g.closePath(); g.fillStyle = shade(c.y); g.fill();
       }
       g.setLineDash([1, 7]); line(way.points, WAY, 4); g.setLineDash([]);
+      her();
       for (const [id, name] of ROOMS) { const c = nest.at(id); place(c, `${name} ${level(c, p)}`.trim(), id === way.goal ? WAY : INK); }
     } else {
       line([{ x: -HALF, z: -HALF }, { x: HALF, z: -HALF }, { x: HALF, z: HALF }, { x: -HALF, z: HALF }, { x: -HALF, z: -HALF }], 'rgba(246,241,228,.45)', 2);
@@ -69,6 +79,7 @@ export function createMinimap(game: () => Session, nest: Nest, parent: HTMLEleme
       for (const l of run.food.loose) if (!l.inside) { const m = at(l); disc(m.x, m.y, 2.5, FOOD[l.kind]); }
       // Ticks are small red crosses; one on the player's back needs no mark.
       for (const t of run.enemy.all) if (t.open) { const m = at(t.position); g.beginPath(); for (const s of [-1, 1]) { g.moveTo(m.x - 4, m.y - 4 * s); g.lineTo(m.x + 4, m.y + 4 * s); } g.lineWidth = 5; g.strokeStyle = 'rgba(8,8,5,.8)'; g.stroke(); g.lineWidth = 2.5; g.strokeStyle = '#ff5a43'; g.stroke(); }
+      her();
       for (const s of run.food.sources) if (!s.once || Math.hypot(s.x - p.x, s.z - p.z) < range) place(s, s.once ? 'Meat' : FOOD_NAMES[s.kind], FOOD[s.kind], s.left > 0);
       place({ x: 0, z: 0 }, 'Nest', WAY);
     }

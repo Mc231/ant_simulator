@@ -78,3 +78,14 @@ export function createClimbWorld(ground: Surface, solids: THREE.Mesh[], half: nu
   };
   return { ray, plant, terrain: soft, depth: air.depth, stems };
 }
+
+/** Whether something solid that the layout of the forest does not know lies on the ground at a place, such as a slab of bark. Every place is looked at once. */
+export function litterOn(ground: ClimbWorld): (x: number, z: number) => boolean {
+  const CELL = 0.25, known = new Map<number, boolean>();
+  return (x, z) => {
+    const i = Math.round(x / CELL), k = Math.round(z / CELL), key = (i + 4096) * 8192 + k + 4096;
+    let there = known.get(key);
+    if (there === undefined) { const at = vec(i * CELL, ground.terrain(i * CELL, k * CELL) + 1.6, k * CELL), hit = ground.ray(at, vec(0, -1, 0), 1.4); known.set(key, there = hit !== null); }
+    return there;
+  };
+}

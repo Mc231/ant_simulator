@@ -10,14 +10,18 @@ export interface QuestRecord {
   loads: number;
   /** Which of the three blades of S2 have been climbed. */
   s2: boolean[];
+  /** How far S1 has come, and whether the tick that keeps Nettle there is dead, which can happen before the quest. */
+  s1Step: S1Step; s1TickDead: boolean;
 }
+export const S1_STEPS = ['searching', 'freed', 'home'] as const;
+export type S1Step = (typeof S1_STEPS)[number];
 export const BLADES = 3;
 const LIVE: readonly QuestState[] = ['open', 'active', 'ready'], OVER: readonly QuestState[] = ['ready', 'done'];
 const every = <T>(f: (id: QuestId) => T) => Object.fromEntries(QUEST_IDS.map((id) => [id, f(id)])) as Record<QuestId, T>;
 const trues = (s: readonly boolean[]) => s.filter(Boolean).length;
 
 /** Of a new colony. */
-export const freshQuests = (): QuestRecord => ({ quests: every((id) => (id === 'M1' ? 'open' : 'closed')), m1Units: 0, loads: 0, s2: Array<boolean>(BLADES).fill(false) });
+export const freshQuests = (): QuestRecord => ({ quests: every((id) => (id === 'M1' ? 'open' : 'closed')), m1Units: 0, loads: 0, s2: Array<boolean>(BLADES).fill(false), s1Step: 'searching', s1TickDead: false });
 
 /**
  * Makes quests that fit together (§9.2). Doing it again changes nothing.
@@ -37,7 +41,9 @@ export function repairQuests(d: QuestRecord, table: readonly QuestDef[] = QUESTS
   if (quests.M1 === 'active' && m1Units >= goalOf('M1')) quests.M1 = 'ready';
   if (quests.M2 === 'active' && loads >= goalOf('M2')) quests.M2 = 'ready';
   if (quests.S2 === 'active' && trues(s2) >= BLADES) quests.S2 = 'ready';
-  return { quests, m1Units, loads, s2 };
+  const s1Step = OVER.includes(quests.S1) ? 'home' : quests.S1 === 'active' ? d.s1Step : 'searching', s1TickDead = d.s1TickDead || s1Step !== 'searching';
+  if (s1Step === 'home' && quests.S1 === 'active') quests.S1 = 'ready';
+  return { quests, m1Units, loads, s2, s1Step, s1TickDead };
 }
 const goalOf = (id: QuestId) => QUESTS.find((q) => q.id === id)!.goal;
 
@@ -50,6 +56,9 @@ export class Quests {
   news: { id: QuestId; state: QuestState }[] = [];
   /** Goes up with every change of a state or a count: progress for §9.3, and a reason to save. */
   changes = 0;
+  /** S1: how far it has come, and whether her tick is dead. */
+  s1Step: S1Step;
+  s1TickDead: boolean;
   private readonly counts: Record<QuestId, number>;
   private readonly climbed: boolean[];
 
@@ -57,11 +66,12 @@ export class Quests {
     const d = repairQuests(from, table);
     this.state = d.quests;
     this.climbed = d.s2;
-    this.counts = every((id) => (id === 'M1' ? d.m1Units : id === 'M2' ? d.loads : id === 'S2' ? trues(d.s2) : 0));
+    this.counts = every((id) => (id === 'M1' ? d.m1Units : id === 'M2' ? d.loads : id === 'S2' ? trues(d.s2) : id === 'S1' ? Number(d.s1Step === 'home') : 0));
+    this.s1Step = d.s1Step; this.s1TickDead = d.s1TickDead;
     this.follow();
   }
 
-  get record(): QuestRecord { return { quests: { ...this.state }, m1Units: this.counts.M1, loads: this.counts.M2, s2: [...this.climbed] }; }
+  get record(): QuestRecord { return { quests: { ...this.state }, m1Units: this.counts.M1, loads: this.counts.M2, s2: [...this.climbed], s1Step: this.s1Step, s1TickDead: this.s1TickDead }; }
   get sideDone(): number { return this.table.filter((q) => !q.main && this.state[q.id] === 'done').length; }
   def(id: QuestId): QuestDef { return this.table.find((q) => q.id === id)!; }
   count(id: QuestId): number { return this.counts[id]; }
@@ -88,7 +98,9 @@ export class Quests {
   reach(id: QuestId, n: number): void {
     const { goal } = this.def(id), to = Math.min(goal, n);
     if (this.state[id] !== 'active' || to === this.counts[id]) return;
-    this.counts[id] = to; this.changes++;
+    // Fewer ants than before are no progress.
+    if (to > this.counts[id]) this.changes++;
+    this.counts[id] = to;
     if (to >= goal) this.set(id, 'ready');
   }
 
@@ -99,6 +111,17 @@ export class Quests {
     this.climbed[blade] = true;
     this.reach('S2', trues(this.climbed));
     return true;
+  }
+
+  /** The tick that keeps Nettle at her place is dead. */
+  killGuard(): void { if (!this.s1TickDead) { this.s1TickDead = true; this.changes++; } }
+  /** Nettle waits for somebody to free her, and nothing hinders it any more. */
+  get frees(): boolean { return this.state.S1 === 'active' && this.s1Step === 'searching' && this.s1TickDead; }
+  /** The next step of S1: she is freed, she is home. */
+  bring(step: 'freed' | 'home'): void {
+    if (this.state.S1 !== 'active' || S1_STEPS.indexOf(step) !== S1_STEPS.indexOf(this.s1Step) + 1) return;
+    this.s1Step = step; this.changes++;
+    if (step === 'home') this.reach('S1', 1);
   }
 
   /** Tracks the next quest that is open, active or ready. */
@@ -121,5 +144,5 @@ export class Quests {
   }
 
   /** For the fingerprint of the session. */
-  get numbers(): number[] { return [...QUEST_IDS.flatMap((id) => [QUEST_STATES.indexOf(this.state[id]), this.counts[id]]), ...this.climbed.map(Number)]; }
+  get numbers(): number[] { return [...QUEST_IDS.flatMap((id) => [QUEST_STATES.indexOf(this.state[id]), this.counts[id]]), ...this.climbed.map(Number), S1_STEPS.indexOf(this.s1Step), Number(this.s1TickDead)]; }
 }

@@ -25,7 +25,7 @@ export const LOADING = 'Loading the forest';
 
 export const KEYS: readonly (readonly [readonly string[], string])[] = [
   [['W', 'S'], 'Walk'], [['A', 'D'], 'Turn'], [['Shift'], 'Run'], [['Mouse'], 'Look, after a click'], [['E'], 'Talk, bite, take food, dig, eat'], [['Q'], 'Put down'], [['C'], 'Climb grass, let go'],
-  [['Space'], 'Lay a scent trail'], [['F'], 'Smell trails, and the way in the nest'], [['R'], 'Call for help, also to dig'], [['X', 'Right mouse'], 'Spray acid'], [['Tab'], 'Next quest'], [['V'], 'View from behind'], [['T'], 'Automatic camera'], [['Esc'], 'This menu'],
+  [['Space'], 'Lay a scent trail'], [['F'], 'Smell trails, and the way in the nest'], [['R'], 'Call for help, also to dig'], [['X', 'Right mouse'], 'Spray acid'], [['G'], 'Nettle waits, or comes'], [['Tab'], 'Next quest'], [['V'], 'View from behind'], [['T'], 'Automatic camera'], [['Esc'], 'This menu'],
 ];
 
 export const HINT = 'Esc: menu and keys';
@@ -40,6 +40,8 @@ export const HELPERS = 'R calls others to dig with you';
 /** For whoever has come in along the ceiling and cannot find the queen or the nurse. */
 export const BELOW = (name: string) => `${name} is on the floor of this room. Walk down a wall`;
 export const PROMPT = { talk: (name: string) => `E to talk to ${name}`, take: 'Hold E to bite', biting: 'Biting', pickup: 'E to pick up', eat: 'E to eat', enemy: (percent: number) => `E to bite. Tick ${percent}%`, letGo: 'C to let go', climb: 'C to climb the grass', carry: 'Carry it down into the nest', dig: 'Hold E to dig', digging: (share: number) => `Digging ${Math.round(share * 100)}%` };
+/** Nettle, once she goes with the player. */
+export const COMPANION = { hint: 'G: Nettle waits, or comes', waits: 'Nettle waits here', comes: 'Nettle comes with you', health: (now: number, all: number) => `Nettle ${now} / ${all}`, still: 'waits', down: 'Nettle is hurt. She comes back' };
 /** With soil in the mandibles, by where it has to go. */
 export const SOIL = { out: 'Carry the soil outside', farther: 'Too close to the entrance', here: 'Q to drop the soil here' };
 export const NOTICE = { empty: 'The store is empty', full: 'Not hungry', loaded: 'Q to drop, then bite', 'no-acid': 'No acid left. It fills up slowly, faster in the nest', 'no-soil': 'Nothing left to dig', near: 'Too close to the entrance. Pick it up and carry it farther', nobody: 'Nobody is free to help', enough: 'They are digging already' };
@@ -55,6 +57,7 @@ export function questLine(quests: Quests): string {
   const id = quests.tracked;
   if (!id) return '';
   const { name, giver, ender, goal, what } = quests.def(id), state = quests.state[id];
+  if (id === 'S1' && state === 'active') return `${name}: ${quests.s1Step === 'searching' ? (quests.s1TickDead ? 'free her' : 'look by the big stone') : 'walk home with her'}`;
   return `${name}: ${state === 'open' ? `talk to ${NAMES[giver]}` : state === 'ready' ? `go back to ${NAMES[ender]}` : `${quests.count(id)} / ${goal} ${what}`}`;
 }
 

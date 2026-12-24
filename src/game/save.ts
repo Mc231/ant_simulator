@@ -5,7 +5,7 @@ import { MOST_LOOSE } from '../sim/food';
 import { COUNT } from '../sim/nestmates';
 import { KINDS, pileOf, PILE } from '../sim/store';
 import { QUEST_IDS, QUEST_STATES, type QuestState } from './quest-data';
-import { BLADES, freshQuests, Quests, repairQuests, type QuestRecord } from './quests';
+import { BLADES, freshQuests, Quests, repairQuests, S1_STEPS, type QuestRecord, type S1Step } from './quests';
 import type { Session } from './session';
 
 /** What is kept of a colony (chapter-1 §9.2). Later parts of the game add their fields here with a default for older saves. */
@@ -50,7 +50,8 @@ function questsOf(v: Fields, grown: boolean): QuestRecord {
   const fresh = freshQuests(), states = fields(v.quests), s2 = Array.isArray(v.s2) ? v.s2 : [];
   if (!isObject(v.quests) && grown) return repairQuests({ ...fresh, quests: { ...fresh.quests, M1: 'done' } });
   const quests = Object.fromEntries(QUEST_IDS.map((id) => [id, QUEST_STATES.includes(states[id] as QuestState) ? states[id] : fresh.quests[id]])) as QuestRecord['quests'];
-  return repairQuests({ quests, m1Units: whole(v.m1Units, 0, 5, 0), loads: whole(v.loads, 0, LOADS, 0), s2: Array.from({ length: BLADES }, (_, i) => s2[i] === true) });
+  return repairQuests({ quests, m1Units: whole(v.m1Units, 0, 5, 0), loads: whole(v.loads, 0, LOADS, 0), s2: Array.from({ length: BLADES }, (_, i) => s2[i] === true),
+    s1Step: S1_STEPS.includes(v.s1Step as S1Step) ? (v.s1Step as S1Step) : fresh.s1Step, s1TickDead: v.s1TickDead === true });
 }
 
 /** Makes valid data of whatever was read. @returns null if nothing can be made of it */
