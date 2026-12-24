@@ -21,6 +21,8 @@ export const TUNNELS: readonly (readonly [NodeId, NodeId, Vec3])[] = [
 ];
 const WIDE = 0.8, NARROW = 0.65, PIECES = 16, RELIEF = 0.05;
 export const STORE_REACH = 2.5;
+/** Half axes of room D at every stage of digging (chapter-1 §4); the last is the finished second nursery. */
+export const DUG: readonly Vec3[] = [NODES.D.half!, vec(1.9, 1.4, 1.9), vec(2.4, 1.5, 2.4), vec(3, 1.6, 2.8)];
 /** Depth of the body below the soil at which an ant counts as inside, and as outside again. */
 const GO_IN = 0.7, GO_OUT = 0.5, PLACED = 0.6;
 
@@ -39,6 +41,8 @@ function toWall(q: Vec3, h: Vec3): number {
 
 /** The labyrinth under the mound. @param y0 height of the soil at the entrance */
 export class Nest {
+  /** How far room D is dug, 0 to 3. Everything here follows it. The room only grows, so nobody is ever caught in a wall. */
+  digStage = 0;
   readonly tunnels: Tunnel[];
   private readonly next: Record<NodeId, Partial<Record<NodeId, NodeId>>>;
   private readonly far: Record<NodeId, Record<NodeId, number>>;
@@ -63,13 +67,16 @@ export class Nest {
     }
   }
 
+  /** Half axes of a room as it is now. */
+  half(n: NodeId): Vec3 | undefined { return n === 'D' ? DUG[this.digStage] : NODES[n].half; }
+
   at(n: NodeId): Vec3 { return add(NODES[n].at, vec(0, this.y0, 0)); }
 
   /** Distance to the wall: negative inside the nest, positive in the soil. */
   distance(p: Vec3): number {
     let d = Infinity;
     for (const n of NODE_IDS) {
-      const h = NODES[n].half;
+      const h = this.half(n);
       if (!h) continue;
       d = Math.min(d, toWall(sub(p, this.at(n)), h));
     }
@@ -98,8 +105,10 @@ export class Nest {
 
   /** Shortest way along the tunnels from any place inside, as points to walk by. */
   path(p: Vec3, goal: NodeId): Vec3[] {
-    let best = { t: this.tunnels[0], i: 0, d: Infinity };
-    for (const t of this.tunnels) t.points.forEach((q, i) => { const d = len(sub(q, p)); if (d < best.d) best = { t, i, d }; });
+    // In a room only the tunnels that end there count: another may pass near behind the wall.
+    const room = NODE_IDS.find((n) => this.inRoom(n, p)), near = this.tunnels.filter((t) => !room || t.from === room || t.to === room);
+    let best = { t: near[0], i: 0, d: Infinity };
+    for (const t of near) t.points.forEach((q, i) => { const d = len(sub(q, p)); if (d < best.d) best = { t, i, d }; });
     const { t, i } = best, share = i / PIECES;
     const back = share * t.length + this.far[t.from][goal], on = (1 - share) * t.length + this.far[t.to][goal];
     const first = back < on ? t.points.slice(0, i + 1).reverse() : t.points.slice(i), rooms = this.route(back < on ? t.from : t.to, goal);
@@ -121,20 +130,26 @@ export class Nest {
     return least < 0.1 ? best : null;
   }
 
-  inRoom(n: NodeId, p: Vec3, half = NODES[n].half): boolean { return !!half && share(sub(p, this.at(n)), half) < 1; }
+  inRoom(n: NodeId, p: Vec3, half = this.half(n)): boolean { return !!half && share(sub(p, this.at(n)), half) < 1; }
 
   /** Point on the floor of a room, beside its middle. @param half size of the room, if it is not today's */
-  floor(n: NodeId, dx: number, dz: number, half = NODES[n].half!): Vec3 {
+  floor(n: NodeId, dx: number, dz: number, half = this.half(n)!): Vec3 {
     const c = this.at(n), at = (y: number) => vec(c.x + dx, c.y + y, c.z + dz);
     let hollow = 0, soil = -half.y - 2 * RELIEF;
     for (let i = 0; i < 24; i++) { const y = (hollow + soil) / 2, p = at(y); if (toWall(sub(p, c), half) + relief(p) < 0) hollow = y; else soil = y; }
     return at(hollow);
   }
 
+  /** Whether the wall at a place belongs to room D or its half of the tunnel to it: all that changes while it is dug (chapter-1 §4). */
+  isDug(p: Vec3): boolean { const t = this.tunnels.find((v) => v.to === 'D')!, half = PIECES / 2, mid = t.points[half]; return dot(sub(p, mid), sub(t.points[half + 1], t.points[half - 1])) > 0 && len(sub(p, this.at('D'))) < len(sub(mid, this.at('D'))) + 1.5; }
+
   /** Points of every tunnel that ends in a room, from the wall of the room on. */
-  mouths(n: NodeId, half = NODES[n].half): Vec3[][] {
+  mouths(n: NodeId, half = this.half(n)): Vec3[][] {
     return this.tunnels.filter((t) => t.from === n || t.to === n).map((t) => (t.from === n ? t.points : [...t.points].reverse()).filter((p) => !this.inRoom(n, p, half)));
   }
+
+  /** The room or junction whose middle is nearest. */
+  nearest(p: Vec3): NodeId { return NODE_IDS.reduce((a, b) => (len(sub(p, this.at(b))) < len(sub(p, this.at(a))) ? b : a)); }
 
   inStore(p: Vec3): boolean { return len(sub(p, this.at('S'))) <= STORE_REACH; }
 }

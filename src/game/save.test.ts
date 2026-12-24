@@ -22,7 +22,7 @@ describe('repair', () => {
     expect(plain).toEqual({
       seed: 1, playS: 0, gapS: 0, longestGapS: 0, store: { fruit: 0, seed: 0, meat: 0, pile: [] }, nestmates: 12, brood: [], eggTimer: 0, energy: 100, health: 100,
       sources: { F1: { left: 12, empty: 0 }, F2: { left: 14, empty: 0 }, F3: { left: 20, empty: 0 } }, counters: { births: 0, deaths: 0, playerDeliveries: 0, nestmateDeliveries: 0, ticksKilled: 0, ticksKilledWithHelp: 0 }, loose: [],
-      quests: { M1: 'open', M2: 'closed', M3: 'closed', M4: 'closed', S1: 'closed', S2: 'closed' }, m1Units: 0, s2: [false, false, false],
+      quests: { M1: 'open', M2: 'closed', M3: 'closed', M4: 'closed', S1: 'closed', S2: 'closed' }, m1Units: 0, loads: 0, s2: [false, false, false],
     });
   });
   it('gives the default to fields of the wrong type', () => {

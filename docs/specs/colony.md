@@ -121,6 +121,8 @@ Everything else stays in force.
   along the curves; between equal ways the one whose next node comes first in the table of §4.1 wins. Inside a room the line
   starts at the point of the graph nearest to the ant.
 
+- **As built (2026-12-24, B-03):** `game/signs.ts` says which signs are near and where the line runs, `render/guide.ts` draws them as scent on the walls. The signs stand at the mouths of rooms as well as at junctions, and are seen only by whoever stands before the mouth.
+  The line leads to the goal of the star (chapter-1 §5), not always to S or E, and runs where an ant would walk: along floors and up walls. Without a star it falls back to S when carrying, otherwise E. While `F` is held a line of text explains the signs.
 - **Mini map** (asked for by the owner, 2026-12-23): always on screen in the top right corner, in both views. It turns with the
   player: up is where the player looks, and on a ceiling left and right are swapped so that they match the screen. While looking
   straight up or down a wall it keeps still. The player is in the middle. A dotted line and the words under the map give the way

@@ -1,6 +1,7 @@
 import { Brood } from '../sim/brood';
 import { Caretakers } from '../sim/caretakers';
 import { cellOf, DT, HALF, LAYOUT, type FoodKind, type Layout, type SourceDef } from '../sim/config';
+import { Digging } from '../sim/dig';
 import { Energy, HUNGRY, type Effort } from '../sim/energy';
 import { HomeField } from '../sim/flow';
 import { Food, Mandibles, type Prompt } from '../sim/food';
@@ -55,9 +56,11 @@ export interface Body {
 }
 
 export type GameEvent = 'bite' | 'pickup' | 'drop' | 'deliver' | 'nestmate-deliver' | 'eat' | 'die' | 'takeover' | 'ended'
-  | 'strike' | 'clank' | 'spray' | 'alarm' | 'attached' | 'shaken' | 'tick-dead' | 'laid' | 'born' | 'talk' | 'quest-new' | 'quest-done';
+  | 'strike' | 'clank' | 'spray' | 'alarm' | 'attached' | 'shaken' | 'tick-dead' | 'laid' | 'born' | 'talk' | 'quest-new' | 'quest-done'
+  /** A load of soil comes out of the wall, is dumped where it counts, nestmates come to dig, and room D has grown. */
+  | 'dig' | 'dump' | 'help' | 'grown';
 /** Short answers to a key press that could not do anything. */
-export type Notice = 'empty' | 'full' | 'loaded' | 'no-acid' | null;
+export type Notice = 'empty' | 'full' | 'loaded' | 'no-acid' | 'no-soil' | 'near' | 'nobody' | 'enough' | null;
 
 export const WALK = 5, SPRINT = 9, CARRY_FACTOR = 0.7;
 const DYING = Math.round(2.5 / DT), NOTICE = Math.round(2 / DT), EARLY = 600;
@@ -106,6 +109,8 @@ export class Session {
   readonly mandibles = new Mandibles();
   readonly food: Food;
   readonly colony: Colony;
+  /** The soil of room D, for quest M2. */
+  readonly digging: Digging;
   /** Eggs, larvae and cocoons. `rewards` switches its `laying` and `second` on. */
   readonly brood: Brood;
   readonly quests: Quests;
@@ -157,11 +162,14 @@ export class Session {
     this.enemy = new Ticks(blades.filter((m) => !this.blades.includes(m)), { soil: this.soil, blocked }, this.food, new Rng(lot + 1));
     // Without a nest there is no inside, but the young need a place all the same.
     const nest = o.nest ?? new Nest(this.soil(0, 0));
-    this.quests = new Quests(from && { quests: from.quests, m1Units: from.m1Units, s2: from.s2 });
+    this.quests = new Quests(from && { quests: from.quests, m1Units: from.m1Units, loads: from.loads, s2: from.s2 });
+    this.digging = new Digging(this.quests.count('M2'), nest, this.soil, (p, lying, zone) => restingPlace(p, floors, lying, zone));
+    this.colony.site = this.digging;
     this.dialogue = new Dialogue(peopleOf(nest, this.soil), this.quests);
     this.brood = new Brood(nest, this.store, o.laying ?? this.quests.has('laying'));
     this.brood.second = this.quests.has('places');
     this.caretakers = new Caretakers(nest, new Rng(lot + 2), this.brood.places);
+    if (this.brood.second) this.caretakers.open('D');
     if (o.nest) this.body.avoid?.([queenBody(o.nest)]);
     if (from) this.restore(from);
     this.inside = isInside(this.depth);
@@ -201,6 +209,10 @@ export class Session {
   get atStore(): boolean { return this.inside && !!this.nest?.inStore(this.body.position); }
   get heading(): Vec3 { return this.body.heading ?? vec(1, 0, 0); }
   private get head(): Vec3 { return headOf(this.body.position, this.heading); }
+  /** Whether there is soil to be taken out of room D. */
+  get digs(): boolean { return this.quests.state.M2 === 'active' && !!this.nest; }
+  /** What to do with the soil in the mandibles: take it out, take it farther, or drop it. */
+  get soilTo(): 'out' | 'farther' | 'here' | null { return this.mandibles.carrying !== 'soil' ? null : this.inside ? 'out' : this.digging.counts(this.body.position) ? 'here' : 'farther'; }
   /** The enemy that a bite would hit. */
   get target(): Tick | null { return this.dying ? null : targetOf(this.enemy.all, this.head, this.heading, this.clear); }
   get prompt(): Prompt | 'eat' { return this.mandibles.prompt ?? (this.atStore && !this.mandibles.carrying && this.energy.value <= HUNGRY && this.store.total ? 'eat' : null); }
@@ -227,7 +239,8 @@ export class Session {
     if (!this.dying) this.fight(input);
     this.enemies(landed, ridden);
 
-    if (!this.dying) this.hands(input, moving);
+    this.digging.step();
+    if (!this.dying) { this.hands(input, moving); this.muster(input); }
     this.food.step(this.body.position);
     if (!this.dying) {
       const effort: Effort = !moving ? 'idle' : sprint ? 'sprint' : 'walk';
@@ -242,6 +255,7 @@ export class Session {
     this.colony.enemies = this.enemy.all;
     this.colony.step();
     for (const k of this.colony.delivered) { this.store.add(k); this.events.push('nestmate-deliver'); }
+    if (this.digging.grew) this.grown();
     this.brood.step(this.ants, () => this.colony.birth());
     for (const { kind } of this.brood.events) if (kind !== 'hatched') this.events.push(kind);
     this.caretakers.step(p);
@@ -280,13 +294,14 @@ export class Session {
   private reward(id: QuestId): void {
     const { reward } = this.quests.def(id);
     if (reward === 'laying') { this.brood.laying = true; this.layFree(FREE_EGGS); }
-    if (reward === 'places') this.brood.second = true;
+    if (reward === 'places') { this.brood.second = true; this.caretakers.open('D'); }
   }
 
   /** Goals of the quests, at the end of the tick. */
   private advance(): void {
     const { quests, dialogue, body } = this;
     quests.add('M1', this.events.filter((e) => e === 'deliver' || e === 'nestmate-deliver').length);
+    quests.reach('M2', this.digging.dumped);
     const top = body.stem ? this.blades.indexOf(body.stem) : -1;
     if (top >= 0 && !this.dying && closest(body.stem!, body.position).s > TOP * body.stem!.length && quests.climb(top)) dialogue.call('s2.top');
     for (const n of quests.news) if (n.state === 'open') this.events.push('quest-new'); else if (n.state === 'done') this.events.push('quest-done');
@@ -294,7 +309,24 @@ export class Session {
   }
 
   /** The player is hurt by an enemy, which also ends a talk. */
-  private wound(amount: number): void { this.health.lose(amount); this.dialogue.close(); }
+  private wound(amount: number): void { this.health.lose(amount); this.dialogue.close(); if (this.mandibles.prompt === 'digging') this.mandibles.cancel(); }
+
+  /** In the nest the call for help brings nestmates to dig (§4). After the player's hands, who takes a load first. */
+  private muster(input: PlayerInput): void {
+    if (!input.alarm || this.callWait > 0 || !this.inside || !this.digs) return;
+    if (!this.digging.wall) { this.say('no-soil'); return; }
+    if (!this.colony.dig()) { this.say(this.colony.diggers ? 'enough' : 'nobody'); return; }
+    this.callWait = CALL;
+    this.events.push('help');
+  }
+
+  /** Room D is larger: what lay on its old floor falls on to the new one. */
+  private grown(): void {
+    const moved = (p: Vec3) => this.nest!.inRoom('D', p);
+    this.food.settle(moved);
+    this.digging.settle(moved);
+    this.events.push('grown');
+  }
 
   /** Calls nestmates for help. */
   private call(input: PlayerInput): void {
@@ -329,18 +361,20 @@ export class Session {
     if (rides) this.wound(RIDE_DAMAGE * DT);
   }
 
-  /** Biting, picking up, dropping, delivering and eating. */
+  /** Biting, digging, picking up, dropping, delivering and eating. */
   private hands(wish: PlayerInput, moving: boolean): void {
     const input = this.fought ? { ...wish, bite: false } : wish;
-    const p = this.body.position, had = this.mandibles.carrying, loose = this.food.loose.length, pressed = input.bite && !this.held;
+    const p = this.body.position, had = this.mandibles.carrying, pressed = input.bite && !this.held;
     this.held = wish.bite;
     const free = !had && !this.mandibles.prompt;
-    this.mandibles.step(this.food, p, { bite: input.bite, drop: input.drop, moving });
+    this.mandibles.step(this.food, p, { bite: input.bite, drop: input.drop, moving }, this.digs ? this.digging : null);
     const has = this.mandibles.carrying;
-    if (has && !had) this.events.push(this.food.loose.length < loose ? 'pickup' : 'bite');
-    if (!has && had) this.events.push('drop');
+    const { did } = this.mandibles;
+    if (did && did !== 'refused') this.events.push(did);
     if (this.noticeLeft > 0 && --this.noticeLeft === 0) this.notice = null;
-    if (!this.atStore) return;
+    if (did === 'refused') this.say('no-soil');
+    if (did === 'drop' && had === 'soil' && !this.inside) this.say('near');
+    if (!this.atStore || has === 'soil') return;
     if (has) { this.deliver(has); return; }
     if (!pressed || !free || this.mandibles.prompt) return;
     if (this.energy.value > HUNGRY) this.say('full');
@@ -364,7 +398,8 @@ export class Session {
       this.dying = 1;
       this.deaths++;
       if (this.seconds <= EARLY) this.deathsEarly++;
-      if (this.mandibles.carrying) this.food.drop(this.body.position, this.mandibles.carrying);
+      const { carrying } = this.mandibles;
+      if (carrying === 'soil') this.digging.lose(this.body.position); else if (carrying) this.food.drop(this.body.position, carrying);
       this.mandibles.reset();
       this.combat.cancel();
       this.notice = null;
@@ -400,6 +435,7 @@ export class Session {
     for (const a of this.colony.ants) { add(a.x); add(a.z); add(a.heading); add(a.health); add(STATES.indexOf(a.state)); }
     for (const s of this.food.sources) add(s.left);
     for (const l of this.food.loose) { add(l.id); add(l.x); add(l.y); add(l.z); add(l.time); }
+    this.digging.state.forEach(add);
     for (const t of this.enemy.all) { add(t.position.x); add(t.position.y); add(t.position.z); add(t.health); }
     this.brood.state.forEach(add); this.quests.numbers.forEach(add); this.caretakers.state.forEach(add);
     this.scent.cells.forEach(add);

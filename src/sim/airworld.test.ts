@@ -40,6 +40,19 @@ describe('walking in the nest', () => {
     for (let i = 0; i < 200 && Math.hypot(l.position.x, l.position.z) < 4; i++) { l.step(l.up.y > 0.6 && l.position.y > nest.y0 ? vec(-1, 0, 0) : vec(0, 1, 0), 5); if (l.falling) falls++; }
     expect(l.position.y).toBeGreaterThan(soil(l.position.x, l.position.z)); expect(l.up.y).toBeGreaterThan(0.9); expect(falls).toBe(0);
   });
+  it('goes in and out of room D at every stage of digging, and along its walls', () => {
+    const wide = new Nest(soil(1.2, 0)), all = airWorld(soil, wide);
+    for (const stage of [0, 1, 2, 3]) {
+      wide.digStage = stage; const l = new Locomotion(all, add(wide.floor('G', 0, 0), vec(0, STANCE, 0))), h = wide.half('D')!, c = wide.at('D'); let falls = 0;
+      const ring = [0, 1, 2, 3, 4].map((i) => add(c, vec(h.x * 0.5 * Math.cos(i * 1.5), -h.y * 0.5, h.z * 0.5 * Math.sin(i * 1.5))));
+      for (const p of [...wide.path(l.position, 'D'), ...ring, ...wide.path(ring[4], 'G')]) for (let i = 0; i < 90 && len(sub(l.position, p)) > Math.max(0.8, 0.4 - wide.distance(p)); i++) { l.step(sub(p, l.position), 5); if (l.falling) falls++; expect(wide.distance(l.position)).toBeLessThan(0); }
+      expect(falls).toBe(0); expect(wide.inRoom('G', l.position)).toBe(true);
+    }
+  });
+  it('stands on the new floor when room D grows below it', () => {
+    const wide = new Nest(soil(1.2, 0)), l = new Locomotion(airWorld(soil, wide), add(wide.floor('D', 0.6, 0.4), vec(0, STANCE, 0)));
+    for (const stage of [1, 2, 3]) { wide.digStage = stage; for (let i = 0; i < 30; i++) l.step(STILL, 5); expect(l.falling).toBe(false); expect(wide.distance(l.position)).toBeCloseTo(-STANCE, 1); }
+  });
   it('lands on the floor of a room after a fall', () => { const s = nest.at('S'), l = new Locomotion(world, s); l.falling = true; for (let i = 0; i < 20; i++) l.step(STILL, 5); expect(l.falling).toBe(false); expect(l.up.y).toBeGreaterThan(0.9); expect(world.depth(l.position)).toBe(0); });
   it('brings an ant back that ended up in the soil', () => {
     const l = new Locomotion(world, vec(20, soil(20, 0) + STANCE, 0)); for (let i = 0; i < 3; i++) l.step(STILL, 5); const p = l.position;

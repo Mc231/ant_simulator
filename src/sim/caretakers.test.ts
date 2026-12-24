@@ -46,5 +46,9 @@ describe('caretakers', () => {
     const free = make(), way: Vec3[] = []; for (let i = 0; i < 400; i++) { free.step(FAR); const a = free.all[0]; if (a.speed && nest.inRoom('S', a.position)) way.push(a.position); }
     const player = way[Math.floor(way.length / 2)], c = make(); let least = 9; for (let i = 0; i < 400; i++) { c.step(player); least = Math.min(least, len(sub(c.all[0].position, player))); } expect(least).toBeGreaterThan(0.1);
   });
+  it('go to the second nursery too, once it is there, and round its brood', () => {
+    const wide = new Nest(2); wide.digStage = 3; const c = new Caretakers(wide, new Rng(1), places); let there = 0; c.open('D'); c.open('D');
+    for (let i = 0; i < 6000; i++) { c.step(FAR); for (const a of c.all) { if (Math.abs(wide.distance(a.position) + STANCE) > 0.04) throw new Error(`off the wall at ${i}`); if (!a.speed && wide.inRoom('D', a.position)) { there++; for (const q of places) expect(len(sub(a.position, q))).toBeGreaterThan(1); } } } expect(there).toBeGreaterThan(200);
+  });
   it('are the same for the same seed, and others for another', () => { const run = (s: number) => { const c = make(s); for (let i = 0; i < 300; i++) c.step(FAR); return c.state.join(); }; expect(run(3)).toBe(run(3)); expect(run(3)).not.toBe(run(4)); });
 });

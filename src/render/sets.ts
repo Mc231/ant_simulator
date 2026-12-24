@@ -1,5 +1,6 @@
-import type { FoodKind } from '../sim/config';
+import type { Load } from '../sim/food';
 import * as THREE from 'three/webgpu';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { attribute, float, hash, instanceIndex, mix, normalMap, positionGeometry, positionLocal, positionWorld, smoothstep as sstep, texture, uv, vec3 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Surface } from './ground';
@@ -88,8 +89,29 @@ export function berry(s: Surface, x: number, z: number, eaten: number): THREE.Gr
   return root;
 }
 
-/** What an ant carries away from each kind of food. */
-export function carried(kind: FoodKind): THREE.Mesh {
+/** A load of soil: a clod of crumbs that stick together. */
+function clod(): THREE.Mesh {
+  const g = new THREE.IcosahedronGeometry(0.105, 6), a = g.attributes.position, r = rng(12), v = new THREE.Vector3();
+  // Lumps of several sizes grow out of the middle; every point belongs to the one that reaches farthest there.
+  const lumps = Array.from({ length: 26 }, () => { const at = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize().multiplyScalar(0.035 + r() * 0.045); return { at, size: 0.026 + r() * 0.030 }; });
+  for (let i = 0; i < a.count; i++) {
+    v.fromBufferAttribute(a, i).normalize();
+    let far = 0.055;
+    for (const { at, size } of lumps) { const along = at.dot(v), off = at.lengthSq() - along * along; if (off < size * size) far = Math.max(far, along + Math.sqrt(size * size - off)); }
+    a.setXYZ(i, v.x * far * 1.0, v.y * far * 0.86, v.z * far * 0.92);
+  }
+  g.deleteAttribute('normal'); g.deleteAttribute('uv');
+  const whole = mergeVertices(g, 1e-5); whole.computeVertexNormals();
+  // Round grains of three sizes that stick together, dark and moist between them.
+  const m = new THREE.MeshStandardNodeMaterial(), p: N = positionLocal, grains = (cells: number): N => (micro(p.add(cells), cells) as N).r.oneMinus().clamp(0, 1).pow(1.3), big: N = grains(34).toVar(), small: N = grains(82).toVar(), dust: N = grains(190).toVar();
+  m.colorNode = mix(vec3(0.030, 0.018, 0.010), vec3(0.205, 0.130, 0.075), big.mul(0.55).add(small.mul(0.45)).add(dust.mul(0.25)).clamp(0, 1)).mul((micro(p, 11) as N).g.mul(0.8).add(0.6));
+  m.normalNode = reliefNormal(big.mul(0.017).add(small.mul(0.0075)).add(dust.mul(0.0025))); m.roughnessNode = float(0.95);
+  return solid(new THREE.Mesh(whole, m));
+}
+
+/** What an ant carries away from each kind of food, and from digging. */
+export function carried(kind: Load): THREE.Mesh {
+  if (kind === 'soil') return clod();
   if (kind === 'fruit') return foodPiece();
   if (kind === 'seed') {
     const one = seeds({ height: () => 0, normal: () => UP }, 0, 0, 1), g = one.geometry.clone();

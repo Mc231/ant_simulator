@@ -26,10 +26,10 @@ describe('states', () => {
     expect(q.news.map((n) => n.id + n.state)).toEqual(['M1active', 'M1ready', 'M1done', 'M2open', 'S1open', 'S2open']);
   });
   it('lead through the whole chapter', () => { const q = new Quests(undefined, WHOLE); for (const id of ['M1', 'M2', 'M3', 'M4'] as const) { expect(q.state[id]).toBe('open'); fulfil(q, id); } expect(q.has('end')).toBe(true); expect(q.sideDone).toBe(0); fulfil(q, 'S1'); expect(q.sideDone).toBe(1); });
-  it('never offer a quest that cannot be finished yet', () => { const q = new Quests(); fulfil(q, 'M1'); expect(QUESTS.filter((d) => !d.made).map((d) => q.state[d.id])).toEqual(QUESTS.filter((d) => !d.made).map(() => 'closed')); expect(q.state.S2).toBe('open'); expect(q.tracked).toBe('S2'); });
+  it('never offer a quest that cannot be finished yet', () => { const q = new Quests(); fulfil(q, 'M1'); expect(QUESTS.filter((d) => !d.made).map((d) => q.state[d.id])).toEqual(QUESTS.filter((d) => !d.made).map(() => 'closed')); expect(q.state).toMatchObject({ M2: 'open', S2: 'open' }); expect(q.tracked).toBe('M2'); fulfil(q, 'M2'); expect(q.has('places')).toBe(true); expect(q.tracked).toBe('S2'); });
   it('count a change once', () => { const q = new Quests(); q.turn('M1'); const n = q.changes; q.add('M1', 0); q.reach('M1', 0); expect(q.changes).toBe(n); q.add('M1'); expect(q.changes).toBe(n + 1); });
   it('count each blade of S2 once, and only while it is asked for', () => {
-    const q = new Quests(); expect(q.climb(0)).toBe(false); fulfil(q, 'M1'); q.turn('S2'); expect([q.climb(1), q.climb(1), q.hasClimbed(1), q.hasClimbed(0)]).toEqual([true, false, true, false]); expect(q.count('S2')).toBe(1); q.climb(0); q.climb(2); expect(q.state.S2).toBe('ready'); q.turn('S2'); expect(q.has('reach')).toBe(true); expect(q.tracked).toBeNull();
+    const q = new Quests(); expect(q.climb(0)).toBe(false); fulfil(q, 'M1'); fulfil(q, 'M2'); q.turn('S2'); expect([q.climb(1), q.climb(1), q.hasClimbed(1), q.hasClimbed(0)]).toEqual([true, false, true, false]); expect(q.count('S2')).toBe(1); q.climb(0); q.climb(2); expect(q.state.S2).toBe('ready'); q.turn('S2'); expect(q.has('reach')).toBe(true); expect(q.tracked).toBeNull();
   });
 });
 
@@ -39,7 +39,7 @@ describe('tracking', () => {
     q.turn('S2'); q.reach('S2', 3); expect(q.tracked).toBe('S2'); q.turn('S2'); expect(q.tracked).toBe('M2');
   });
   it('begins after loading with what can be ended, else with the main quest', () => { expect(new Quests(record({ M1: 'done', M2: 'active', S2: 'ready' }), WHOLE).tracked).toBe('S2'); expect(new Quests(record({ M1: 'done', M2: 'active', S1: 'active' }), WHOLE).tracked).toBe('M2'); });
-  it('has nothing to track when all is done', () => { const q = new Quests(record({ M1: 'done', S2: 'done' })); expect(q.tracked).toBeNull(); q.next(); expect(q.tracked).toBeNull(); });
+  it('has nothing to track when all is done', () => { const q = new Quests(record({ M1: 'done', M2: 'done', S2: 'done' })); expect(q.tracked).toBeNull(); q.next(); expect(q.tracked).toBeNull(); });
 });
 
 describe('repair', () => {
@@ -49,7 +49,11 @@ describe('repair', () => {
   it('makes an active quest ready whose goal is reached, and leaves a done one done', () => {
     expect(states(record({ M1: 'active' }, { m1Units: 5 })).quests.M1).toBe('ready'); expect(states(record({ M1: 'done', S2: 'active' }, { s2: [true, true, true] })).quests.S2).toBe('ready'); expect(states(record({ M1: 'done', S2: 'done' }))).toMatchObject({ quests: { S2: 'done' }, m1Units: 5, s2: [true, true, true] }); expect(states(record({ M1: 'open' }, { m1Units: 3, s2: [true, false, false] }))).toMatchObject({ m1Units: 0, s2: [false, false, false] });
   });
-  it('closes quests that are not made yet; they open by themselves once they are', () => { const now = states(record({ M1: 'done', M2: 'active', S1: 'done' }), QUESTS as QuestDef[]); expect(now.quests).toMatchObject({ M2: 'closed', S1: 'closed', S2: 'open' }); expect(states(now).quests).toMatchObject({ M2: 'open', S1: 'open' }); });
+  it('closes quests that are not made yet; they open by themselves once they are', () => { const now = states(record({ M1: 'done', M2: 'done', M3: 'active', S1: 'done' }), QUESTS as QuestDef[]); expect(now.quests).toMatchObject({ M2: 'done', M3: 'closed', S1: 'closed', S2: 'open' }); expect(states(now).quests).toMatchObject({ M3: 'open', S1: 'open' }); });
+  it('fits the loads to quest M2', () => {
+    const loads = (state: QuestState, n: number) => { const d = states(record({ M1: 'done', M2: state }, { loads: n })); return [d.quests.M2, d.loads]; };
+    expect(loads('open', 5)).toEqual(['open', 0]); expect(loads('active', 5)).toEqual(['active', 5]); expect(loads('active', 12)).toEqual(['ready', 12]); expect(loads('ready', 0)).toEqual(['ready', 12]); expect(loads('done', 3)).toEqual(['done', 12]); expect(states(record({ M1: 'active', M2: 'active' }, { loads: 7 }))).toMatchObject({ quests: { M2: 'closed' }, loads: 0 }); expect(new Quests(record({ M1: 'done', M2: 'active' }, { loads: 7 })).record.loads).toBe(7);
+  });
 });
 
 const nest = new Nest(0), home = new HomeField(LAYOUT.obstacles);
@@ -84,8 +88,8 @@ describe('in the game', () => {
   it('the star shows who gives or ends a quest, food or the store, and the next blade', () => {
     const star = (r: Session) => { const s = starOf(r); return s && [s.label, Math.round(starAt(r, s).x), Math.round(starAt(r, s).z)]; };
     expect(star(at({ M1: 'open' }).run)).toEqual(['Orsa', 0, 0]); const m1 = at({ M1: 'active' }); expect(star(m1.run)).toEqual(['Berry', 18, -24]); m1.run.food.sources[0].left = 0; expect(star(m1.run)).toEqual(['Seeds', -33, 44]); m1.run.food.add({ id: 't', kind: 'meat', x: 20, z: 0, units: 3, raised: false }, 0); expect(star(m1.run)).toEqual(['Meat', 20, 0]); m1.run.mandibles.carrying = 'fruit'; expect(star(m1.run)).toEqual(['Store', 0, 0]);
-    m1.body.position = { ...nest.at('Q') }; m1.run.tick(NO_INPUT); expect(star(m1.run)).toEqual(['Store', -10, -2]); expect(star(at({ M1: 'ready' }).run)).toEqual(['Orsa', 0, 0]); expect(star(at({ S2: 'open' }).run)).toEqual(['Old Bark', 3, 3]); const s2 = at({ S2: 'active' }, { s2: [true, false, false] }); expect(star(s2.run)).toEqual(['Tall blade', -30, 20]); s2.body.position = vec(0, 0, -30); expect(star(s2.run)).toEqual(['Tall blade', 0, -45]); expect(star(at({ S2: 'done' }).run)).toBeNull();
-    for (const s of m1.run.food.sources) s.left = 0; m1.run.mandibles.carrying = null; expect(star(m1.run)).toBeNull(); s2.run.quests.tracked = 'M2'; s2.run.quests.state.M2 = 'active'; expect(star(s2.run)).toBeNull(); s2.run.quests.state.M4 = 'open'; s2.run.quests.tracked = 'S1'; s2.run.quests.state.S1 = 'closed'; expect(star(s2.run)?.[0]).toBe('Old Bark');
+    m1.body.position = { ...nest.at('Q') }; m1.run.tick(NO_INPUT); expect(star(m1.run)).toEqual(['Store', -10, -2]); expect(star(at({ M1: 'ready' }).run)).toEqual(['Orsa', 0, 0]); expect(star(at({}).run)).toEqual(['Tilly', 0, 0]); expect(star(at({ M2: 'done', S2: 'open' }).run)).toEqual(['Old Bark', 3, 3]); const s2 = at({ M2: 'done', S2: 'active' }, { s2: [true, false, false] }); expect(star(s2.run)).toEqual(['Tall blade', -30, 20]); s2.body.position = vec(0, 0, -30); expect(star(s2.run)).toEqual(['Tall blade', 0, -45]); expect(star(at({ M2: 'done', S2: 'done' }).run)).toBeNull();
+    for (const s of m1.run.food.sources) s.left = 0; m1.run.mandibles.carrying = null; expect(star(m1.run)).toBeNull(); s2.run.quests.tracked = 'M3'; s2.run.quests.state.M3 = 'active'; expect(star(s2.run)).toBeNull(); s2.run.quests.state.M4 = 'open'; s2.run.quests.tracked = 'S1'; s2.run.quests.state.S1 = 'closed'; expect(star(s2.run)?.[0]).toBe('Old Bark');
   });
   it('the way in the nest leads to the star; with food and a star outside first to the store', () => {
     const { run, body } = at({ M1: 'open' }), way = () => wayOf(run, starOf(run)); expect(way().label).toBe('Nest'); body.position = { ...nest.at('G') }; run.tick(NO_INPUT); expect(way()).toMatchObject({ goal: 'Q', label: 'Orsa' }); run.mandibles.carrying = 'seed'; expect(way().label).toBe('Orsa');

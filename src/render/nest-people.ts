@@ -3,18 +3,22 @@ import type { Speaker } from '../game/lines';
 import type { Session } from '../game/session';
 import type { Nest } from '../sim/nest';
 import { gradient } from '../sim/nest';
+import { Diggers } from '../sim/diggers';
+import { headOf } from '../sim/combat';
+import { DIG_CREW } from '../sim/nestmates';
 import { QUEEN_HEIGHT, queenLooks } from '../sim/queen';
 import { add, flatten, len, norm, scale, sub, UP, vec, type Vec3 } from '../sim/vec';
 import { createBrood, type BroodItem } from './brood';
 import { createCaretakers, createNurse, createQueen, NURSE_HEIGHT, type CaretakerWalk, type Pose } from './characters';
+import { createCrumbs } from './crumbs';
 import type { ClimbWorld } from './surface';
 
 export interface NestPeople {
   group: THREE.Group;
   /** Once per step of the rules: remembers where the caretakers were, and shows the queen laying. */
   tick(): void;
-  /** Draws whoever can be seen from the eye. @param shown whether the nest is drawn at all */
-  draw(dt: number, alpha: number, time: number, eye: Vec3, shown: boolean): void;
+  /** Draws whoever can be seen from the eye. @param shown whether the nest is drawn at all @param still no crumbs fly */
+  draw(dt: number, alpha: number, time: number, eye: Vec3, shown: boolean, still: boolean): void;
   /** Ends the first pictures, in which everybody is drawn wherever they are, so that nothing has to be prepared later. */
   warmed(): void;
 }
@@ -43,9 +47,9 @@ export function queenLight(nest: Nest): { at: THREE.Vector3; share(eye: Vec3): n
 /** The queen, the nurse, the young and the caretakers, as the present session has them. The places of the young are the same in every session. */
 export async function createNestPeople(nest: Nest, ground: ClimbWorld, game: () => Session): Promise<NestPeople> {
   const { plant } = ground, { brood: young, caretakers } = game();
-  const [queen, nurse, brood, care] = await Promise.all([createQueen(plant), createNurse(plant), createBrood(young.places.length), createCaretakers(caretakers.all.length, plant)]);
-  const group = new THREE.Group(), N = nest.at('N');
-  group.add(queen.root, nurse.root, brood.group, care.group);
+  const [queen, nurse, brood, care] = await Promise.all([createQueen(plant), createNurse(plant), createBrood(young.places.length), createCaretakers(caretakers.all.length + DIG_CREW, plant)]);
+  const group = new THREE.Group(), N = nest.at('N'), crumbs = createCrumbs(nest), diggers = new Diggers(nest), D = nest.at('D');
+  group.add(queen.root, nurse.root, brood.group, care.group, crumbs.group);
   // No sunlight comes down here, so none of them needs a shadow; the caretakers go up to the entrance.
   for (const o of [queen.root, nurse.root, brood.group]) o.traverse((c) => { c.castShadow = false; });
 
@@ -81,15 +85,41 @@ export async function createNestPeople(nest: Nest, ground: ClimbWorld, game: () 
 
   const pose = (i: number): Pose => { const { position, heading, up } = game().caretakers.all[i]; return { position, heading, up }; };
   const walks: CaretakerWalk[] = caretakers.all.map((c, i) => ({ from: pose(i), to: pose(i), speed: c.speed }));
+  // Behind the caretakers in the list stand the four who dig.
+  const digs: (CaretakerWalk & { there: boolean })[] = Array.from({ length: DIG_CREW }, () => ({ from: pose(0), to: pose(0), speed: 0, there: false })), distance = (q: Vec3) => nest.distance(q);
+  let beat = 0;
+  /** Crumbs from the wall in front of an ant. */
+  const crumble = (p: Vec3, ahead: Vec3, count: number, dust: number) => { const wall = scale(gradient(distance, p, 0.05), -1), at = add(p, ahead, 0.12); crumbs.burst(add(at, wall, 0.05 + distance(at)), wall, count, dust); };
+  const dig = () => {
+    const run = game(), { colony: { ants }, body, events, mandibles } = run;
+    beat++;
+    digs.forEach((w, place) => {
+      const a = ants.find((b) => b.state === 'digging' && b.place === place), was = w.there;
+      w.there = !!a;
+      if (!a) return;
+      const now = diggers.at(place, a.time), fresh = !was || len(sub(now.position, w.to.position)) > 0.6;
+      w.from = fresh ? now : w.to; w.to = now; w.speed = now.speed; w.digs = now.digs; w.loaded = now.loaded;
+      if (now.digs && (beat + place * 5) % 20 === 0) crumble(headOf(now.position, now.heading), now.heading, 3, 0);
+    });
+    const ahead = body.heading ?? UP, head = headOf(body.position, ahead);
+    if (mandibles.prompt === 'digging' && beat % 7 === 0) crumble(head, ahead, 3, beat % 21 ? 0 : 1);
+    if (events.includes('dig')) crumble(head, ahead, 34, 5);
+    if (events.includes('grown') && len(sub(body.position, D)) < 9) for (let i = 0; i < 14; i++) {
+      // All round the room, more from its roof.
+      const h = nest.half('D')!, a = i * 2.4, y = 0.9 - i * 0.09, r = Math.sqrt(1 - y * y), p = add(D, vec(h.x * r * Math.cos(a), h.y * y, h.z * r * Math.sin(a)), 0.9), wall = scale(gradient(distance, p, 0.05), -1);
+      crumbs.burst(add(p, wall, distance(p)), wall, 11, 2);
+    }
+  };
   const tick = () => {
+    dig();
     walks.forEach((w, i) => { w.from = w.to; w.to = pose(i); w.speed = game().caretakers.all[i].speed; });
     if (queen.root.visible && game().events.includes('laid')) queen.lay();
   };
 
   // For the first pictures: one of each kind of young, deep in the soil.
   const samples = (['egg', 'larva', 'cocoon'] as const).map((stage, i): BroodItem => ({ id: -1 - i, stage, progress: 1, at: young.places[i] }));
-  let warming = true, frames = 0, idle = 0, seen = caretakers.all.map(() => true);
-  const draw = (dt: number, alpha: number, time: number, eye: Vec3, shown: boolean) => {
+  let warming = true, frames = 0, idle = 0, seen = Array.from({ length: caretakers.all.length + DIG_CREW }, () => true);
+  const draw = (dt: number, alpha: number, time: number, eye: Vec3, shown: boolean, still: boolean) => {
     group.visible = shown || warming;
     // Changes that nobody saw are over when somebody comes.
     idle += dt;
@@ -98,13 +128,15 @@ export async function createNestPeople(nest: Nest, ground: ClimbWorld, game: () 
       queen.root.visible = ofQueen.some((p) => clear(eye, p));
       nurse.root.visible = ofNurse.some((p) => clear(eye, p));
       brood.group.visible = game().brood.young.some((y) => clear(eye, add(y.at, UP, 0.15))) || (brood.group.visible && clear(eye, N));
-      seen = walks.map((w) => clear(eye, w.to.position));
+      seen = [...walks.map((w) => clear(eye, w.to.position)), ...digs.map((w) => w.there && clear(eye, w.to.position))];
     }
     const { dialogue, body: { position } } = game(), listens = (who: Speaker) => (dialogue.box?.person.who === who ? position : undefined);
     if (queen.root.visible) queen.draw(dt, time, listens('orsa'));
     if (nurse.root.visible) nurse.draw(dt, time, listens('tilly'));
     if (brood.group.visible) { brood.draw(idle, time, warming ? samples : items()); idle = 0; }
-    care.draw(dt, alpha, eye, time, walks, seen);
+    care.draw(dt, alpha, eye, time, warming ? [...walks, ...walks.slice(0, DIG_CREW).map((w) => ({ ...w, loaded: true }))] : [...walks, ...digs], seen);
+    crumbs.group.visible = !still || warming;
+    if (!warming) crumbs.draw(dt, eye);
   };
   return { group, tick, draw, warmed: () => { warming = false; } };
 }

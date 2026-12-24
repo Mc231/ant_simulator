@@ -1,5 +1,5 @@
 import { DT } from './config';
-import type { Nest, NodeId } from './nest';
+import { DUG, type Nest, type NodeId } from './nest';
 import type { Store } from './store';
 import { norm, scale, sub, vec, type Vec3 } from './vec';
 
@@ -16,7 +16,7 @@ export interface Young {
   progress: number;
   /** Which brood place it lies in; it stays there until it hatches. */
   readonly place: number;
-  /** The point of the floor it rests on. */
+  /** The point of the floor it rests on; in room D that of the finished room (§4). */
   readonly at: Vec3;
 }
 /** What happened in a tick; `stage` is the new one. */
@@ -32,8 +32,6 @@ const RHYTHM = secs(15), FREE = secs(30), FEW = 5;
 /** Ants, the player's included, and brood together. */
 export const MOST = 60;
 
-/** Room D when it is fully dug (§4): its brood must lie well in it, whatever its size is now. */
-const DUG = vec(3, 1.6, 2.8);
 /** Places from the middle of the room: away from the tunnel, and across. */
 const NURSERY = [[1.3, -0.3], [1.35, 0.35], [1.95, -0.38], [1.9, 0.3]] as const;
 const SECOND = [[1.1, -0.65], [1.05, 0], [1.15, 0.65], [1.7, -0.6], [1.75, 0.05], [1.7, 0.7]] as const;
@@ -60,7 +58,7 @@ export class Brood {
 
   /** @param laying whether the queen lays for food. The safety net works without it. */
   constructor(nest: Nest, private readonly store: Store, public laying = true) {
-    this.places = [...placesIn(nest, 'N', NURSERY), ...placesIn(nest, 'D', SECOND, DUG)];
+    this.places = [...placesIn(nest, 'N', NURSERY), ...placesIn(nest, 'D', SECOND, DUG[DUG.length - 1])];
   }
 
   /** @param ants living ants, the player's included @param birth makes a new ant; false if no place is free */

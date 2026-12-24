@@ -1,5 +1,6 @@
 import { DT, HALF, type Vec2 } from './config';
 import type { Food, Source } from './food';
+import { isOut } from './nestmates';
 import type { Rng } from './rng';
 import { closest, outward, reachOf, spotAt, type Stem } from './stems';
 import { add, dot, flatten, len, norm, scale, sub, UP, vec, type Vec3 } from './vec';
@@ -206,7 +207,7 @@ export class Tick {
   }
 }
 
-const outside = (h: Helper) => h.state !== 'idle' && h.state !== 'resting' && h.state !== 'dead' && h.state !== 'unborn';
+const outside = (h: Helper) => isOut(h.state);
 
 const APART = 20, FAR_FROM_PLAYER = 30, LONG = 9, HOME = 20, SIDE = 90, AGAIN = secs(180), RETRY = secs(5);
 /** Blades of grass on which a tick can live. */

@@ -1,7 +1,8 @@
 import type { FoodKind } from '../sim/config';
+import { HEAP } from '../sim/dig';
 import type { NodeId } from '../sim/nest';
 import { HUNGRY } from '../sim/energy';
-import type { Vec3 } from '../sim/vec';
+import { vec, type Vec3 } from '../sim/vec';
 import { NAMES, type Speaker } from './lines';
 import { wayFor, type Goal, type Way } from './minimap';
 import type { Session } from './session';
@@ -22,6 +23,12 @@ export function starOf(run: Session): Goal | null {
     if (run.mandibles.carrying && run.nest) return { at: run.nest.at('S'), label: 'Store', room: 'S' };
     const s = food.sources.filter((f) => f.left > 0).sort((a, b) => far(a) - far(b))[0];
     return s ? { at: s, label: s.once ? 'Meat' : FOOD_NAMES[s.kind] } : null;
+  }
+  if (id === 'M2') {
+    const { digging, nest } = run, clod = digging.wall ? undefined : [...digging.loose].sort((a, b) => far(a) - far(b))[0];
+    if (run.mandibles.carrying === 'soil') return { at: vec(HEAP.x, digging.level(HEAP), HEAP.z), label: 'Soil heap' };
+    if (clod) return { at: clod, label: 'Soil', room: clod.inside && nest ? nest.nearest(clod) : undefined };
+    return nest ? { at: nest.at('D'), label: 'Dig here', room: 'D' } : null;
   }
   if (id === 'S2') {
     const root = run.blades.filter((_, i) => !quests.hasClimbed(i)).map((m) => m.points[0]).sort((a, b) => far(a) - far(b))[0];

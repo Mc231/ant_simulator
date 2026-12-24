@@ -29,7 +29,7 @@ export interface QuestDef {
 /** The quests of chapter 1 (§5), in the order in which they are offered and tracked. */
 export const QUESTS: readonly QuestDef[] = [
   { id: 'M1', name: 'A Hungry Queen', main: true, after: null, giver: 'orsa', ender: 'orsa', goal: 5, what: 'pieces of food', reward: 'laying', made: true },
-  { id: 'M2', name: 'Room to Grow', main: true, after: 'M1', giver: 'tilly', ender: 'tilly', goal: 12, what: 'loads', reward: 'places', made: false },
+  { id: 'M2', name: 'Room to Grow', main: true, after: 'M1', giver: 'tilly', ender: 'tilly', goal: 12, what: 'loads', reward: 'places', made: true },
   { id: 'M3', name: 'Meat for the Young', main: true, after: 'M2', giver: 'tilly', ender: 'tilly', goal: 20, what: 'ants', reward: 'helpers', made: false },
   { id: 'M4', name: 'Longshadow', main: true, after: 'M3', giver: 'bark', ender: 'orsa', goal: 1, what: 'spider', done: ['m4.done.2', 'm4.done.3'], reward: 'end', made: false },
   { id: 'S1', name: 'Nettle Is Missing', main: false, after: 'M1', giver: 'bark', ender: 'bark', goal: 1, what: 'ant brought home', reward: 'companion', made: false },

@@ -24,22 +24,30 @@ export const FAILED = {
 export const LOADING = 'Loading the forest';
 
 export const KEYS: readonly (readonly [readonly string[], string])[] = [
-  [['W', 'S'], 'Walk'], [['A', 'D'], 'Turn'], [['Shift'], 'Run'], [['Mouse'], 'Look, after a click'], [['E'], 'Talk, bite, take food, eat'], [['Q'], 'Put down'], [['C'], 'Climb grass, let go'],
-  [['Space'], 'Lay a scent trail'], [['F'], 'Smell trails'], [['R'], 'Call for help'], [['X', 'Right mouse'], 'Spray acid'], [['Tab'], 'Next quest'], [['V'], 'View from behind'], [['T'], 'Automatic camera'], [['Esc'], 'This menu'],
+  [['W', 'S'], 'Walk'], [['A', 'D'], 'Turn'], [['Shift'], 'Run'], [['Mouse'], 'Look, after a click'], [['E'], 'Talk, bite, take food, dig, eat'], [['Q'], 'Put down'], [['C'], 'Climb grass, let go'],
+  [['Space'], 'Lay a scent trail'], [['F'], 'Smell trails, and the way in the nest'], [['R'], 'Call for help, also to dig'], [['X', 'Right mouse'], 'Spray acid'], [['Tab'], 'Next quest'], [['V'], 'View from behind'], [['T'], 'Automatic camera'], [['Esc'], 'This menu'],
 ];
 
 export const HINT = 'Esc: menu and keys';
 /** Until the first talk of a new colony. */
 export const GUIDE = 'Your queen wants to speak to you. Follow the star';
+export const GUIDE_INSIDE = 'Hold F to smell the way to your queen. It goes up walls too';
+/** While the ways of the nest are smelled. */
+export const SIGNPOSTS = 'The line leads to the star. Green arrows: out. Amber: store. White: nursery. Violet: queen';
+/** In quest M2: on the way to room D, and in it. */
+export const WAY_TO_DIG = 'The new room lies behind the guard room. Hold F to smell the way';
+export const HELPERS = 'R calls others to dig with you';
 /** For whoever has come in along the ceiling and cannot find the queen or the nurse. */
 export const BELOW = (name: string) => `${name} is on the floor of this room. Walk down a wall`;
-export const PROMPT = { talk: (name: string) => `E to talk to ${name}`, take: 'Hold E to bite', biting: 'Biting', pickup: 'E to pick up', eat: 'E to eat', enemy: (percent: number) => `E to bite. Tick ${percent}%`, letGo: 'C to let go', climb: 'C to climb the grass', carry: 'Carry it down into the nest' };
-export const NOTICE = { empty: 'The store is empty', full: 'Not hungry', loaded: 'Q to drop, then bite', 'no-acid': 'No acid left. It fills up slowly, faster in the nest' };
+export const PROMPT = { talk: (name: string) => `E to talk to ${name}`, take: 'Hold E to bite', biting: 'Biting', pickup: 'E to pick up', eat: 'E to eat', enemy: (percent: number) => `E to bite. Tick ${percent}%`, letGo: 'C to let go', climb: 'C to climb the grass', carry: 'Carry it down into the nest', dig: 'Hold E to dig', digging: (share: number) => `Digging ${Math.round(share * 100)}%` };
+/** With soil in the mandibles, by where it has to go. */
+export const SOIL = { out: 'Carry the soil outside', farther: 'Too close to the entrance', here: 'Q to drop the soil here' };
+export const NOTICE = { empty: 'The store is empty', full: 'Not hungry', loaded: 'Q to drop, then bite', 'no-acid': 'No acid left. It fills up slowly, faster in the nest', 'no-soil': 'Nothing left to dig', near: 'Too close to the entrance. Pick it up and carry it farther', nobody: 'Nobody is free to help', enough: 'They are digging already' };
 export const DYING = 'This ant has died. You go on as another one';
 export const ENDED = (minutes: number, food: number) => `The colony has died out. ${minutes} minutes, ${food} food brought in. Press Enter to go on`;
 export const WARNING = { ridden: 'A tick is on you. Sprint to shake it off', lurks: 'You smell a tick in the grass above you', ticks: 'Ticks are armoured. Spray acid (right mouse button) to turn one over. R calls for help' };
-export const FLASH = { strike: 'Hit!', clank: 'Armour. Get behind it or use acid', alarm: 'Help is coming', shaken: 'It fell off! Attack now', dead: 'Tick killed. Take its meat', auto: 'Automatic camera on', manual: 'Automatic camera off' };
-export const MESSAGE = { born: 'A new ant is born', saved: 'The colony is saved', mouse: 'Click to look with the mouse' };
+export const FLASH = { strike: 'Hit!', clank: 'Armour. Get behind it or use acid', alarm: 'Help is coming', help: 'They come to dig', dump: 'One load less',  shaken: 'It fell off! Attack now', dead: 'Tick killed. Take its meat', auto: 'Automatic camera on', manual: 'Automatic camera off' };
+export const MESSAGE = { born: 'A new ant is born', saved: 'The colony is saved', grown: 'The room is larger now', mouse: 'Click to look with the mouse' };
 export const QUEST = { done: (name: string) => `Quest done: ${name}`, ready: (who: string) => `Done. Go back to ${who}` };
 
 /** The tracked quest with its count, or whom to go to; empty without one. */

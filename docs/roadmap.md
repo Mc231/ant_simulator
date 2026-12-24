@@ -6,7 +6,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 
 | Id | What | State | Spec |
 |---|---|---|---|
-| F-05 | Digging: "Room to Grow", a second nursery; with it B-03: scent signs and the guiding line on `F` in the nest | being built | [chapter-1](specs/chapter-1.md) §4, slice 4 |
+| B-10 | Six faults from [code review 1](specs/reviews/code/r1-fighting-saving-quests.md); 9 loads instead of 12 ([decision 12](decisions.md)); B-09 nestmates walk through Old Bark | being built | [chapter-1](specs/chapter-1.md) §4 |
 
 ## Next: chapter 1, "The Hungry Queen" (approved)
 
@@ -28,6 +28,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | F-03 Saving and main menu | Start the game, play, press Esc, close the page, open it again and press Continue. By hand only: click to look with the mouse, then Esc and Continue. [Pictures](pictures/f-03-menu.jpg) |
 | B-06 Meat thrown down | Climb the branch to the beetle, hold E, press Q, several times. Go home laying a trail (Space): your helpers fetch the pieces. [Pictures](pictures/b-06-growth.jpg) |
 | F-04 First quests | New colony, follow the star down to Orsa, do "A Hungry Queen"; then Old Bark on the mound and his three tall blades. Hold F over a trail. Is it always clear where to go? [Pictures](pictures/f-04-quests.jpg) |
+| F-05 Digging | After "A Hungry Queen" talk to Tilly. Dig with E, press R for helpers, drop the soil outside. Hold F in the nest: does the line always show the way? [Pictures](pictures/f-05-digging.jpg) |
 | Vision | Read [vision](vision.md), correct what is wrong |
 
 ## Later (wanted, no approved spec yet)
@@ -58,8 +59,6 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | B-01 | Loading takes 4 to 5 seconds | medium |
 | B-02 | Files are 185 MB; goal 120 MB | medium, needed for F-11 |
 | B-04 | View rolls a lot when walking over stones with the automatic camera | small |
-| B-10 | Six faults from [code review 1](specs/reviews/code/r1-fighting-saving-quests.md): food lost when saving, eggs too early, actions after death, dead helpers, kills not counted, acid key | **right after F-05** |
-| B-09 | Nestmates can walk through Old Bark | small |
 | B-07 | One frame in twenty takes 16 to 17 ms in the queen's room and the nursery (goal 16.6); it was so before the characters came in, cause unknown | small |
 | B-05 | Code of the nest has had no independent review yet (fighting: done) | medium, in F-08 at the latest |
 
@@ -79,6 +78,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | F-03 Saving, simple main menu, settings; the queen has a solid body; browser tests with real keys | 2026-12-24 |
 | B-06 Growth: brood takes 4 minutes, helpers fetch dropped food; with 10 places 2.5 instead of 1.0 births a minute | 2026-12-24 |
 | F-04 Talking, quests "A Hungry Queen" and "The High View", Old Bark; B-08 trails glow with F | 2026-12-24 |
+| F-05 Digging, quest "Room to Grow", second nursery; B-03 signs and guiding line in the nest | 2026-12-24 |
 
 ## How to use it
 

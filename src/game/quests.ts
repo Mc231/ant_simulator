@@ -6,6 +6,8 @@ export interface QuestRecord {
   quests: Record<QuestId, QuestState>;
   /** Units brought home for M1. */
   m1Units: number;
+  /** Loads of soil of M2 that are dumped; the size of room D follows from them. */
+  loads: number;
   /** Which of the three blades of S2 have been climbed. */
   s2: boolean[];
 }
@@ -15,7 +17,7 @@ const every = <T>(f: (id: QuestId) => T) => Object.fromEntries(QUEST_IDS.map((id
 const trues = (s: readonly boolean[]) => s.filter(Boolean).length;
 
 /** Of a new colony. */
-export const freshQuests = (): QuestRecord => ({ quests: every((id) => (id === 'M1' ? 'open' : 'closed')), m1Units: 0, s2: Array<boolean>(BLADES).fill(false) });
+export const freshQuests = (): QuestRecord => ({ quests: every((id) => (id === 'M1' ? 'open' : 'closed')), m1Units: 0, loads: 0, s2: Array<boolean>(BLADES).fill(false) });
 
 /**
  * Makes quests that fit together (§9.2). Doing it again changes nothing.
@@ -30,10 +32,12 @@ export function repairQuests(d: QuestRecord, table: readonly QuestDef[] = QUESTS
     if (q.main) chain &&= quests[q.id] === 'done';
   }
   // Counts belong to a quest that has begun, and are full once it is over.
-  const units = quests.M1 === 'active' ? d.m1Units : OVER.includes(quests.M1) ? goalOf('M1') : 0, s2 = d.s2.map((b) => (quests.S2 === 'active' ? b : OVER.includes(quests.S2)));
-  if (quests.M1 === 'active' && units >= goalOf('M1')) quests.M1 = 'ready';
+  const full = (id: QuestId, n: number) => (quests[id] === 'active' ? n : OVER.includes(quests[id]) ? goalOf(id) : 0);
+  const m1Units = full('M1', d.m1Units), loads = full('M2', d.loads), s2 = d.s2.map((b) => (quests.S2 === 'active' ? b : OVER.includes(quests.S2)));
+  if (quests.M1 === 'active' && m1Units >= goalOf('M1')) quests.M1 = 'ready';
+  if (quests.M2 === 'active' && loads >= goalOf('M2')) quests.M2 = 'ready';
   if (quests.S2 === 'active' && trues(s2) >= BLADES) quests.S2 = 'ready';
-  return { quests, m1Units: units, s2 };
+  return { quests, m1Units, loads, s2 };
 }
 const goalOf = (id: QuestId) => QUESTS.find((q) => q.id === id)!.goal;
 
@@ -53,11 +57,11 @@ export class Quests {
     const d = repairQuests(from, table);
     this.state = d.quests;
     this.climbed = d.s2;
-    this.counts = every((id) => (id === 'M1' ? d.m1Units : id === 'S2' ? trues(d.s2) : 0));
+    this.counts = every((id) => (id === 'M1' ? d.m1Units : id === 'M2' ? d.loads : id === 'S2' ? trues(d.s2) : 0));
     this.follow();
   }
 
-  get record(): QuestRecord { return { quests: { ...this.state }, m1Units: this.counts.M1, s2: [...this.climbed] }; }
+  get record(): QuestRecord { return { quests: { ...this.state }, m1Units: this.counts.M1, loads: this.counts.M2, s2: [...this.climbed] }; }
   get sideDone(): number { return this.table.filter((q) => !q.main && this.state[q.id] === 'done').length; }
   def(id: QuestId): QuestDef { return this.table.find((q) => q.id === id)!; }
   count(id: QuestId): number { return this.counts[id]; }

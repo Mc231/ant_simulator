@@ -17,6 +17,8 @@ A layer imports only from the layers below it. `npm run lint` checks this.
 - Plain TypeScript without libraries. Vectors are plain `{ x, y, z }` (`vec.ts`), y up, 1 unit = 1 cm.
 - `Session` (`game/session.ts`) is the whole game. Once per step (30 per second) the shell calls `tick(input)`, then reads the state and the `events` of that step.
 - `sim/brood.ts` (queen's laying, young) changes the game; `sim/caretakers.ts` only supplies walkers to draw, but runs in the core with its own `Rng`, so that a port shows the same nest.
+- Digging: `sim/dig.ts` keeps the 12 loads and sets `nest.digStage`. The nest changes its shape during play: ask `nest.half(room)`, never the table. `sim/diggers.ts` says where helpers would be seen; `sim/walkway.ts` holds how anyone walks in the nest for the picture.
+- `game/signs.ts`: scent signs and the guiding line in the nest while F is held; a shell only draws them.
 - `sim/rest.ts` works out where loose food comes to rest, `sim/trail.ts` where the player's scent lands beside obstacles. `Food.loose` holds the place of rest at once; `flying` gives the shell the way there.
 - `game/save.ts`: what is kept of a colony (`SaveData`, `repair`, `snapshot`), the one place it is kept in (`SaveBook`), and when (`Autosave`). `SessionOptions.from` builds a session from it. A new system adds its fields with a default, so that older saves load.
 - Talking and quests: `game/quests.ts` (states) reads the table `quest-data.ts`; `dialogue.ts` chooses lines from `lines.ts` and reports a finished talk to `Quests`; `goals.ts` says where the star stands. `Session` feeds both and gives the rewards. A new quest is a row in the table with its switch `made`.
@@ -65,8 +67,10 @@ Plain DOM and one style sheet, no framework.
 
 - `render/parts.ts`: large meshes (ground, litter, thatch, nest) are cut into parts with a sphere round each, and every pass, shadows included, draws only the parts its camera can see. All draw commands share one buffer. Colours that differ per piece use `pieceIndex`, never `instanceIndex`.
 - `render/nest.ts`: from above ground only what lies in sight of the entrance is drawn of the nest. This is worked out once at load; when the shape of the nest changes near the entrance, it must be worked out again.
+- `render/dug.ts`: room D and half its tunnel exist in 4 stages, all built at load; one is visible. `show()` changes it, and `fromAbove` in `nest.ts` is worked out with the stage shown.
+- `render/guide.ts`: signs and line on the nest walls are part of the pass of `smell.ts` and cost nothing without F.
 - `render/crowd.ts`: all nestmates are a few meshes with one upload per frame, however many limbs they have.
-- `render/loose.ts`: loose food is one mesh per kind, sent only when a piece comes, goes or falls.
+- `render/loose.ts`: loose food, loose soil and the last 40 dumped loads are one mesh per kind, sent only when a piece comes, goes or falls.
 - `render/nest-people.ts`: whoever lives in the nest is posed and drawn only while a free line leads from the camera to them. Anyone new in the nest goes in here, and is drawn once during the first pictures so that nothing is prepared later.
 - `render/stage.ts`: things in the nest are lit by three lights only (sun, head, and one that moves between the entrance and the queen's room by depth). A further one would cost time on every wall; move this one instead. Deep in the nest there is no sun, and the pass for its shadows is left out.
 - `render/smell.ts`: the mist over scent trails is worked out only while F is held. It is part of the pass that finishes the picture, where three.js' own camera nodes (`cameraWorldMatrix`, `cameraProjectionMatrixInverse`) mean the camera of that pass and not the one in the forest: give the matrices as uniforms.

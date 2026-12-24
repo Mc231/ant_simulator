@@ -1,5 +1,6 @@
 import { GROWS } from '../sim/brood';
 import { DT, HALF, LAYOUT, type FoodKind } from '../sim/config';
+import { LOADS } from '../sim/dig';
 import { MOST_LOOSE } from '../sim/food';
 import { COUNT } from '../sim/nestmates';
 import { KINDS, pileOf, PILE } from '../sim/store';
@@ -47,7 +48,7 @@ function questsOf(v: Fields, grown: boolean): QuestRecord {
   const fresh = freshQuests(), states = fields(v.quests), s2 = Array.isArray(v.s2) ? v.s2 : [];
   if (!isObject(v.quests) && grown) return repairQuests({ ...fresh, quests: { ...fresh.quests, M1: 'done' } });
   const quests = Object.fromEntries(QUEST_IDS.map((id) => [id, QUEST_STATES.includes(states[id] as QuestState) ? states[id] : fresh.quests[id]])) as QuestRecord['quests'];
-  return repairQuests({ quests, m1Units: whole(v.m1Units, 0, 5, 0), s2: Array.from({ length: BLADES }, (_, i) => s2[i] === true) });
+  return repairQuests({ quests, m1Units: whole(v.m1Units, 0, 5, 0), loads: whole(v.loads, 0, LOADS, 0), s2: Array.from({ length: BLADES }, (_, i) => s2[i] === true) });
 }
 
 /** Makes valid data of whatever was read. @returns null if nothing can be made of it */
@@ -80,8 +81,8 @@ export function repair(v: unknown): SaveData | null {
 /** What is to be kept of a running game. */
 export function snapshot(run: Session): SaveData {
   const { store, colony, brood, enemy } = run;
-  // What is being carried would be gone after loading: it is kept as if it lay there.
-  const carried = [...colony.ants.map((a) => ({ kind: a.carrying, x: a.x, y: HIGH, z: a.z })), { kind: run.mandibles.carrying, ...run.body.position }].filter((l) => l.kind);
+  // What is being carried would be gone after loading: it is kept as if it lay there. Soil is in the wall of room D again.
+  const carried = [...colony.ants.map((a) => ({ kind: a.carrying, x: a.x, y: HIGH, z: a.z })), { kind: run.mandibles.carrying, ...run.body.position }].filter((l) => l.kind && l.kind !== 'soil');
   return repair({
     ...run.quests.record,
     seed: run.seed, playS: run.seconds, gapS: run.gap * DT, longestGapS: run.longestGap * DT,

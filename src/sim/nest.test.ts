@@ -10,9 +10,9 @@ describe('the shape of the nest', () => {
     for (const t of nest.tunnels) t.points.forEach((p, i) => { expect(nest.distance(p)).toBeLessThanOrEqual(-t.radius[i] + 0.06); expect(t.radius[i]).toBeGreaterThanOrEqual(0.65); expect(t.radius[i]).toBeLessThanOrEqual(0.8); });
     expect(nest.distance(vec(0, -10, 0))).toBeGreaterThan(1); expect(nest.at('S').y).toBe(-9);
   });
-  it('keeps 0.8 of soil between parts that do not meet, and 2 above all but the entrance', () => {
-    const parts = [...nest.tunnels.map((t) => ({ ends: [t.from, t.to], balls: t.points.map((p, i) => ({ p, r: t.radius[i] })) })), ...NODE_IDS.filter((n) => NODES[n].half).map((n) => {
-      const h = NODES[n].half!;
+  it.each([0, 1, 2, 3])('keeps 0.8 of soil between parts that do not meet, and 2 above all but the entrance, at stage %i', (stage) => {
+    const nest = new Nest(2); nest.digStage = stage; const parts = [...nest.tunnels.map((t) => ({ ends: [t.from, t.to], balls: t.points.map((p, i) => ({ p, r: t.radius[i] })) })), ...NODE_IDS.filter((n) => NODES[n].half).map((n) => {
+      const h = nest.half(n)!;
       return { ends: [n], balls: Array.from({ length: 300 }, (_, i) => { const y = 1 - (2 * i + 1) / 300, a = i * 2.39996, q = Math.sqrt(1 - y * y); return { p: add(nest.at(n), vec(h.x * q * Math.cos(a), h.y * y, h.z * q * Math.sin(a))), r: 0 }; }) };
     })];
     parts.forEach((a, i) => {
@@ -42,6 +42,8 @@ describe('finding the way', () => {
     for (let i = 1; i < p.length; i++) { expect(len(sub(p[i], p[i - 1]))).toBeLessThan(1.5); expect(nest.distance(p[i])).toBeLessThan(-0.5); }
     const t = nest.tunnels[8]; expect(t.from + t.to).toBe('SQ'); expect(nest.path(t.points[2], 'S').length).toBe(3); expect(nest.path(t.points[14], 'Q').length).toBe(3); expect(nest.path(nest.at('G'), 'G').length).toBe(1);
   });
+  it('leaves a room by its own tunnels, not by one behind the wall', () => { const n = new Nest(0); for (const stage of [0, 3]) { n.digStage = stage; const h = n.half('D')!; for (let a = 0; a < 6; a++) { const p = add(n.at('D'), vec(h.x * 0.9 * Math.cos(a), 0, h.z * 0.9 * Math.sin(a))); expect(n.route('D', 'E')[1]).toBe('G'); expect(len(sub(n.path(p, 'E')[0], n.at('D')))).toBeLessThan(4); } } });
+  it('knows the nearest room', () => { expect(nest.nearest(add(nest.at('D'), vec(1, 0, 1)))).toBe('D'); expect(nest.nearest(vec(0, 9, 0))).toBe('E'); });
   it('knows the store', () => { expect(nest.inStore(add(nest.at('S'), vec(2.4, 0, 0)))).toBe(true); expect(nest.inStore(add(nest.at('S'), vec(2.6, 0, 0)))).toBe(false); });
 });
 

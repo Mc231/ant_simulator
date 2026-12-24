@@ -40,7 +40,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
   const scene = new THREE.Scene(), world = await createWorld();
   scene.add(world.group, world.below);
   scene.updateMatrixWorld(true);
-  const ground = createClimbWorld(world.terrain, world.solids, HALF + 2, mound, world.stems, world.nest), smell = createSmell(ground.terrain);
+  const ground = createClimbWorld(world.terrain, world.solids, HALF + 2, mound, world.stems, world.nest), smell = createSmell(ground.terrain, world.nest, () => run);
   const [stage, ant] = await Promise.all([createStage(params, scene, FOV.first, undefined, smell), createAnt(world.terrain)]);
   scene.add(ant.root);
 
@@ -67,8 +67,8 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
 
   const now = (): Frame => ({ position: walk.position, up: walk.up, heading: walk.heading, going: walk.going, speed: walk.speed, grip: walk.grip });
   let last = now(), next = last;
-  const gait = new Gait(ant.home, next, (at, f) => (walk.stem ? walk.foothold(walk.stem, at) : ground.plant(at, f))), loose = createLoose();
-  const pieces = { fruit: carried('fruit'), seed: carried('seed'), meat: carried('meat') };
+  const gait = new Gait(ant.home, next, (at, f) => (walk.stem ? walk.foothold(walk.stem, at) : ground.plant(at, f))), loose = createLoose(() => run);
+  const pieces = { fruit: carried('fruit'), seed: carried('seed'), meat: carried('meat'), soil: carried('soil') };
   stage.lit(world.below, ant.root, loose.group, ...Object.values(pieces));
   scene.add(loose.group);
 
@@ -135,7 +135,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     if (frames % 6 === 0) {
       world.showFood(run.food.sources);
       world.showStore(run.store.shown);
-      hud.read(run, walk, lurks(), hint.showing);
+      hud.read(run, walk, lurks(), hint.showing, nose > 0.5);
       // The first page always shows the best light of the day.
       const d = daylight(playing || shell.state === 'paused' ? run.seconds : 0);
       stage.daylight(d.elevation, d.kelvin, d.progress);
@@ -144,7 +144,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     const a = clock.alpha, mix = (p: Vec3, q: Vec3) => norm(lerp(p, q, a));
     const frame: Frame = { position: lerp(last.position, next.position, a), up: mix(last.up, next.up), heading: mix(last.heading, next.heading), going: next.going, speed: run.dying ? 0 : next.speed, grip: next.grip };
     gait.update(dt, frame, walk.falling);
-    ant.drive({ time: lived, frame, feet: gait.feet, feel: feelTarget(add(frame.position, frame.up, 0), run.food.sources), bite: run.mandibles.prompt === 'biting' || run.combat.biting });
+    ant.drive({ time: lived, frame, feet: gait.feet, feel: feelTarget(add(frame.position, frame.up, 0), run.food.sources), bite: run.mandibles.progress > 0 || run.combat.biting });
     spray.draw(dt);
     hud.draw(dt, lived, run.enemy.attached !== null || run.dying > 0, first, still);
     view.drive(dt, steers ? controls.steer : 0, run.sprints, frame.position, frame.up, ground, still, steers && controls.ahead > 0 && Math.hypot(frame.position.x, frame.position.z) < 18 ? world.nest.along(frame.position) : null);
@@ -154,7 +154,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     const title = shell.state === 'title' || (shell.state === 'loading' && !direct), from = title ? overNest(ground, timer.getElapsed(), still) : playing ? view : sway(view, timer.getElapsed(), still), at = title ? from.position : frame.position;
     sisters.draw(dt, a, at, lived);
     ticks.draw(dt, a, lived, at, frame);
-    loose.draw(run.food.loose, a);
+    loose.draw(a);
     const depth = ground.terrain(at.x, at.z) - at.y, away = Math.hypot(at.x, at.y - world.nest.y0, at.z), inside = run.inside && !title;
     if (playing) map.update(dt, view.direction(0, 1, frame.up), frame.up);
     // The eyes take 1.5 s to get used to the dark or the light.
@@ -162,12 +162,12 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     dark = title || wasTitle ? goal : dark + Math.max(-dt / 1.5, Math.min(dt / 1.5, goal - dark));
     stage.underground(dark, subject.copy(from.position as THREE.Vector3).addScaledVector(from.up as THREE.Vector3, 0.32).addScaledVector(view.forward as THREE.Vector3, -0.25), chamber.share(from.position));
     world.group.visible = !inside || away < 6; world.below.visible = inside || away < 12; sisters.group.visible = ticks.group.visible = world.group.visible;
-    people.draw(dt, a, lived, from.position, world.below.visible);
+    people.draw(dt, a, lived, from.position, world.below.visible, still);
     chapter.draw(dt, lived, from.position, inside, title, still);
     world.update(at.x, at.z, title !== wasTitle);
     wasTitle = title;
     world.look(from.position);
-    smell.update(passed, nose, run.scent.cells, still);
+    smell.update(passed, nose, run.scent.cells, still, inside);
     stage.camera.position.copy(from.position as THREE.Vector3);
     stage.camera.up.copy(from.up as THREE.Vector3);
     stage.camera.lookAt(from.target.x, from.target.y, from.target.z);

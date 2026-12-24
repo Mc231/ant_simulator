@@ -2,7 +2,8 @@ import { FOOD_NAMES, starAt, starOf, wayOf } from '../game/goals';
 import { level, MapView, RANGE, ROOMS, toRim } from '../game/minimap';
 import type { Session } from '../game/session';
 import { HALF, LAYOUT, NEST_RADIUS, type FoodKind, type Vec2 } from '../sim/config';
-import { NODES, type Nest } from '../sim/nest';
+import { NODE_IDS, type Nest } from '../sim/nest';
+import { isOut } from '../sim/nestmates';
 import type { Vec3 } from '../sim/vec';
 
 const SIZE = 250, R = 112, RIM = 0.9;
@@ -49,8 +50,9 @@ export function createMinimap(game: () => Session, nest: Nest, parent: HTMLEleme
       // Deep tunnels first, so that the upper ones cross over them.
       const shade = (y: number, a = 1) => { const t = Math.max(0, Math.min(1, (y - nest.y0 + 21) / 21)); return `rgba(${90 + 95 * t},${66 + 75 * t},${44 + 55 * t},${a})`; };
       for (const t of [...nest.tunnels].sort((a, b) => a.middle.y - b.middle.y)) { line(t.points, '#120c07', 13); line(t.points, shade(t.middle.y), 9); }
-      for (const [id, n] of Object.entries(NODES)) if (n.half) {
-        const c = nest.at(id as keyof typeof NODES), h = n.half;
+      for (const id of NODE_IDS) {
+        const c = nest.at(id), h = nest.half(id);
+        if (!h) continue;
         g.beginPath();
         for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2, m = at({ x: c.x + h.x * Math.cos(a), z: c.z + h.z * Math.sin(a) }); g.lineTo(m.x, m.y); }
         g.closePath(); g.fillStyle = shade(c.y); g.fill();
@@ -63,7 +65,7 @@ export function createMinimap(game: () => Session, nest: Nest, parent: HTMLEleme
       const home = at({ x: 0, z: 0 });
       disc(home.x, home.y, (NEST_RADIUS / range) * R, 'rgba(150,104,58,.9)');
       g.setLineDash([1, 8]); line(way.points, WAY, 3.5); g.setLineDash([]);
-      for (const a of run.colony.ants) if (a.state !== 'idle' && a.state !== 'resting' && a.state !== 'dead' && a.state !== 'unborn') { const m = at(a); disc(m.x, m.y, 2, a.carrying ? FOOD[a.carrying] : '#d98a5c'); }
+      for (const a of run.colony.ants) if (isOut(a.state)) { const m = at(a); disc(m.x, m.y, 2, a.carrying ? FOOD[a.carrying] : '#d98a5c'); }
       for (const l of run.food.loose) if (!l.inside) { const m = at(l); disc(m.x, m.y, 2.5, FOOD[l.kind]); }
       // Ticks are small red crosses; one on the player's back needs no mark.
       for (const t of run.enemy.all) if (t.open) { const m = at(t.position); g.beginPath(); for (const s of [-1, 1]) { g.moveTo(m.x - 4, m.y - 4 * s); g.lineTo(m.x + 4, m.y + 4 * s); } g.lineWidth = 5; g.strokeStyle = 'rgba(8,8,5,.8)'; g.stroke(); g.lineWidth = 2.5; g.strokeStyle = '#ff5a43'; g.stroke(); }

@@ -5,8 +5,12 @@ import type { Rng } from './rng';
 import type { Tick } from './tick';
 import { ScentLayer, TRAIL_THRESHOLD, type ScentField } from './scent';
 
-export const STATES = ['idle', 'searching', 'following', 'lost', 'biting', 'fetching', 'returning', 'resting', 'helping', 'dead', 'unborn'] as const;
+export const STATES = ['idle', 'searching', 'following', 'lost', 'biting', 'fetching', 'returning', 'resting', 'helping', 'digging', 'dead', 'unborn'] as const;
 export type State = (typeof STATES)[number];
+/** Not to be met above ground. */
+const INDOORS: readonly string[] = ['idle', 'resting', 'digging', 'dead', 'unborn'];
+/** Whether an ant in this state is alive and above ground. */
+export const isOut = (state: string): boolean => !INDOORS.includes(state);
 
 export interface Nestmate extends Vec2 {
   state: State;
@@ -25,7 +29,11 @@ export interface Nestmate extends Vec2 {
   body: boolean;
   /** Has just bitten, for the picture. */
   struck: number;
+  /** While `digging`: which of the places at the wall it has. */
+  place: number;
 }
+/** Where helpers take soil from. */
+export interface Site { take(): boolean; back(): void; finish(): void }
 
 /** Places for nestmates. Those without a living ant or a body are `unborn` and exist for no rule. */
 export const COUNT = 60;
@@ -43,10 +51,12 @@ const NOTICE = 4, TAKE = 0.5, GIVE_UP = secs(6);
 export const BODY = secs(20);
 /** Helpers: how many, how far they hear, and how they fight. */
 const CALLED = 6, AT_LEAST = 3, HEARS = 25, HELP_SPEED = 6, HELP = secs(20), WAIT = secs(3), AROUND = 6, CLOSE = 0.6, STAND = 1, HELP_BITE = secs(1), HELP_DAMAGE = 4;
+/** Helpers in the nest: how many dig at a time, and how many ticks a load takes each, with the way out and back. */
+export const DIG_CREW = 4, LOAD = secs(20);
 const CALLABLE: readonly State[] = ['searching', 'following', 'lost', 'fetching', 'returning'];
 
 const lives = (a: Nestmate) => a.state !== 'dead' && a.state !== 'unborn';
-const fresh = (state: State): Nestmate => ({ state, x: 0, z: 0, heading: 0, carrying: null, time: 0, noScent: 0, source: null, piece: null, layer: new ScentLayer(0.15), health: FULL, body: false, struck: 0 });
+const fresh = (state: State): Nestmate => ({ state, x: 0, z: 0, heading: 0, carrying: null, time: 0, noScent: 0, source: null, piece: null, layer: new ScentLayer(0.15), health: FULL, body: false, struck: 0, place: 0 });
 const wrap = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
 export class Colony {
@@ -58,6 +68,8 @@ export class Colony {
   delivered: FoodKind[] = [];
   /** Who the helpers fight. */
   enemies: readonly Tick[] = [];
+  /** Where there is something to dig. */
+  site: Site | null = null;
   private alarmAt: Vec2 = { x: 0, z: 0 };
   private alarmTime = 0;
   private clock = 0;
@@ -86,6 +98,7 @@ export class Colony {
     const near = this.ants.filter(lives).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0];
     const a = this.ants.find((b) => b.state === 'idle') ?? this.ants.find((b) => b.state === 'resting') ?? near;
     if (!a) return false;
+    this.leave(a);
     if (a.carrying) this.food.drop({ x: a.x, y: this.heightAt(a.x, a.z), z: a.z }, a.carrying);
     Object.assign(a, fresh('unborn'));
     return true;
@@ -99,9 +112,10 @@ export class Colony {
     const far = (a: Vec2) => Math.hypot(a.x - p.x, a.z - p.z);
     const called = this.ants.filter((a) => CALLABLE.includes(a.state) && !a.carrying && far(a) <= HEARS).sort((a, b) => far(a) - far(b)).slice(0, CALLED);
     const way = Math.atan2(p.z, p.x);
-    for (const a of this.ants) {
+    // Those who dig leave their work only if nobody else is free.
+    for (const state of ['idle', 'digging']) for (const a of this.ants) {
       if (called.length >= AT_LEAST) break;
-      if (a.state !== 'idle') continue;
+      if (a.state !== state) continue;
       a.heading = way + (called.length - 1) * 0.35;
       a.x = Math.cos(a.heading) * NEST_RADIUS; a.z = Math.sin(a.heading) * NEST_RADIUS;
       called.push(a);
@@ -110,19 +124,37 @@ export class Colony {
     return called.length;
   }
 
+  /** Calls idle nestmates to dig, until four are at work. Each takes a load at once. @returns how many come */
+  dig(): number {
+    let came = 0;
+    for (let place = 0; place < DIG_CREW; place++) {
+      if (this.ants.some((a) => a.state === 'digging' && a.place === place)) continue;
+      const a = this.ants.find((b) => b.state === 'idle');
+      if (!a || !this.site?.take()) break;
+      Object.assign(a, { x: 0, z: 0, place });
+      this.enter(a, 'digging');
+      came++;
+    }
+    return came;
+  }
+  get diggers(): number { return this.ants.filter((a) => a.state === 'digging').length; }
+
   step(): void {
     this.delivered = [];
     this.alarmTime++;
     for (const a of this.ants) if (a.health <= 0 && lives(a)) {
       if (a.carrying) this.food.drop({ x: a.x, y: this.heightAt(a.x, a.z), z: a.z }, a.carrying);
-      a.carrying = null; a.body = true; this.losses++;
+      a.carrying = null; a.body = a.state !== 'digging'; this.losses++;
       this.enter(a, 'dead');
     }
     for (const a of this.ants) { a.time++; this[a.state](a); }
     if (++this.clock % RECRUIT === 0) this.recruit();
   }
 
-  private enter(a: Nestmate, state: State): void { a.state = state; a.time = 0; a.noScent = 0; }
+  /** Whoever stops digging in the middle leaves its load in the wall. */
+  private leave(a: Nestmate): void { if (a.state === 'digging') this.site?.back(); }
+
+  private enter(a: Nestmate, state: State): void { this.leave(a); a.state = state; a.time = 0; a.noScent = 0; }
 
   private recruit(): void {
     const ant = this.ants.find((a) => a.state === 'idle');
@@ -268,6 +300,13 @@ export class Colony {
     foe.bitten({ x: a.x, y: foe.position.y, z: a.z }, HELP_DAMAGE, true);
   }
 
+  /** Carries one load after the other out of the nest, as long as there are any. */
+  protected digging(a: Nestmate): void {
+    if (a.time < LOAD) return;
+    this.site!.finish();
+    if (this.site!.take()) a.time = 0; else a.state = 'idle';
+  }
+
   protected resting(a: Nestmate): void { if (a.time >= REST) this.enter(a, 'idle'); }
 
   private turnTo(a: Nestmate, d: Vec2, times = 1): void {
@@ -279,7 +318,7 @@ export class Colony {
     const step = speed * DT;
     // Lean away from the nearest ant in front.
     for (const b of this.ants) {
-      if (b === a || b.state === 'idle' || b.state === 'resting' || !lives(b)) continue;
+      if (b === a || !isOut(b.state)) continue;
       const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
       if (d >= PERSONAL) continue;
       const side = wrap(Math.atan2(dz, dx) - a.heading);

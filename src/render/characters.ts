@@ -11,6 +11,7 @@ import type { Surface } from './ground';
 import { micro } from './micro';
 import { rng } from './noise';
 import { simplified } from './scenery';
+import { carried } from './sets';
 import { reliefNormal, type N } from './tsl-util';
 
 // The root of every character is its body centre, at the height the rules give it; it looks along its own -Z, +Y is up.
@@ -244,7 +245,7 @@ export async function createNurse(plant?: Plant): Promise<Nurse> {
 /** A body on any surface: centre, where the head points, and away from the surface. */
 export interface Pose { position: Vec3; heading: Vec3; up: Vec3 }
 /** Where an ant was one step of the rules ago and where it is now, and how fast it walks (units per second). */
-export interface CaretakerWalk { from: Pose; to: Pose; speed: number }
+export interface CaretakerWalk { from: Pose; to: Pose; speed: number; /** Bites at the wall; has soil in its mandibles. */ digs?: boolean; loaded?: boolean }
 
 export interface Caretakers {
   group: THREE.Group;
@@ -254,6 +255,8 @@ export interface Caretakers {
 
 /** Triangles per ant when near and when far; and how far away they are drawn at all. A tunnel bends long before that. */
 const DETAIL = [42000, 7000], NEAR = 5, FAR = 25;
+/** Where an ant holds something, seen from its head. */
+const GRIP = new THREE.Matrix4().compose(new THREE.Vector3(0, -0.32, -2.55), new THREE.Quaternion(), new THREE.Vector3(10, 10, 10));
 
 /** Workers of the nest, drawn like the nestmates above ground but on floors, walls and ceilings alike. */
 export async function createCaretakers(count: number, plant: Plant): Promise<Caretakers> {
@@ -262,22 +265,27 @@ export async function createCaretakers(count: number, plant: Plant): Promise<Car
     material: m.material as THREE.NodeMaterial,
     shapes: DETAIL.map((budget, level) => { const want = Math.max(level ? 60 : 200, Math.round((triangles(m) / sum) * budget)); return triangles(m) > want ? simplified(m.geometry, want) : m.geometry; }),
   })), count);
-  group.add(...crowd.meshes);
+  const clod = carried('soil'), loads = new THREE.InstancedMesh(simplified(clod.geometry, 500), clod.material, count), head = puppet.root.getObjectByName('head')!, held = new THREE.Matrix4();
+  loads.frustumCulled = false; loads.count = 0;
+  group.add(...crowd.meshes, loads);
   const gaits: Gait[] = [];
   const draw = (dt: number, alpha: number, eye: Vec3, time: number, walkers: readonly CaretakerWalk[], seen?: readonly boolean[]) => {
     crowd.begin();
-    walkers.slice(0, count).forEach(({ from, to, speed }, i) => {
+    loads.count = 0;
+    walkers.slice(0, count).forEach(({ from, to, speed, digs, loaded }, i) => {
       if (seen && !seen[i]) return;
       const position = lerp(from.position, to.position, alpha), far = len(sub(position, eye));
       if (far > FAR) return;
       const frame: Frame = { position, up: norm(lerp(from.up, to.up, alpha)), heading: norm(lerp(from.heading, to.heading, alpha)), speed };
       const gait = gaits[i] ??= new Gait(puppet.home, frame, plant);
       gait.update(dt, frame);
-      puppet.drive({ time: time + i * 1.7, frame, feet: gait.feet });
+      puppet.drive({ time: time + i * 1.7, frame, feet: gait.feet, bite: digs });
       puppet.root.updateMatrixWorld(true);
+      if (loaded) loads.setMatrixAt(loads.count++, held.multiplyMatrices(head.matrixWorld, GRIP));
       crowd.show(i, far < NEAR ? 0 : 1, (l) => used[l].matrixWorld);
     });
     crowd.end();
+    if (loads.count) loads.instanceMatrix.needsUpdate = true;
   };
   return { group, draw };
 }

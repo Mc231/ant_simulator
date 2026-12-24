@@ -4,11 +4,11 @@ import { expect, test as base, type Page } from '@playwright/test';
 interface Hook {
   run: {
     ticks: number; ants: number; ended: boolean; seed: number; playerDeliveries: number;
-    colony: { giveUp(): boolean }; brood: { young: object[]; layFree(n: number, ants: number): number }; health: { value: number }; store: { total: number; add(k: string): void };
+    inside: boolean; colony: { giveUp(): boolean; diggers: number }; digging: { wall: number; dumped: number; loose: object[] }; brood: { young: object[]; layFree(n: number, ants: number): number }; health: { value: number }; store: { total: number; add(k: string): void };
     body: { position: { x: number; y: number; z: number }; place(p: object): void }; mandibles: { carrying: string | null }; food: { loose: { kind: string; x: number; z: number }[] };
     quests: { state: Record<string, string>; count(id: string): number }; dialogue: { people: { who: string; at: { x: number; y: number; z: number } }[] };
   };
-  world: { nest: { at(n: string): object; floor(n: string, x: number, z: number): { x: number; y: number; z: number } } };
+  world: { nest: { digStage: number; mouths(n: string): { x: number; y: number; z: number }[][]; at(n: string): object; floor(n: string, x: number, z: number): { x: number; y: number; z: number } } };
   walk: { place(p: object, heading: object): void };
   view: { auto: boolean; pitch: number; forward: object };
   shell: { state: string };
@@ -27,6 +27,8 @@ export class Game {
     await this.page.goto(`/?${SMALL}${query}`);
     await expect(this.page.getByTestId('loading')).toHaveCount(0, { timeout: 40_000 });
   }
+  /** Puts a saved colony there before the page opens. */
+  async keep(data: object): Promise<void> { const text = JSON.stringify({ version: 1, data }); await this.page.addInitScript((t) => { if (!localStorage.getItem('ant.save')) localStorage.setItem('ant.save', t); }, text); }
   id(name: string) { return this.page.getByTestId(name); }
   async press(...keys: string[]): Promise<void> { for (const k of keys) await this.page.keyboard.press(k); }
   async focused(name: string): Promise<void> { await expect(this.id(name)).toBeFocused(); }
@@ -35,7 +37,7 @@ export class Game {
   /** Lets the rules run on for so many ticks. */
   async run(ticks: number): Promise<void> { const from = await this.ask((a) => a.run.ticks); await expect.poll(() => this.ask((a) => a.run.ticks)).toBeGreaterThanOrEqual(from + ticks); }
   kept(key: string): Promise<string | null> { return this.page.evaluate((k) => localStorage.getItem(k), key); }
-  async colony(): Promise<{ seed: number; playS: number; nestmates: number; store: Record<string, number>; counters: Record<string, number>; brood: object[]; quests: Record<string, string>; m1Units: number }> { return JSON.parse((await this.kept('ant.save'))!).data; }
+  async colony(): Promise<{ seed: number; playS: number; nestmates: number; store: Record<string, number>; counters: Record<string, number>; brood: object[]; quests: Record<string, string>; m1Units: number; loads: number }> { return JSON.parse((await this.kept('ant.save'))!).data; }
 }
 
 export const test = base.extend<{ game: Game }>({

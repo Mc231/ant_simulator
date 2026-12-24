@@ -104,6 +104,16 @@ Added 2026-12-24 ([decision 11](../decisions.md)). Replaces "`Q` drops the piece
   reserves its load when it starts and dumps it at the end of its 20 s. If it dies, is taken over by the player or is called to an alarm, its load is in the wall again. Diggers that find no load left become idle. A dying player drops its load loose. Loose soil has a list of its own: the limit of 40 loose food pieces does not touch it.
   In one tick the player takes first, then helpers by index. The stage follows the dumped loads.
 
+### 4.1 As built (slice 4)
+
+- **Where:** `sim/dig.ts` keeps the 12 loads and sets `nest.digStage`; `sim/food.ts` holds the act of digging (`Mandibles.did`, `DIG_SECONDS`); `sim/nestmates.ts` has the state `digging`; `Session` joins them. `nest.half(room)` gives the present half axes; nothing else may read the size of a room from the table.
+- **Star with soil:** inside to the entrance, above ground to a "Soil heap" at (6.6, 0.9), because the entrance itself is too near to count. With no load left in the wall it leads to loose soil. Without soil: "Dig here" in room D, which the map calls "New room".
+- **Soil above ground nearer than 5** lies there and says so; `Q` further away counts it.
+- **Helpers** are shown walking in, digging and carrying out while the player could see them (`sim/diggers.ts`). That is a picture only: the rules count the 20 s. An alarm takes diggers only when the idle ones are not enough.
+- **`R`** says "They come to dig", "Nobody is free to help" or "They are digging already"; the last two start no wait of 15 s.
+- **After M2** the brood uses places 4 to 9 and the caretakers walk to D.
+- **Measured** (`growth-chapter.long.test.ts`, walking only, seed of the test): M2 alone 212 s, with helpers 102 to 119 s. The longest gap without progress is 212 to 216 s with helpers but **307 s alone**, above the 300 s of §1: during M2 the player brings no meat, and an egg takes 240 s. No number was changed; the test holds the gap below 310 until this is decided.
+
 ## 5. Talking and quests
 
 - **Where they are:** characters stand on the floor below the point given, body centre at their own standing height (Orsa 0.5, others 0.155). Only Orsa blocks (decided 2026-12-24, since one looked into her hollow body): the player's centre stays out of a capsule along her body, from 1.6 behind to 1.3 in front of her centre, radius 0.7, and slides along it. The others do not block. Distances are to that centre.
@@ -136,7 +146,7 @@ Added 2026-12-24 ([decision 11](../decisions.md)). Replaces "`Q` drops the piece
 
 - **Where:** `game/lines.ts` (every line, compared with the story file by a test), `quest-data.ts` (table), `quests.ts` (states, counts, repair, tracking), `people.ts` (who stands where), `dialogue.ts`, `goals.ts` (star and way), `sim/lookouts.ts` (blades of S2). `render/quest-world.ts` draws Old Bark, the amber drops and the ripe blades; `ui/talk.ts` box, call-outs, quest line and hint.
 - **Not offered before it can be finished:** each quest has a switch `made` in `quest-data.ts`, true for M1 and S2 only. An unmade quest stays `closed`, also in a save; once `made` is true, `repairQuests` opens it in old colonies by itself.
-- **After M1, until M2 is made,** Tilly says `tilly.idle`, Orsa `orsa.idle`, and Old Bark offers S2. `m1.done.2` already sends the player to Tilly.
+- **After M2, until M3 is made,** Tilly says `tilly.idle`, Orsa `orsa.idle`, and Old Bark offers S2.
 - **A save without `quests`** comes from a time when the queen laid from the start. If it shows young, a birth or 5 deliveries, M1 counts as `done` and she goes on laying; otherwise M1 is `open`. No reward is given again.
 - **Order of `E`:** a press that goes to a talk does nothing else until the key is let go. "Hurt" means by an enemy; hunger does not close the box. A short tap between two steps counts.
 - **In the nest** the dotted way leads to the star. If the star is above ground, it leads first to the store for whoever carries food or is hungry, then out. If star and player are on different sides of the ground, the star stands at the entrance.
@@ -249,7 +259,7 @@ After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, a
 ### 9.4 As built (slice 2)
 
 **Save (`game/save.ts`)**
-- In it now: `seed`, `playS`, `gapS`, `longestGapS`, `store`, `nestmates`, `brood`, `eggTimer`, `energy`, `health`, `sources`, `counters`. Since slice 3 also `quests`, `m1Units`, `s2` (see 5.1). **Not yet:** `loads`, `s1Step`, `s1TickDead`, `end`, `counters.chapterSeen`, and their repair rules. Each slice adds its fields to `SaveData`, `repair` and `snapshot` with the defaults of §9.2; the version stays 1, and saves written now load. Until M2 exists the brood is cut to 4 places. `loose` was added on 2026-12-24 (§3.1).
+- In it now: `seed`, `playS`, `gapS`, `longestGapS`, `store`, `nestmates`, `brood`, `eggTimer`, `energy`, `health`, `sources`, `counters`. Since slice 3 also `quests`, `m1Units`, `s2` (see 5.1), since slice 4 `loads` (only the dumped ones; the others are in the wall again after loading). **Not yet:** `s1Step`, `s1TickDead`, `end`, `counters.chapterSeen`, and their repair rules. Each slice adds its fields to `SaveData`, `repair` and `snapshot` with the defaults of §9.2; the version stays 1, and saves written now load. Until M2 is `done` the brood is cut to 4 places. `loose` was added on 2026-12-24 (§3.1).
 - `eggTimer` is one number for two clocks: while the safety net is needed the time it has waited, otherwise the time since the last paid egg. Ages of the young are whole seconds, so a reload takes less than a second from each.
 - `counters.deaths` counts nestmates and ants of the player. `longestGapS` is at least `gapS`. A source that has food has `empty` 0. The random numbers go on from `seed` + `playS` in ticks, + 1 for the ticks, + 2 for the caretakers.
 - `Store`: while more than 60 units are there, a gap on the pile is filled with fruit, then seed, then meat, no longer in the order in which they came in. Otherwise nothing changed.

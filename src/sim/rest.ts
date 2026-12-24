@@ -19,8 +19,8 @@ const DEEP = 0.5, SHAFT = 1, STEP = 0.05;
 const spiral = (p: Vec3, k: number): Vec3 => { const r = 0.35 * Math.sqrt(k), a = k * 2.39996; return vec(p.x + r * Math.cos(a), p.y, p.z + r * Math.sin(a)); };
 const apart = (p: Vec3, lying: readonly Vec3[]) => lying.every((l) => Math.hypot(l.x - p.x, l.y - p.y, l.z - p.z) >= APART);
 
-/** Where a piece of food that is let go comes to rest. One that lies already stays where it is. @param lying pieces it must not lie in */
-export function restingPlace(p: Vec3, floors: Floors, lying: readonly Vec3[]): Rest {
+/** Where a piece of food that is let go comes to rest. One that lies already stays where it is. @param lying pieces it must not lie in @param zone walking distance that it keeps from the nest */
+export function restingPlace(p: Vec3, floors: Floors, lying: readonly Vec3[], zone = ZONE): Rest {
   const { home, soil, nest } = floors;
   if (nest && soil(p.x, p.z) - p.y > DEEP) return { at: inNest(p, nest, lying), inside: true };
   const start = vec(Math.min(EDGE, Math.max(-EDGE, p.x)), 0, Math.min(EDGE, Math.max(-EDGE, p.z)));
@@ -28,7 +28,7 @@ export function restingPlace(p: Vec3, floors: Floors, lying: readonly Vec3[]): R
   for (let k = 0; k < TRIES; k++) {
     const c = spiral(start, k), d = home.at(c.x, c.z), away = Math.hypot(c.x - start.x, c.z - start.z);
     if (away >= least) break;
-    if (Math.max(Math.abs(c.x), Math.abs(c.z)) > EDGE || d < ZONE || d === Infinity || home.isTight(c.x, c.z)) continue;
+    if (Math.max(Math.abs(c.x), Math.abs(c.z)) > EDGE || d < zone || d === Infinity || home.isTight(c.x, c.z)) continue;
     c.y = soil(c.x, c.z) + LIES;
     if (!apart(c, lying)) continue;
     // Straight below is best, whatever lies on the way home.
