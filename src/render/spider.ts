@@ -26,6 +26,8 @@ export interface Spider {
   draw(dt: number, pose: SpiderPose): void;
   /** It flinches away from this place in the world. */
   hit(at: Vec3): void;
+  /** Where jaws take hold of a leg, numbered as in the rules: round it to the right, beginning in front. */
+  grip(leg: number): Vec3;
   /** For tests and measurements: where the tips of the feet are drawn, whether each stands, and how much is drawn. */
   feet(): { at: THREE.Vector3; stands: boolean }[];
   triangles(): { skin: number; hair: number };
@@ -289,7 +291,13 @@ export async function createSpider(plant: Plant, soil: (x: number, z: number) =>
     v.set(before.x - at.x, 0, before.z - at.z).normalize();
     knocked.addScaledVector(v, 5.0); knocked.y -= 1.6;
   };
-  return { root, draw, hit, triangles: coat.triangles, feet: () => Array.from({ length: 8 }, (_, i) => ({ at: new THREE.Vector3(0, 0, -coat.legs[i >> 1][4]).applyMatrix4(coat.part(`foot${i >> 1}${i & 1 ? 'R' : 'L'}`)), stands: steps.stands(i) && free[i] < 0.01 && now.curl < 0.01 })) };
+  const held = new THREE.Vector3();
+  const grip: Spider['grip'] = (i) => {
+    const right = i < 4, row = right ? i : 7 - i;
+    held.set(0, 0, -0.2 * coat.legs[row][4]).applyMatrix4(coat.part(`foot${row}${right ? 'R' : 'L'}`));
+    return { x: held.x, y: held.y, z: held.z };
+  };
+  return { root, draw, hit, grip, triangles: coat.triangles, feet: () => Array.from({ length: 8 }, (_, i) => ({ at: new THREE.Vector3(0, 0, -coat.legs[i >> 1][4]).applyMatrix4(coat.part(`foot${i >> 1}${i & 1 ? 'R' : 'L'}`)), stands: steps.stands(i) && free[i] < 0.01 && now.curl < 0.01 })) };
 }
 
 export interface LandingShadow {

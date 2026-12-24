@@ -234,7 +234,7 @@ export class Session {
     if (this.brood.second) this.caretakers.open('D');
     if (this.quests.has('helpers')) this.colony.called = MORE_HELPERS;
     this.colony.solid = solid;
-    this.body.avoid?.(o.nest ? [queenBody(o.nest), ...solid] : solid);
+    this.body.avoid?.([...(o.nest ? [queenBody(o.nest)] : []), bark, ...this.boss.wide]);
     if (from) this.restore(from);
     this.inside = isInside(this.depth);
     this.settle();
@@ -396,8 +396,8 @@ export class Session {
     return laid;
   }
 
-  /** Who would answer now; nobody while a talk is on, or an enemy is in front. */
-  get partner(): Person | null { return this.dying || this.ended || this.dialogue.box || this.combat.biting || this.target ? null : this.dialogue.near(this.body.position); }
+  /** Who would answer now; nobody while a talk is on, an enemy is in front or the boss is awake. */
+  get partner(): Person | null { return this.dying || this.ended || this.battle === 'on' || this.dialogue.box || this.combat.biting || this.target ? null : this.dialogue.near(this.body.position); }
 
   /** Talking comes after a bite and an enemy, and before anything else that the key does. @returns the input without a press that went to a talk */
   private speak(input: PlayerInput): PlayerInput {
@@ -406,7 +406,7 @@ export class Session {
     if (!input.bite) this.spoke = false;
     if (input.track) quests.next();
     dialogue.step(this.body.position);
-    if (pressed && !this.combat.biting && !this.target && dialogue.press(this.body.position)) this.spoke = true;
+    if (pressed && !this.combat.biting && !this.target && (dialogue.box || this.battle !== 'on') && dialogue.press(this.body.position)) this.spoke = true;
     if (dialogue.marches) { dialogue.marches = this.beaten = false; if (this.march.call(this.body.position)) this.tell('march', this.bark.at); }
     for (const n of quests.news) if (n.state === 'done') this.reward(n.id);
     return this.spoke ? { ...input, bite: false } : input;

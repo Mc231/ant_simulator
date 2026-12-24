@@ -45,7 +45,7 @@ export function createHearing(o: HearingOptions): Hearing {
     const run = o.run(), p = run.body.position;
     heard.position = p; heard.health = run.health.value; heard.inside = run.inside; heard.depth = o.soil(p.x, p.z) - p.y;
     heard.dying = run.dying > 0; heard.ended = run.ended; heard.right = o.view.direction(1, 0, o.up()); heard.ants = run.ants; heard.scent = o.scent();
-    heard.nestmates = run.colony.ants; heard.nettle = run.nettle; heard.enemies = run.enemy.all; heard.heard = run.heard;
+    heard.nestmates = run.colony.ants; heard.nettle = run.nettle; heard.enemies = run.enemy.all; heard.heard = run.heard; heard.battle = run.battle === 'on';
     for (const c of cues.step(heard)) engine.play(c);
     engine.end(cues.over);
   };

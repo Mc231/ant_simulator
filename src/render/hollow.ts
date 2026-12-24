@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, cameraPosition, cross, float, Fn, mix, normalWorld, positionGeometry, positionLocal, positionWorld, uv, vec3 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+import { LAYOUT } from '../sim/config';
 import { vec, type Vec3 } from '../sim/vec';
 import { isEye, isHair, meshes } from './characters';
 import { micro } from './micro';
@@ -10,8 +11,8 @@ import { simplified } from './scenery';
 import { carried } from './sets';
 import { reliefNormal, type N } from './tsl-util';
 
-/** Where Longshadow lives. `r` is the floor covered with silk, `rim` the bank of soil round it, `depth` how deep the floor should lie. */
-export const HOLLOW = { x: -62, z: 62, r: 2.9, rim: 3.7, depth: 0.55 };
+/** Where Longshadow lives. `r` is the floor covered with silk, `rim` the bank of soil round it, `depth` how deep the floor lies below `level`, the height of the even ground round it, and `bare` how far no loose litter lies. */
+export const HOLLOW = { ...LAYOUT.hollow, r: 2.9, rim: 3.7, depth: 0.55, level: 2.2, bare: 4.6 };
 const TAU = Math.PI * 2, SHEET = 3.1;
 /** Threads that lie in the silk of the floor, that run out over the bank, and that hang loose over the shells. */
 const LYING = 2600, GUYS = 95, HUNG = 130;
@@ -21,8 +22,12 @@ const WHOLE = /mesosoma|petiole|gaster|skull|mandible/, HUSKS: [number, number, 
   [2.45, 3.95, 5.3, 1.9, WHOLE], [2.75, 5.15, 3.1, 0.3, /skull|mandible/], [3.0, 5.75, 0.2, 2.2, /mesosoma|petiole|gaster/],
 ];
 
-/** How much lower the ground should lie than the forest round it, for whoever shapes the ground. */
-export const dip = (x: number, z: number): number => HOLLOW.depth * (1 - smoothstep(HOLLOW.r * 0.45, HOLLOW.rim * 1.15, Math.hypot(x - HOLLOW.x, z - HOLLOW.z)));
+/** Height of the large shapes of the ground with the hollow in it: even ground round the bank, lower in the middle. @param hills how high it would be there without it */
+export const hollowed = (x: number, z: number, hills: number): number => {
+  const away = Math.hypot(x - HOLLOW.x, z - HOLLOW.z);
+  if (away >= HOLLOW.rim * 2) return hills;
+  return hills + (HOLLOW.level - hills) * (1 - smoothstep(HOLLOW.rim, HOLLOW.rim * 2, away)) - HOLLOW.depth * (1 - smoothstep(HOLLOW.r * 0.45, HOLLOW.rim * 1.15, away));
+};
 
 export interface Hollow { group: THREE.Group; at: Vec3 }
 

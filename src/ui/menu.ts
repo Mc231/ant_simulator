@@ -1,6 +1,6 @@
 import type { Settings } from '../game/storage';
 import { h } from './dom';
-import { antsOf, ASK, duration, KEYS, NAME, SETTINGS, SOUND, START } from './texts';
+import { antsOf, ASK, CHAPTER, clockOf, duration, KEYS, NAME, SETTINGS, SOUND, START } from './texts';
 
 /** What the start screen shows. */
 export interface Standing {
@@ -12,8 +12,10 @@ export interface Standing {
   title: boolean;
   note: string;
 }
-export interface Actions { proceed(): void; fresh(): void; settings(): Settings; change(s: Settings): void; /** There is no sound in this browser. */ soundless(): boolean }
-type PageName = 'start' | 'replace' | 'settings';
+/** What the page at the end of the chapter tells. */
+export interface Figures { seconds: number; ants: number; births: number; deaths: number; food: number; ticks: number; side: number }
+export interface Actions { proceed(): void; /** From the end of the chapter on with the game, or to the start screen. */ keep(): void; leave(): void; fresh(): void; settings(): Settings; change(s: Settings): void; /** There is no sound in this browser. */ soundless(): boolean }
+type PageName = 'start' | 'replace' | 'settings' | 'chapter';
 
 /** Esc comes twice when the browser lets go of the mouse with it: once as a lost mouse, once as a key. */
 const TWICE = 250;
@@ -22,6 +24,7 @@ const TWICE = 250;
 export class Menu {
   private page: PageName | null = null;
   private standing: Standing = { colony: null, ask: null, title: true, note: '' };
+  private figures: Figures = { seconds: 0, ants: 0, births: 0, deaths: 0, food: 0, ticks: 0, side: 0 };
   private opened = 0;
   /** Brings the open page up to date with what was changed outside it. */
   sync: () => void = () => { /* no page shows it */ };
@@ -35,13 +38,15 @@ export class Menu {
   get isOpen(): boolean { return this.page !== null; }
 
   open(standing: Standing): void { this.standing = standing; this.opened = performance.now(); this.show('start'); }
+  /** The chapter is over. */
+  finish(figures: Figures): void { this.figures = figures; this.standing = { ...this.standing, title: false }; this.opened = performance.now(); this.show('chapter'); }
   close(): void { this.page = null; this.sync = () => { /* no page shows it */ }; this.root.replaceChildren(); this.root.classList.add('hidden'); }
 
   private show(page: PageName, focus?: string): void {
     this.page = page; this.sync = () => { /* no page shows it */ };
-    const { title } = this.standing, body = { start: () => this.start(), replace: () => this.question(), settings: () => this.options() }[page]();
+    const { title } = this.standing, body = { start: () => this.start(), replace: () => this.question(), settings: () => this.options(), chapter: () => this.chapter() }[page]();
     this.root.className = `ui page${title ? ' title' : ''}`;
-    for (const [k, v] of Object.entries({ role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'page-title', 'data-testid': `page-${page}` })) this.root.setAttribute(k, v);
+    for (const [k, v] of Object.entries({ role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'page-title', 'data-testid': page === 'chapter' ? 'chapter-page' : `page-${page}` })) this.root.setAttribute(k, v);
     this.root.replaceChildren(h('div', {}, ...body));
     this.root.scrollTop = 0;
     this.sync();
@@ -57,6 +62,14 @@ export class Menu {
     const said = note ? [h('p', { class: 'note', role: 'status', testid: 'start-note' }, note)] : [];
     const keys = KEYS.flatMap(([names, what]) => [h('dt', {}, ...names.flatMap((k, i) => (i ? [' ', h('kbd', {}, k)] : [h('kbd', {}, k)]))), h('dd', {}, what)]);
     return [h('div', { class: 'main' }, h('h1', { id: 'page-title' }, NAME), ...buttons, ...said), h('dl', { class: 'keys', 'aria-label': START.keys, testid: 'keys' }, ...keys)];
+  }
+
+  private chapter(): Node[] {
+    const { seconds, ants, births, deaths, food, ticks, side } = this.figures, { figures: names } = CHAPTER;
+    const all: [string, string | number][] = [[names.time, clockOf(seconds)], [names.ants, ants], [names.births, births], [names.deaths, deaths], [names.food, food], [names.ticks, ticks], [names.side, side]];
+    const keep = h('button', { class: 'first', type: 'button', testid: 'chapter-keep', click: () => { this.on.keep(); } }, CHAPTER.keep);
+    keep.dataset.first = '';
+    return [h('div', { class: 'main' }, h('h1', { id: 'page-title' }, CHAPTER.title), keep, h('button', { type: 'button', testid: 'chapter-start', click: () => { this.on.leave(); } }, CHAPTER.start), h('p', { class: 'note', id: 'page-text' }, CHAPTER.next)), h('dl', { class: 'figures', testid: 'chapter-figures' }, ...all.flatMap(([name, value]) => [h('dt', {}, name), h('dd', {}, String(value))]))];
   }
 
   private question(): Node[] {
@@ -97,7 +110,7 @@ export class Menu {
     if (e.code === 'Escape') {
       e.preventDefault();
       if (e.repeat) return;
-      if (this.page !== 'start') this.back();
+      if (this.page === 'chapter') { if (performance.now() - this.opened > TWICE) this.on.keep(); } else if (this.page !== 'start') this.back();
       else if (this.standing.colony && !this.standing.title && performance.now() - this.opened > TWICE) this.on.proceed();
       return;
     }

@@ -50,6 +50,19 @@ export const DYING = 'This ant has died. You go on as another one';
 export const ENDED = (minutes: number, food: number) => `The colony has died out. ${minutes} minutes, ${food} food brought in. Press Enter to go on`;
 export const WARNING = { ridden: 'A tick is on you. Sprint to shake it off', lurks: 'You smell a tick in the grass above you', ticks: 'Ticks are armoured. Spray acid (right mouse button) to turn one over. R calls for help' };
 export const FLASH = { strike: 'Hit!', clank: 'Armour. Get behind it or use acid', alarm: 'Help is coming', help: 'They come to dig', dump: 'One load less',  shaken: 'It fell off! Attack now', dead: 'Tick killed. Take its meat', auto: 'Automatic camera on', manual: 'Automatic camera off' };
+/** The fight with Longshadow. */
+export const BOSS = {
+  name: 'Longshadow', hold: 'Hold E to bite', blind: 'Acid in its eyes! It cannot see you', rally: 'They run back to its legs',
+  alert: { lifts: 'It lifts its legs. Run!', leaps: 'It will jump. Move!', held: 'It is held! Bite!' },
+  advice: { breathes: 'Something large is breathing', leaving: 'You are leaving the fight. Go back, or it is lost', alone: 'You cannot win alone. Run, and ask Old Bark for a march', few: 'Too few are left to hold it. Run to the nest', call: 'They let go. R calls them back to its legs', behind: 'Stay behind it until they hold its legs' },
+  /** A bite that did next to nothing. */
+  hard: { leaving: 'You are leaving the fight. Go back, or it is lost', alone: 'Its hide is too hard for one ant. Run, and ask Old Bark for a march', few: 'Its hide is too hard, and too few are left. Run to the nest', call: 'Its hide is too hard now. Press R, so that they hold its legs', behind: 'Its hide is too hard now. Bite when they hold its legs' },
+  told: { march: 'Twelve march with you. Follow the star to Longshadow', 'march-over': 'The march is over. Ask Old Bark for another', 'bark-down': 'Old Bark is hurt and must sit down', 'boss-lost': 'The fight is lost. Longshadow heals. Ask Old Bark for another march', 'boss-dead': 'Longshadow is dead' },
+};
+export const CHAPTER = {
+  title: 'Chapter 1 complete', next: 'Chapter 2 is not made yet', keep: 'Keep playing', start: 'Start screen',
+  figures: { time: 'Playing time', ants: 'Ants', births: 'Born', deaths: 'Died', food: 'Food brought in', ticks: 'Ticks killed', side: 'Side quests done' },
+};
 export const MESSAGE = { born: 'A new ant is born', saved: 'The colony is saved', grown: 'The room is larger now', mouse: 'Click to look with the mouse' };
 export const QUEST = { done: (name: string) => `Quest done: ${name}`, ready: (who: string) => `Done. Go back to ${who}` };
 
@@ -66,4 +79,6 @@ export const duration = (seconds: number): string => {
   const m = Math.floor(seconds / 60), h = Math.floor(m / 60), some = (n: number, s: string) => `${n} ${s}${n === 1 ? '' : 's'}`;
   return m < 1 ? 'just begun' : h ? `${some(h, 'hour')} ${some(m % 60, 'minute')} played` : `${some(m, 'minute')} played`;
 };
+/** Hours and minutes, for the figures. */
+export const clockOf = (seconds: number): string => { const m = Math.floor(seconds / 60), h = Math.floor(m / 60); return h ? `${h} h ${m % 60} min` : `${m} min`; };
 export const antsOf = (n: number): string => `${n} ${n === 1 ? 'ant' : 'ants'}`;

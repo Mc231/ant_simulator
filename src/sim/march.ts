@@ -3,7 +3,7 @@ import type { HomeField } from './flow';
 import { STANCE } from './locomotion';
 import type { Colony, Nestmate, Order } from './nestmates';
 import { fromAxis, type Capsule } from './queen';
-import { ELDER, THROWN, type Fighter, type Spider } from './spider';
+import { ELDER, THROWN, type Fighter, type Spider, NEED } from './spider';
 import type { Ground } from './tick';
 import { add, angleTo, flatten, len, norm, rotate, sub, UP, vec, type Vec3 } from './vec';
 import type { Walker } from './walkway';
@@ -117,6 +117,8 @@ export class March {
 
   /** Those who are on it. */
   get marchers(): { ant: Nestmate; index: number }[] { return this.colony.ants.map((ant, index) => ({ ant, index })).filter(({ ant }) => ant.state === 'marching'); }
+  /** Enough are left in the fight to hold the boss. */
+  get enough(): boolean { return this.marchers.length + (this.elder.sits ? 0 : 1) >= NEED; }
   /** Enough nestmates live, and none marches yet. */
   get ready(): boolean { return this.state === 'none' && this.colony.alive >= MARCHERS; }
 

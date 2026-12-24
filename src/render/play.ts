@@ -18,6 +18,7 @@ import { FLASH } from '../ui/texts';
 import { createAnt } from './ant';
 import { createHearing } from './hearing';
 import { carried } from './sets';
+import { createLongshadow } from './longshadow';
 import { createLoose } from './loose';
 import { createMinimap } from './minimap';
 import { createNestPeople, queenLight } from './nest-people';
@@ -76,8 +77,9 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
   stage.lit(world.below, ant.root, loose.group, ...Object.values(pieces));
   scene.add(loose.group);
 
-  const [sisters, ticks, people, chapter] = await Promise.all([createSisters(world.terrain, () => run.colony.ants, ground.terrain), createTicks(() => run.enemy.all), createNestPeople(world.nest, ground, () => run), createQuestWorld(ground, () => run)]), spray = createSpray(ground.terrain);
-  scene.add(sisters.group, ticks.group, spray.mesh, people.group, chapter.group);
+  const boss = await createLongshadow(ground, world.terrain.height, () => run);
+  const [sisters, ticks, people, chapter] = await Promise.all([createSisters(world.terrain, () => run.colony.ants, ground.terrain, boss, () => run.boss.position), createTicks(() => run.enemy.all), createNestPeople(world.nest, ground, () => run), createQuestWorld(ground, () => run, boss)]), spray = createSpray(ground.terrain);
+  scene.add(sisters.group, ticks.group, spray.mesh, people.group, chapter.group, boss.group);
   stage.lit(people.group, chapter.goes);
   const chamber = queenLight(world.nest);
   stage.chamber(chamber.at);
@@ -88,7 +90,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
   const begin = (from?: SaveData): Session => {
     run = colony(from);
     last = next = now();
-    clock.clear(); ticks.clear(); holds();
+    clock.clear(); ticks.clear(); boss.clear(); holds();
     // Twice, so that nobody is drawn on the way from where they were.
     for (let i = 0; i < 2; i++) { sisters.tick(); people.tick(); }
     hint = hinted(); nose = 0;
@@ -133,6 +135,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
       sisters.tick();
       ticks.tick();
       people.tick();
+      boss.tick();
       show();
       shell.tick();
       hint.update(1 / 30, run.enemy.all.some((t) => t.open && len(sub(t.position, walk.position)) <= 6), run.enemy.killed > 0);
@@ -156,14 +159,16 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     spray.draw(dt);
     hud.draw(dt, lived, run.enemy.attached !== null || run.dying > 0, first, still);
     view.drive(dt, steers ? controls.steer : 0, run.sprints, frame.position, frame.up, ground, still, steers && controls.ahead > 0 && Math.hypot(frame.position.x, frame.position.z) < 18 ? world.nest.along(frame.position) : null);
-    view.update(dt, frame.position, frame.up, ground);
+    view.update(dt, frame.position, frame.up, boss.seen);
 
     // Where the picture is taken from: the ant's eyes, or behind a page.
-    const title = shell.state === 'title' || (shell.state === 'loading' && !direct), from = title ? overNest(ground, timer.getElapsed(), still) : playing ? view : sway(view, timer.getElapsed(), still), at = title ? from.position : frame.position;
+    const title = shell.state === 'title' || (shell.state === 'loading' && !direct), from = title ? overNest(ground, timer.getElapsed(), still) : !playing ? sway(view, timer.getElapsed(), still) : still ? view : boss.shaken(view), at = title ? from.position : frame.position;
+    const depth = ground.terrain(at.x, at.z) - at.y, away = Math.hypot(at.x, at.y - world.nest.y0, at.z), inside = run.inside && !title;
+    // It comes first: whoever holds a leg has to know where that is.
+    boss.draw(dt, a, at, !inside);
     sisters.draw(dt, a, at, lived);
     ticks.draw(dt, a, lived, at, frame);
     loose.draw(a);
-    const depth = ground.terrain(at.x, at.z) - at.y, away = Math.hypot(at.x, at.y - world.nest.y0, at.z), inside = run.inside && !title;
     if (playing) map.update(dt, view.direction(0, 1, frame.up), frame.up);
     // The eyes take 1.5 s to get used to the dark or the light.
     const goal = inside ? Math.min(1, depth / 3) : 0;
@@ -181,8 +186,8 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     stage.camera.lookAt(from.target.x, from.target.y, from.target.z);
     if (Math.abs(stage.camera.fov - from.fov) > 0.01) { stage.camera.fov = from.fov; stage.camera.updateProjectionMatrix(); }
     stage.render(subject.copy((title ? from.target : frame.position) as THREE.Vector3), first && !title);
-    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__ant = { stage, get run() { return run; }, walk, view, gait, world, ground, people, shell, hearing, go: (x: number, z: number, y?: number) => { walk.place(vec(x, (y ?? ground.terrain(x, z)) + STANCE, z), walk.heading); last = next = now(); world.update(x, z, true); } };
+    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__ant = { stage, get run() { return run; }, walk, view, gait, world, ground, people, shell, hearing, boss, go: (x: number, z: number, y?: number) => { walk.place(vec(x, (y ?? ground.terrain(x, z)) + STANCE, z), walk.heading); last = next = now(); world.update(x, z, true); } };
     document.documentElement.dataset.frames = String(++frames);
-    if (frames === 4) { warmed(); people.warmed(); chapter.warmed(); shell.ready(); done(); }
+    if (frames === 4) { warmed(); people.warmed(); chapter.warmed(); boss.warmed(); shell.ready(); done(); }
   });
 }

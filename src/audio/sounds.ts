@@ -53,4 +53,51 @@ export const SOUNDS: Record<Exclude<CueId, 'step'>, Recipe> = {
   // Antennae on antennae.
   talk: { seconds: 0.4, make: (k, out, t, p) => { [0, 0.09, 0.15, 0.27].forEach((at, i) => { k.tone(out, t, p, { at, length: 0.075, peak: 0.09 * (i % 2 ? 0.7 : 1), rise: 0.004, from: 540 + 45 * (i % 3), to: 440 }); k.hiss(out, t, p, { at, length: 0.03, peak: 0.05, rise: 0.003, from: 900 }); }); } },
   soil: { seconds: 0.8, make: (k, out, t, p) => { grains(k, out, t, p, 9, 0.32, 1.1, 220, 700, 0.06); grains(k, out, t, p, 6, 0.36, 0.45, 350, 900, 0.045, 0.32); k.hiss(out, t, p, { length: 0.4, peak: 0.3, rise: 0.03, type: 'lowpass', from: 380 }); } },
+  // --- Longshadow: deep and close, never shrill. Every low note has some of its octaves, or small loudspeakers would not give it.
+  /** Air drawn in and let go, and the drumming of its legs on the ground. */
+  'boss-breath': { seconds: 1.9, make: (k, out, t, p) => {
+    k.hiss(out, t, p, { length: 0.95, peak: 0.42, rise: 0.55, from: 210, to: 330, q: 0.9 }); k.hiss(out, t, p, { at: 0.8, length: 1.1, peak: 0.55, rise: 0.25, hold: 0.1, type: 'lowpass', from: 420, to: 120, q: 0.6 });
+    [0, 0.13, 0.26, 0.9, 1.03].forEach((at, i) => { k.tone(out, t, p, { at, length: 0.2, peak: 0.24 - 0.02 * i, rise: 0.006, from: 78, to: 44 }); k.tone(out, t, p, { at, length: 0.1, peak: 0.09, rise: 0.005, from: 165, to: 95, wave: 'triangle' }); });
+  } },
+  'boss-wakes': { seconds: 2.4, make: (k, out, t, p) => {
+    k.tone(out, t, p, { length: 2.3, peak: 0.24, rise: 0.5, hold: 0.4, from: 52, to: 41, wave: 'triangle' }); k.tone(k.rough(out, t, 1.9, 23, 0.9), t, p, { length: 1.9, peak: 0.13, rise: 0.4, hold: 0.5, from: 118, to: 74, wave: 'sawtooth' });
+    k.hiss(out, t, p, { at: 0.2, length: 1.9, peak: 0.5, rise: 0.7, type: 'lowpass', from: 260, to: 700, q: 0.8 }); grains(k, out, t, p, 9, 0.8, 0.8, 200, 560, 0.06, 0.1);
+  } },
+  /** The legs go up: it lasts just as long as they do. */
+  'boss-hiss': { seconds: 0.95, make: (k, out, t, p) => {
+    k.hiss(out, t, p, { length: 0.92, peak: 0.5, rise: 0.55, hold: 0.12, from: 620, to: 1500, q: 0.8 }); k.hiss(k.rough(out, t, 0.9, 34, 0.9), t, p, { length: 0.9, peak: 0.6, rise: 0.5, hold: 0.1, from: 340, to: 760, q: 1.1 });
+    k.tone(out, t, p, { length: 0.92, peak: 0.17, rise: 0.6, from: 62, to: 118, wave: 'triangle' });
+  } },
+  /** Joints under load, slower and slower: something is wound up. */
+  'boss-creak': { seconds: 1.25, make: (k, out, t, p) => {
+    [0, 0.07, 0.15, 0.25, 0.37, 0.52, 0.71, 0.94].forEach((at, i) => { k.tone(out, t, p, { at, length: 0.11, peak: 0.13 + 0.012 * i, rise: 0.004, from: 210 - 9 * i, to: 128, wave: 'sawtooth' }); k.hiss(out, t, p, { at, length: 0.07, peak: 0.4, rise: 0.004, from: 520 - 25 * i, q: 3 }); });
+    k.tone(out, t, p, { length: 1.2, peak: 0.2, rise: 0.8, from: 46, to: 70, wave: 'triangle' });
+  } },
+  'boss-thud': { seconds: 1.5, make: (k, out, t, p) => {
+    k.tone(out, t, p, { length: 0.9, peak: 0.5, rise: 0.006, from: 88, to: 31 }); k.tone(out, t, p, { length: 0.35, peak: 0.24, rise: 0.004, from: 190, to: 62, wave: 'triangle' });
+    k.hiss(out, t, p, { length: 0.5, peak: 0.85, rise: 0.006, type: 'lowpass', from: 620, to: 110, q: 0.5 }); grains(k, out, t, p, 14, 1.0, 0.6, 240, 900, 0.05, 0.12);
+  } },
+  'boss-strike': { seconds: 0.55, make: (k, out, t, p) => {
+    k.hiss(out, t, p, { length: 0.2, peak: 0.6, rise: 0.05, from: 900, to: 300, q: 0.7 }); k.tone(out, t, p, { at: 0.06, length: 0.42, peak: 0.4, rise: 0.005, from: 120, to: 40 }); k.tone(out, t, p, { at: 0.06, length: 0.15, peak: 0.18, rise: 0.004, from: 260, to: 90, wave: 'triangle' });
+    grains(k, out, t, p, 6, 0.2, 0.9, 260, 720, 0.05, 0.07);
+  } },
+  /** Eight jaws close, and it strains against them. */
+  'boss-caught': { seconds: 1.3, make: (k, out, t, p) => {
+    grains(k, out, t, p, 8, 0.3, 1.1, 380, 1100, 0.04); const g = k.rough(out, t + 0.15, 1.1, 27, 0.85);
+    k.tone(g, t, p, { at: 0.15, length: 1.1, peak: 0.24, rise: 0.1, hold: 0.4, from: 104, to: 82, wave: 'sawtooth' }); k.hiss(g, t, p, { at: 0.15, length: 1.1, peak: 0.55, rise: 0.12, hold: 0.4, from: 420, to: 260, q: 1 });
+  } },
+  /** For as long as it takes it to throw them off. */
+  'boss-shake': { seconds: 0.95, make: (k, out, t, p) => {
+    const g = k.rough(out, t, 0.9, 15, 0.9); k.hiss(g, t, p, { length: 0.92, peak: 1, rise: 0.1, hold: 0.5, from: 560, to: 380, q: 0.8 }); k.tone(g, t, p, { length: 0.92, peak: 0.34, rise: 0.08, hold: 0.5, from: 92, to: 132, wave: 'triangle' });
+  } },
+  /** The pressure leaves the legs, they fold, and it rolls over. */
+  'boss-dead': { seconds: 2.9, make: (k, out, t, p) => {
+    k.hiss(out, t, p, { length: 2.6, peak: 0.75, rise: 0.12, hold: 0.5, type: 'lowpass', from: 900, to: 90, q: 0.5 }); k.tone(out, t, p, { length: 2.4, peak: 0.26, rise: 0.1, hold: 0.3, from: 108, to: 32, wave: 'triangle' });
+    grains(k, out, t, p, 13, 1.3, 0.8, 240, 820, 0.06, 0.35); k.tone(out, t, p, { at: 1.25, length: 0.7, peak: 0.36, rise: 0.008, from: 76, to: 33 }); k.hiss(out, t, p, { at: 1.25, length: 0.35, peak: 0.5, rise: 0.008, type: 'lowpass', from: 420, to: 110 });
+  } },
+  /** Old Bark's call: a rasp that rises, and many who answer. */
+  march: { seconds: 1.9, make: (k, out, t, p) => {
+    [[0, 131], [0.32, 165], [0.64, 196]].forEach(([at, from]) => { const g = k.rough(out, t + at, 0.5, 32, 0.8); k.tone(g, t, p, { at, length: 0.6, peak: 0.26, rise: 0.03, hold: 0.36, from, wave: 'triangle' }); k.hiss(g, t, p, { at, length: 0.6, peak: 0.4, rise: 0.03, hold: 0.36, from: from * 5, q: 1.4 }); });
+    grains(k, out, t, p, 16, 0.7, 0.4, 300, 900, 0.04, 1.05);
+  } },
 };

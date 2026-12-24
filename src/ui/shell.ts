@@ -43,7 +43,7 @@ export class Shell {
     this.real = o.reading.kind === 'colony';
     this.guarded = o.reading.kind === 'broken' && !o.reading.kept;
     if (o.reading.kind === 'broken') this.note = o.reading.kept ? NOTE.broken : NOTE.lost;
-    this.menu = new Menu({ proceed: () => { this.play(); }, fresh: () => { this.fresh(); }, settings: () => this.prefs, change: (s) => { this.change(s); }, soundless: () => this.mute });
+    this.menu = new Menu({ proceed: () => { this.play(); }, keep: () => { this.run.seeChapter(); this.play(); }, leave: () => { this.run.seeChapter(); this.save(); this.open(); }, fresh: () => { this.fresh(); }, settings: () => this.prefs, change: (s) => { this.change(s); }, soundless: () => this.mute });
     this.change({}, false);
     o.controls.onLeave = () => { if (this.run.ended) this.over(); else this.pause(); };
     o.controls.onMute = () => { this.change({ muted: !this.prefs.muted }); this.hud.tellSound(this.prefs.muted ? SOUND.off : SOUND.on); };
@@ -74,6 +74,16 @@ export class Shell {
   tick(): void {
     this.hud.tick(this.run);
     this.report(this.auto?.step() ?? null);
+    if (this.run.chapterEnds && this.playing) this.finish();
+  }
+
+  /** The chapter is over: its page stands over the standing game, once in a colony. */
+  private finish(): void {
+    const { run } = this, { end } = run;
+    if (!end) return;
+    this.state = 'paused';
+    this.hud.shown = this.o.controls.active = false;
+    this.menu.finish({ seconds: end.playS, births: end.births, deaths: end.deaths, side: end.sideDone, ants: run.ants, food: run.playerDeliveries + run.colony.deliveries, ticks: run.enemy.killed });
   }
 
   graphicsLost(): void { this.save(); this.state = 'paused'; this.o.controls.active = false; showFailure('graphics'); }

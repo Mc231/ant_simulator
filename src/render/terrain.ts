@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, Fn, ivec2, mix, normalLocal, positionGeometry, positionPrevious, positionWorld, texture, textureLoad, uniform, varying, vec2, vec3 } from 'three/tsl';
 import type { Vec3 } from '../sim/vec';
 import { groundMaps, groundMaterial, heightMap, LEAF_TILE, sample, SOIL_TILE, type Ground, type HeightMap } from './ground';
+import { hollowed } from './hollow';
 import { noise2, smoothstep } from './noise';
 import { Parts } from './parts';
 import type { N } from './tsl-util';
@@ -36,7 +37,7 @@ export async function createTerrain(flat: [number, number, number][]): Promise<T
     for (const [fx, fz, r] of flat) hills *= smoothstep(r * 0.7, r * 1.4, Math.hypot(x - fx, z - fz));
     // Dense litter banks up at the border of the area and closes the view.
     const rim = smoothstep(88, 116, Math.max(Math.abs(x), Math.abs(z)));
-    coarse[i4] = (noise2(x * 0.09, z * 0.09) - 0.5) * 2.0 + (noise2(x * 0.035 + 9, z * 0.035) - 0.42) * 8 * hills + rim * (9 + 6 * noise2(x * 0.06, z * 0.06 + 40));
+    coarse[i4] = hollowed(x, z, (noise2(x * 0.09, z * 0.09) - 0.5) * 2.0 + (noise2(x * 0.035 + 9, z * 0.035) - 0.42) * 8 * hills + rim * (9 + 6 * noise2(x * 0.06, z * 0.06 + 40)));
     coarse[i4 + 1] = Math.max(smoothstep(0.42, 0.62, noise2(x * 0.13 + 7, z * 0.13 + 3) * 0.7 + noise2(x * 0.6, z * 0.6) * 0.3), rim);
   }
   const cell = (x: number, z: number, k: 0 | 1): number => {

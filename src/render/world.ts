@@ -7,6 +7,7 @@ import { Nest } from '../sim/nest';
 import { makeStem, type Stem } from '../sim/stems';
 import { norm, vec, type Vec3 } from '../sim/vec';
 import { Field } from './field';
+import { HOLLOW } from './hollow';
 import { createNest } from './nest';
 import { noise2 } from './noise';
 import { BLADE, meshNamed, sceneryKit, simplified } from './scenery';
@@ -119,7 +120,7 @@ export async function createWorld(): Promise<GameWorld> {
   // Low plants, one instanced mesh per kind.
   const spots: Record<string, [number, number, number, number][]> = {
     a: [[-14, -17, 70, 0.4], [40, -20, 80, 1], [-52, 10, 85, 2], [10, 52, 75, 3], [-80, -30, 90, 5], [70, 60, 90, 1], [-20, 74, 80, 2]],
-    b: [[30, -36, 80, 2.1], [-30, -60, 85, 0.3], [50, 8, 75, 4], [-60, 60, 85, 1.5], [20, 80, 80, 2.2], [84, -40, 90, 3]],
+    b: [[30, -36, 80, 2.1], [-30, -60, 85, 0.3], [50, 8, 75, 4], [-80, 80, 85, 1.5], [20, 80, 80, 2.2], [84, -40, 90, 3]],
     c: [[-2, -44, 75, 4], [-46, -14, 80, 5], [22, 34, 70, 2.5], [-16, 34, 65, 5], [76, -6, 80, 1], [-86, 20, 85, 0]],
     d: [[17, 6, 45, 1], [-24, -30, 60, 2], [44, 44, 70, 3], [-40, 62, 70, 4], [8, -72, 75, 0.7], [-74, -66, 80, 2]],
     e: [[-19, -3, 50, 3], [34, 14, 60, 0.9], [-8, 20, 45, 2], [58, -56, 80, 1.1], [-56, -30, 60, 3.4], [-48, 80, 80, 0.2]],
@@ -131,7 +132,7 @@ export async function createWorld(): Promise<GameWorld> {
   }
 
   // Loose litter keeps clear of the nest, the food and everything solid.
-  const taken = [...stones.map((o) => ({ x: o.x, z: o.z, r: o.r * 0.9 })), { x: 0, z: 0, r: 3.6 }, { x: F1.x, z: F1.z, r: 0.8 }, { x: F2.x, z: F2.z, r: 1 }, ...LAYOUT.obstacles.slice(6).map((o) => ({ x: o.x, z: o.z, r: 1.6 }))];
+  const taken = [...stones.map((o) => ({ x: o.x, z: o.z, r: o.r * 0.9 })), { x: 0, z: 0, r: 3.6 }, { x: F1.x, z: F1.z, r: 0.8 }, { x: F2.x, z: F2.z, r: 1 }, ...LAYOUT.obstacles.slice(6).map((o) => ({ x: o.x, z: o.z, r: 1.6 })), { x: HOLLOW.x, z: HOLLOW.z, r: HOLLOW.bare }];
   const free = (x: number, z: number, margin = 0) => taken.every((t) => Math.hypot(x - t.x, z - t.z) > t.r + margin);
   // The place where Nettle is stuck is trampled bare. Blades of grass do not mind it, or the tall ones of quest S2 would be others.
   const bare = (x: number, z: number, margin = 0) => free(x, z, margin) && Math.hypot(x - LOST.x, z - LOST.z) > 2.3 + margin;

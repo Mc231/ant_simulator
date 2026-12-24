@@ -36,11 +36,13 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** The numbers of chapter-1 §7. Lengths in cm, times in seconds unless they are named ticks. */
 export const HEALTH = 600;
 /** How far it leaves the hollow, how far from it somebody is still sought, how near one wakes it, and hears it breathe. */
-export const LEASH = 14, SEEKS = 16, WAKES = 10, HEARD = 8;
+export const LEASH = 14, SEEKS = 16, WAKES = 10, HEARD = 18;
 const TURN = 2.2 * DT, SPEED = 4 * DT, NEAR = 2.4;
 /** Leg places: how many, how far out, how near one must stand; how many hold it, and how few are too few. */
 export const LEGS = 8, RING = 2;
-const HOLDS = 0.5, NEED = 6, FEW = 4;
+/** So many at their legs hold it. */
+export const NEED = 6;
+const HOLDS = 0.5, FEW = 4;
 const HELD = secs(5), SHAKING = secs(0.8), SHAKE_DAMAGE = 2;
 /** The pause between holds, and what is left of it when the others are called. */
 export const PAUSE = secs(6), CALLED = secs(3);
@@ -50,8 +52,8 @@ const HARM = { leap: { player: 40, friend: 25, ant: 10 }, strike: { player: 30, 
 const BITTEN = 6, PRESSED = 1, BLIND = secs(2), RECOVERS = 5, FORGOTTEN = secs(20);
 /** Where those wait who hold no leg: so far away, and not nearer to its front than this. */
 const AWAY = 4, ASIDE = rad(80);
-/** Its body: two balls, from the point on the ground forwards and up. Nobody comes nearer to them than `KEEPS`. */
-const BALLS = [{ ahead: -0.9, up: 0.6, radius: 0.7 }, { ahead: 0.6, up: 0.5, radius: 0.5 }], HEAD = 1, KEEPS = 0.2, PUSH = 8;
+/** Its body: two balls, from the point on the ground forwards and up. No ant comes nearer to them than `KEEPS`. `eyes`: how near the middle of the player's ant comes on the ground, so that its eyes stay out of the fur; the others have to slip through between the body and those at the legs. */
+const BALLS = [{ ahead: -0.9, up: 0.6, radius: 0.7, eyes: 1.2 }, { ahead: 0.6, up: 0.5, radius: 0.5, eyes: 0.95 }], HEAD = 1, KEEPS = 0.2, PUSH = 8;
 
 /** Longshadow, the boss of chapter 1. */
 export class Spider implements Target {
@@ -80,6 +82,8 @@ export class Spider implements Target {
   carcass: Source | null = null;
   /** Its body as something solid. Changed in place. */
   readonly solid: readonly Capsule[] = BALLS.map(() => ({ a: vec(0, 0, 0), b: vec(0, 0, 0), radius: 0, push: PUSH }));
+  /** The same for the player, who keeps farther away. */
+  readonly wide: readonly Capsule[] = BALLS.map(() => ({ a: vec(0, 0, 0), b: vec(0, 0, 0), radius: 0, push: PUSH }));
   /** Moves during which it was held, struck and leapt, for measuring. */
   readonly moves = { held: 0, struck: 0, leapt: 0 };
   private from: Vec2 = { x: 0, z: 0 };
@@ -116,9 +120,10 @@ export class Spider implements Target {
   private shape(): void {
     this.legs.forEach((l, i) => { const a = (Math.PI * 2 * (i + 0.5)) / LEGS, { x, z } = this.at(RING * Math.cos(a), RING * Math.sin(a)); l.x = x; l.z = z; });
     this.solid.forEach((c, i) => {
-      const b = BALLS[i], low = b.up - STANCE, r = b.radius + KEEPS, at = add(this.at(b.ahead, 0), UP, STANCE);
+      const b = BALLS[i], low = b.up - STANCE, r = b.radius + KEEPS, at = add(this.at(b.ahead, 0), UP, STANCE), w = this.wide[i];
       // As wide as the ball is for whoever stands on the ground. Nothing is in the way of those below it while it flies.
-      c.a = at; c.b = add(at, this.heading, 0.02); c.radius = this.height > 0 ? 0 : Math.sqrt(r * r - low * low);
+      c.a = w.a = at; c.b = w.b = add(at, this.heading, 0.02);
+      c.radius = this.height > 0 ? 0 : Math.sqrt(r * r - low * low); w.radius = this.height > 0 ? 0 : b.eyes;
     });
   }
 
@@ -143,7 +148,7 @@ export class Spider implements Target {
   }
 
   /** Nothing of it is left: it is eaten up, or was killed in a colony that was saved since. */
-  bury(): void { this.gone = true; this.health = 0; if (!this.dead) this.enter('dead'); for (const c of this.solid) c.radius = 0; }
+  bury(): void { this.gone = true; this.health = 0; if (!this.dead) this.enter('dead'); for (const c of [...this.solid, ...this.wide]) c.radius = 0; }
 
   private free(): void { for (const l of this.legs) { l.holder = null; l.holds = false; } }
 

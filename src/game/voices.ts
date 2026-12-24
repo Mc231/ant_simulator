@@ -5,7 +5,7 @@ export const VOICES = 24, UNPROTECTED = 20;
 /** How long the old one takes to make room for the new one, in seconds. */
 export const HANDOVER = 0.02;
 /** What must be heard. */
-export const PROTECTED: ReadonlySet<CueId> = new Set<CueId>(['alarm', 'attached', 'die', 'ended', 'quest-new', 'quest-done']);
+export const PROTECTED: ReadonlySet<CueId> = new Set<CueId>(['alarm', 'attached', 'die', 'ended', 'quest-new', 'quest-done', 'boss-hiss', 'boss-creak']);
 
 interface Voice {
   protected: boolean; level: number;

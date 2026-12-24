@@ -54,7 +54,14 @@ export function createMinimap(game: () => Session, nest: Nest, parent: HTMLEleme
     g.save();
     disc(0, 0, R, inside ? 'rgba(20,14,9,.82)' : 'rgba(24,28,16,.74)');
     g.clip();
-    const way = wayOf(run, star);
+    const way = wayOf(run, star), { boss } = run, goalAt = star && starAt(run, star);
+    // Longshadow: a dark body with eight legs, larger than anything else that lives. Where the star leads to it, its rim has the colour of the star.
+    const lurks = !inside && !boss.gone && !boss.dead && (boss.awake || run.quests.state.M4 !== 'closed'), wanted = lurks && !!goalAt && Math.hypot(goalAt.x - boss.position.x, goalAt.z - boss.position.z) < 16;
+    const longshadow = () => {
+      const m = view.project(boss.position, p, range), e = toRim(m, RIM), x = e.x * R, y = e.y * R, rim = wanted ? STAR : '#ffd9c8';
+      for (const [w, colour] of [[5, rim], [2.2, '#3a0d08']] as const) { g.beginPath(); for (let i = 0; i < 8; i++) { const a = (i + 0.5) * (Math.PI / 4); g.moveTo(x, y); g.lineTo(x + 10 * Math.cos(a), y + 10 * Math.sin(a)); } g.lineWidth = w; g.strokeStyle = colour; g.stroke(); }
+      disc(x, y, 6.4, rim); disc(x, y, 4.6, '#b3140a');
+    };
     if (inside) {
       // Deep tunnels first, so that the upper ones cross over them.
       const shade = (y: number, a = 1) => { const t = Math.max(0, Math.min(1, (y - nest.y0 + 21) / 21)); return `rgba(${90 + 95 * t},${66 + 75 * t},${44 + 55 * t},${a})`; };
@@ -86,13 +93,14 @@ export function createMinimap(game: () => Session, nest: Nest, parent: HTMLEleme
     // The tracked quest: a star over everything, at the rim with an arrow when it is off the map.
     let goal = '';
     if (star) {
-      const there = starAt(run, star), m = view.project(there, p, range), e = toRim(m, RIM - 0.07), x = e.x * R, y = e.y * R;
+      const there = goalAt!, m = view.project(there, p, range), e = toRim(m, RIM - 0.07), x = e.x * R, y = e.y * R;
       if (e.outside) { g.save(); g.translate((x * RIM) / (RIM - 0.07), (y * RIM) / (RIM - 0.07)); g.rotate(Math.atan2(m.y, m.x)); g.beginPath(); g.moveTo(11, 0); g.lineTo(1, 7); g.lineTo(1, -7); g.closePath(); g.fillStyle = STAR; g.fill(); g.restore(); }
       g.beginPath();
       for (let i = 0; i < 10; i++) { const a = (i / 5) * Math.PI - Math.PI / 2, q = i % 2 ? 4.4 : 10; g.lineTo(x + q * Math.cos(a), y + q * Math.sin(a)); }
       g.closePath(); g.lineWidth = 4; g.strokeStyle = '#120c07'; g.stroke(); g.fillStyle = STAR; g.fill();
       goal = ` Star: ${star.label}, ${Math.round(Math.hypot(there.x - p.x, there.z - p.z))} cm.`;
     }
+    if (lurks) longshadow();
     g.restore();
     g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.lineWidth = 2.5; g.strokeStyle = 'rgba(246,241,228,.7)'; g.stroke();
     // The player: always in the middle, looking up.

@@ -38,6 +38,8 @@ describe('places', () => {
     const at = (x: number, y: number, z: number) => hear([{ id: 'tick-dead', at: vec(x, y, z) }])[0];
     expect(at(3, 0, 0).pan).toBeCloseTo(1); expect(at(-3, 0, 0).pan).toBeCloseTo(-1); expect(at(0, 0, -3).pan).toBeCloseTo(0); expect(at(2, 0, 2).pan).toBeCloseTo(Math.SQRT1_2); expect(at(0, 0, 0)).toMatchObject({ pan: 0, level: 1 });
     expect(at(2, 0, 0).level).toBeCloseTo(0.5); expect(at(0, 4, 0).level).toBeCloseTo(0.2); expect(fades(6)).toBeCloseTo(0.1);
+    // What Longshadow does is heard across the whole fight, and its breath before it can be seen.
+    const far = (id: GameEvent) => hear([{ id, at: { x: 10, y: 0, z: 0 } }])[0]; expect(far('boss-lifts')).toMatchObject({ id: 'boss-hiss', level: 0.5 }); expect(far('boss-lifts').pan).toBeCloseTo(1); expect(far('breath').level).toBeGreaterThan(0.3); expect(far('strike').level).toBeLessThan(0.06);
     expect(hear([{ id: 'tick-dead', at: vec(3, 0, 0) }], { right: vec(0, 0, 1) })[0].pan).toBeCloseTo(0);
   });
 });

@@ -1,12 +1,14 @@
 import * as THREE from 'three/webgpu';
 import { attribute, mix, normalView, positionLocal, positionViewDirection, smoothstep, vec3 } from 'three/tsl';
 import type { Speaker } from '../game/lines';
-import { BARK_LOOKS } from '../game/people';
+import { BARK_LOOKS, PERSON_HEIGHT } from '../game/people';
 import type { Session } from '../game/session';
+import { ELDER } from '../sim/spider';
 import { outward, reachOf, spotAt, type Stem } from '../sim/stems';
 import { add, len, sub, type Vec3 } from '../sim/vec';
 import { micro } from './micro';
 import { createNettle } from './nettle';
+import { pulling, type Longshadow } from './longshadow';
 import { createOldBark } from './old-bark';
 import type { ClimbWorld } from './surface';
 import type { N } from './tsl-util';
@@ -88,13 +90,12 @@ function earOf(stem: Stem): THREE.Mesh {
 }
 
 /** What the quests bring into the world: Old Bark on the mound, Nettle and where she was stuck, the marks over whoever has something new, and the three tall blades of S2. */
-export async function createQuestWorld(ground: ClimbWorld, game: () => Session): Promise<QuestWorld> {
+export async function createQuestWorld(ground: ClimbWorld, game: () => Session, boss: Longshadow): Promise<QuestWorld> {
   const group = new THREE.Group(), [bark, nettle] = await Promise.all([createOldBark(ground.plant), createNettle(ground.plant, ground.terrain, game)]), { dialogue: { people }, blades } = game(), his = people.find((p) => p.who === 'bark')!.at;
   // He stands upright on the slope and looks past the entrance.
   const h = (x: number, z: number) => ground.terrain(his.x + x, his.z + z), up = new THREE.Vector3(h(-0.4, 0) - h(0.4, 0), 0.8, h(0, -0.4) - h(0, 0.4)).normalize(), back = new THREE.Vector3().copy(BARK_LOOKS as THREE.Vector3).negate();
   back.addScaledVector(up, -back.dot(up)).normalize();
-  bark.root.position.set(his.x, his.y, his.z);
-  bark.root.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(up, back), up, back));
+  const post = new THREE.Vector3(his.x, his.y, his.z), stands = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(up, back), up, back));
   group.add(bark.root, nettle.root, nettle.place);
 
   const marks = people.map(({ who }) => { const drop = dropOf(); group.add(drop); return { who, drop }; });
@@ -108,8 +109,12 @@ export async function createQuestWorld(ground: ClimbWorld, game: () => Session):
   let warming = true;
   const draw: QuestWorld['draw'] = (dt, alpha, time, eye, inside, title, still, behind) => {
     const { dialogue, quests, body } = game(), far = (p: Vec3) => len(sub(p, eye));
-    bark.root.visible = warming || (!inside && far(his) < SEEN) || far(his) < 6;
-    if (bark.root.visible) bark.draw(dt, time, dialogue.box?.person.who === 'bark' ? body.position : undefined);
+    const { elder } = game().march, on = boss.elder(alpha), looks = dialogue.box?.person.who === 'bark' ? body.position : undefined;
+    bark.root.visible = warming || (!inside && far(on.position) < SEEN) || far(on.position) < 6;
+    if (bark.root.visible && elder.duty === 'post') { bark.root.position.copy(post); bark.root.quaternion.copy(stands); bark.draw(dt, time, looks); } else if (bark.root.visible) {
+      const longshadow = game().boss, grip = boss.grip(ELDER);
+      bark.walk(dt, time, on, { pulls: grip && pulling(on.position, on.up, grip, longshadow.position, ground.terrain, PERSON_HEIGHT, time, 5), air: boss.air(ELDER), sits: elder.sits, looks: looks ?? (elder.duty === 'fight' && !elder.sits ? longshadow.position : undefined) });
+    }
     nettle.draw(dt, alpha, time, eye, inside, warming, behind);
     for (const { who, drop } of marks) {
       const { at, inside: below } = dialogue.people.find((p) => p.who === who)!, away = far(at);

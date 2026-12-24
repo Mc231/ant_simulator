@@ -190,9 +190,9 @@ Added 2026-12-24 ([decision 11](../decisions.md)). Replaces "`Q` drops the piece
 ## 7. Longshadow, the boss
 
 - **Hollow** at (−62, 62), a shallow dip with silk and empty shells. The boss never leaves the circle of 14 round it. Health 600. It is there from the start; before M4 is active, and until a fight starts, it sleeps, cannot be hurt and does not attack:
-  within 8 the ground drums and the text says "Something large is breathing".
+  within 18 of it the ground drums and the text says "Something large is breathing".
 - **Body:** a point on the ground with a front direction. Two spheres: *belly*, centre 0.9 behind the point and 0.6 up, radius 0.7; *head*, centre 0.6 in front and 0.5 up, radius 0.5. Eight *leg places* on the ground on a circle of 2.0, every 45° beginning 22.5° beside the front.
-  Player, Nettle and nestmates are pushed out of the spheres sideways, to 0.2 from their surface; legs do not block.
+  Nettle, Old Bark and nestmates are pushed out of the spheres sideways, to 0.2 from their surface; the player to 1.2 from the middle of the belly and 0.95 from that of the head, so that the eyes stay out of the fur; legs do not block.
 - **Hitting it:** as in colony spec §5.2 and §5.3, but measured to the nearest point of each sphere; the nearer sphere is hit. Nestmates that hold bite from their leg place.
 - **March:** in M4, with at least 12 nestmates alive, talking to Old Bark calls 12 of them (idle first, then the nearest) and himself: state `marching`; they follow the player in a loose column at up to 7 units/s. Fewer: `m4.few`. After 240 s without a fight they go home; he can be asked again.
   There is one march at a time: while it lasts he says `m4.wait` and calls nobody. A marcher that dies is not replaced; an ant that the player takes over leaves the march, and the march goes on with it if no fight was on. After a win, a loss or the time limit every marcher changes in the same tick to a new state `homing`: it walks straight to the entrance at its normal speed, follows no scent, takes no food, answers no call of `R` or Old Bark, and becomes `idle` within 4 of the entrance. Nettle follows the player again. `R` before the fight does not touch marchers.
@@ -226,7 +226,7 @@ Added 2026-12-24 ([decision 11](../decisions.md)). Replaces "`Q` drops the piece
 - **Pushing out** moves at most at 8 units/s, so that nobody jumps when it turns. Those who are thrown off fly for 0.2 s.
 - **Old Bark** chooses his leg place before the others.
 - **The word to march** comes at the end of a talk *after* `m4.start`: a player who has just heard the story still has time to eat. The line is `m4.few` with fewer than 12, after a lost fight `m4.lost`, else `m4.wait`; a lost fight goes before too few nestmates, and then calls only if there are enough. During march and fight `m4.wait` calls nobody. The star stands at Old Bark until the march, then at the hollow.
-- **On the march and in the fight** Old Bark and Nettle are spoken to only by looking at them, and not at all in a fight within 5 of the boss: there `E` must not open a box.
+- **On the march** Old Bark and Nettle are spoken to only by looking at them. **In the fight** nobody is spoken to: there `E` must not open a box.
 - **`R` in the fight** does something only during a pause between holds. Otherwise nothing happens, and it costs no waiting time.
 - **`m4.done.1`** is called out if Old Bark is within 20 of the player at the win, otherwise he says it at the next talk. That he still has to say it, and that a fight was lost, is not saved.
 - **The meat** lies where the belly was and stays until it is eaten; then `run.boss.gone`. It is not saved: after loading a won game the hollow is empty. Nestmates take from it when a scent trail leads there, like from any other source; without one they do not search so far from home.
@@ -248,9 +248,27 @@ Added 2026-12-24 ([decision 11](../decisions.md)). Replaces "`Q` drops the piece
   "Not held" is the time in which the player can only move, dodge and use acid: about half the fight, in pieces of 6 s, or 3 s with `R`.
 - **Measured, the whole chapter** (Q12, seeds 1 to 3): M3 done after 569 to 577 s, march 607 to 614, fight 625 to 633, won 677 to 685, end 708 to 715 s; longest time without progress 210 to 217 s; no deaths, 27 ants. S1 is not part of this course.
 
+### 7.2 As built (slice 7: the picture, the words and the sounds)
+
+- **Where:** `render/longshadow.ts` (the body between two ticks, hollow, shadow of the leap, who holds a leg or flies, the camera's way round the body, the shaking of the picture), `render/sisters.ts` and `render/old-bark.ts` (those who march, hold, fly and sit), `game/advice.ts` (which order or advice applies), `ui/boss.ts` (name, bar, words).
+- **The ground:** `hollowed` in `render/hollow.ts` shapes it: even at 2.2 round the bank, 0.55 lower in the middle, unchanged from 7.4 on. Rules and picture share the height. The large plant at (−60, 60) moved to (−80, 80). Checked against the world before: the blades of S2, Nettle's place and Old Bark's are the same to the last digit; 10 blades of 2979 near the hollow are gone or moved.
+- **Holding:** the rules put an ant at the leg place, where the drawn foot stands. It is drawn a little farther out, jaws at the lower leg, leaning back and tugging. **Thrown off:** the rules move it for 0.2 s; it is drawn for a third of a second in an arc 0.75 high and turns over once.
+- **Old Bark** walks with real steps from the march on, holds like the others, and lies low on one side when he is hurt.
+- **Changed after playing in the forest:**
+  - The breathing is heard from 18 on, not 8. The fight begins at 10, so in M4 nobody ever got the warning.
+  - The player is kept farther from the body than the others. With 0.2 from the balls the eyes were inside the abdomen. The nestmates keep 0.2: with more, one of them could no longer pass between the body and those at the legs, and in one simulated fight of 20 the boss was never held again.
+  - During the fight nobody answers `E`, at any distance: "E to talk to Old Bark" stood there while the boss lifted its legs.
+- **Orders** come at once and large, in the place of the messages (`message`), which wait: `boss-lifts`, `boss-crouches`, `boss-held`, each for as long as it is true. One order at a time; else one line of advice (`warning`): stay behind it, `R` calls them back, too few are left, you are leaving the fight, you cannot win alone. A bite that does next to nothing gives the same advice with the reason for 3 s. A message of the page ("The colony is saved") is given up for an order.
+- **Map:** a dark body with eight legs, seen as soon as M4 can be done; its rim has the colour of the star when the star leads to it.
+- **The picture shakes** when it lands, strikes and drums, less with the distance; not with reduced motion.
+- **Fights in the real forest**, played by a script through the game's own key handling that turns the view like a mouse: 0.25 s late with `R` and acid it won after 61 s alone with the march and 59 s with Nettle too, 8 of the twelve alive both times; 0.55 s late without `R` and acid after 81 s, all twelve alive; it was never hit itself; always in front of it: dead after 22 s; fleeing: the fight ends, and a save is written. None of the twelve stood still on the way to the hollow; they are at most 15 behind.
+- **Speed (Q15 c)**, 2560×1440, High, 3 from the boss with 12 marchers: median 11.5 to 11.8 ms, 95% of the pictures under 13.6 ms; with the eye at its belly 13.3 and 15.3 ms.
+
 ## 8. End of the chapter
 
 After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, ants, births, deaths, food brought in, ticks killed, side quests, "Chapter 2 is not made yet"; **Keep playing** (focused) and **Start screen**. Afterwards the game goes on without limits. The page comes once per colony.
+
+**As built:** page `chapter` in `ui/menu.ts`, opened by `Shell` after the tick in which `run.chapterEnds` is true, also after loading when it was never answered. Only its own two buttons and `Esc` count as seen. Playing time, births, deaths and side quests are the frozen ones of `end`; ants, food and ticks are those of the moment. Its design comes with F-08.
 
 ## 9. Screens, saving, figures
 
@@ -337,9 +355,9 @@ After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, a
 - Failed files give the message with **Retry** (loads the page again); there are no silent retries. The bar counts files, not bytes. A lost graphics card saves and offers **Reload**.
 - `?play` starts a new colony with seed 1 at once and neither reads nor writes a save.
 
-**Still missing:** chapter page, companion and boss texts (with their slices); the designed read-out in play with a sure contrast on bright ground (F-08).
+**Still missing:** the designed read-out in play with a sure contrast on bright ground (F-08).
 
-**Tests:** `save.test.ts` covers Q11, `queen.test.ts` Q17, as far as the systems exist. `e2e/menu.spec.ts` and `e2e/save.spec.ts` cover the parts of Q13 and Q14 about the start screen, question, reload, broken and blocked storage.
+**Tests:** `save.test.ts` covers Q11, `queen.test.ts` Q17, as far as the systems exist. `e2e/menu.spec.ts` and `e2e/save.spec.ts` cover the parts of Q13 and Q14 about the start screen, question, reload, broken and blocked storage; `e2e/boss.spec.ts` those about march, fight, chapter page and retreat.
 
 ## 10. Architecture
 

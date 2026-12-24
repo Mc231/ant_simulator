@@ -21,7 +21,7 @@ The game is silent. Sound makes the forest believable, tells what happens outsid
 ## 2. Scope
 
 **In:** surroundings, steps, own actions, other ants, enemies, quest and colony signals, quiet music, volume setting.
-**Not in:** voices (characters speak in text), sounds of the spider (F-07 adds them to the table of §4), racing.
+**Not in:** voices (characters speak in text), racing.
 
 ## 3. How it should sound
 
@@ -57,6 +57,23 @@ Between outside and nest both cross over with depth: `deep` = 0 at the entrance 
 | `born`, `quest-new`, `quest-done`, `talk` | events of chapter 1 | Small rising chirp; two notes; four notes; soft antenna taps per line, a different pitch for each character |
 | `soil` | a load is dug or dumped (`dig`, `dump`, also by helpers); lower when room D has grown (`grown`) | Crumbling |
 
+Longshadow, added with F-07. All are low (most of their strength below 450 Hz) and none is shrill; what warns lasts as long as what it warns of:
+
+| Id | Event | Sound |
+|---|---|---|
+| `boss-breath` | `breath`, asleep and the player within 18 | Air drawn in and let go, five soft beats on the ground |
+| `boss-wakes` | the fight begins | Growl that swells, soil that falls |
+| `boss-hiss` | `boss-lifts`; higher and softer for `boss-blind` | Hiss that rises for 0.9 s |
+| `boss-creak` | `boss-crouches` | Joints under load, eight creaks, slower and slower, 1.2 s |
+| `boss-thud` | `boss-lands` | Deep blow, crumbs that fall after it |
+| `boss-strike` | `boss-strikes`; softer for `boss-leaps` (lower) and `boss-throws` (higher) | Rush of air and a blow |
+| `boss-caught` | `boss-held` | Jaws close, rough strain |
+| `boss-shake` | `boss-shakes` | Rough beats, 15 a second |
+| `boss-dead` | `boss-dead` | Long breath out, legs that fold, a dull fall |
+| `march` | `march` | Three rasping calls, each higher, and many feet |
+
+`rally` is `alarm` at 0.9 of its pitch, `march-over` a talk of Old Bark, `bark-down` is `shaken`, a bite is `strike` or `clank`. **Silent:** `boss-lost`, whose cause was just heard.
+
 Events that came with digging and Nettle use the sounds above:
 
 | Event | Sound |
@@ -68,9 +85,9 @@ Events that came with digging and Nettle use the sounds above:
 | **Silent:** `laid` | Eggs are laid out of sight; the birth is heard |
 | **Silent:** `freed` | Comes with the last line of the talk, which was just heard |
 
-- A sound that comes from a place is panned by its direction in the view and gets quieter with distance `d`: level 1 / (1 + (d / 2)²).
+- A sound that comes from a place is panned by its direction in the view and gets quieter with distance `d`: level 1 / (1 + (d / 2)²). What Longshadow does carries farther: 10 in place of 2, its breath 12.
 - Pitch and level of `step`, `bite`, `strike`, `clank` vary by ±12% and ±20%, so that repetitions do not sound like a machine.
-- **Voices:** one effect that is sounding is one voice, whatever it is made of. Beds, `heart` and music do not count. At most 24 voices, those that are fading out included. *Protected* are `alarm`, `attached`, `die`, `ended`, `quest-new`, `quest-done`; the last 4 places are kept for them.
+- **Voices:** one effect that is sounding is one voice, whatever it is made of. Beds, `heart` and music do not count. At most 24 voices, those that are fading out included. *Protected* are `alarm`, `attached`, `die`, `ended`, `quest-new`, `quest-done`, `boss-hiss`, `boss-creak`; the last 4 places are kept for them.
   | Newcomer | Fewer than 24 voices in all, and (if unprotected) fewer than 20 unprotected | Otherwise |
   |---|---|---|
   | unprotected | starts | replaces the quietest unprotected one if it is louder than that; else it is left out. No unprotected one there: left out |
@@ -219,6 +236,19 @@ Coverage at least 90% per file in `src/game`. New E2E tests run twice. How it *s
 Download: 435,987 bytes gzip of `.js`, 10.4 KB more than before F-10 (limit 30).
 
 Nobody has listened to the music yet: levels, spectrum, gaps and intervals were only measured.
+
+### Longshadow (F-07)
+
+Measured offline, one sound alone at level 1; `attached` and `alarm` for comparison. Nobody has listened to them yet.
+
+| Sound | Peak | Middle of its spectrum | Above 2 kHz |
+|---|---|---|---|
+| `attached`, `alarm` | 0.33, 0.24 | 222, 1387 Hz | 2%, 20% |
+| `boss-breath`, `boss-wakes` | 0.24, 0.35 | 107, 58 Hz | 0% |
+| `boss-hiss`, `boss-creak` | 0.25, 0.26 | 426, 148 Hz | 6%, 1% |
+| `boss-thud`, `boss-strike` | 0.70, 0.48 | 88, 154 Hz | 0%, 1% |
+| `boss-caught`, `boss-shake` | 0.24, 0.38 | 306, 175 Hz | 2%, 1% |
+| `boss-dead`, `march` | 0.39, 0.29 | 153, 202 Hz | 0%, 1% |
 
 ## Review log
 

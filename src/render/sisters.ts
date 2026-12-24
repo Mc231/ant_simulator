@@ -4,8 +4,9 @@ import { STANCE } from '../sim/locomotion';
 import type { Nestmate } from '../sim/nestmates';
 import { add, cross, lerp, norm, scale, vec, type Vec3 } from '../sim/vec';
 import { createAnt } from './ant';
-import type { Surface } from './ground';
 import { Crowd } from './crowd';
+import type { Surface } from './ground';
+import { flightOf, pulling, type Hands } from './longshadow';
 import { simplified } from './scenery';
 import { KINDS } from '../sim/store';
 import { carried } from './sets';
@@ -22,10 +23,10 @@ export interface Sisters {
   draw(dt: number, alpha: number, eye: Vec3, time: number): void;
 }
 
-interface Walker { gait: Gait; from: Vec3; to: Vec3; headFrom: number; headTo: number; up: Vec3; seen: number }
+interface Walker { gait: Gait; from: Vec3; to: Vec3; headFrom: number; headTo: number; up: Vec3; seen: number; /** 0 to 1: holds a leg of the boss. */ holds: number }
 
-/** All nestmates, posed one after the other with a single jointed ant, whose parts are then drawn for all of them together. @param all those of the present game, always as many */
-export async function createSisters(ground: Surface, all: () => readonly Nestmate[], soft: (x: number, z: number) => number): Promise<Sisters> {
+/** All nestmates, posed one after the other with a single jointed ant, whose parts are then drawn for all of them together. @param all those of the present game, always as many @param hands who holds a leg of the boss or is thrown off, and `middle` of the boss */
+export async function createSisters(ground: Surface, all: () => readonly Nestmate[], soft: (x: number, z: number) => number, hands: Hands, middle: () => Vec3): Promise<Sisters> {
   const most = all().length, puppet = await createAnt(ground), group = new THREE.Group(), parts: THREE.Mesh[] = [];
   puppet.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) parts.push(m); });
   const triangles = (m: THREE.Mesh) => (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3;
@@ -55,7 +56,7 @@ export async function createSisters(ground: Surface, all: () => readonly Nestmat
   const facing = (h: number, up: Vec3): Vec3 => { const x = Math.cos(h), z = Math.sin(h); return norm(vec(x, -(x * up.x + z * up.z) / up.y, z)); };
   const walkers: Walker[] = all().map((a) => {
     const at = vec(a.x, 0, a.z), up = slope(a.x, a.z);
-    return { gait: new Gait(puppet.home, { position: place(a.x, a.z), up, heading: facing(a.heading, up), speed: 0 }, plant), from: at, to: at, headFrom: a.heading, headTo: a.heading, up, seen: 0 };
+    return { gait: new Gait(puppet.home, { position: place(a.x, a.z), up, heading: facing(a.heading, up), speed: 0 }, plant), from: at, to: at, headFrom: a.heading, headTo: a.heading, up, seen: 0, holds: 0 };
   });
 
   const tick = () => {
@@ -92,7 +93,22 @@ export async function createSisters(ground: Surface, all: () => readonly Nestmat
       w.seen = dt ? Math.min(1, w.seen + dt * 3) : 1;
       w.up = norm(lerp(w.up, slope(p.x, p.z), 1 - Math.exp(-dt / 0.1)));
       const speed = (Math.hypot(w.to.x - w.from.x, w.to.z - w.from.z)) * 30, heading = facing(w.headFrom + (w.headTo - w.headFrom) * alpha, w.up);
-      const frame: Frame = { position: place(p.x, p.z), up: w.up, heading, speed };
+      let frame: Frame = { position: place(p.x, p.z), up: w.up, heading, speed };
+      const marches = a.state === 'marching', grip = marches ? hands.grip(i) : null, air = marches || a.state === 'homing' ? hands.air(i) : null;
+      w.holds += ((grip ? 1 : 0) - w.holds) * (1 - Math.exp(-dt / 0.09));
+      if (grip) {
+        const f = pulling(p, w.up, grip, middle(), soft, STANCE, time, i), k = w.holds;
+        frame = { position: lerp(frame.position, f.position, k), up: norm(lerp(frame.up, f.up, k)), heading: norm(lerp(frame.heading, f.heading, k)), speed };
+      } else if (air !== null) {
+        // Over once, legs spread, and down on them again.
+        const turn = 2 * Math.PI * air, up = norm(add(scale(w.up, Math.cos(turn)), heading, Math.sin(turn)));
+        frame = { position: add(frame.position, w.up, flightOf(air)), up, heading: norm(add(scale(heading, Math.cos(turn)), w.up, -Math.sin(turn))), speed: 0 };
+        const across = cross(frame.heading, up), feet = Object.fromEntries(LEGS.map((l) => { const h = puppet.home[l]; return [l, add(add(add(frame.position, across, h.x * 0.9), up, h.y * 0.5), frame.heading, h.z)]; })) as typeof w.gait.feet;
+        w.gait.update(dt, { ...frame, up: w.up, heading }, true);
+        puppet.drive({ time: time + i * 1.7, frame, feet });
+        show(i, a, w, far);
+        return;
+      }
       w.gait.update(dt, frame);
       if (a.state === 'dead') {
         // Rolls onto its side and draws its legs in.
@@ -105,7 +121,7 @@ export async function createSisters(ground: Surface, all: () => readonly Nestmat
         return;
       }
       const s = a.source, l = a.piece, feel = s && a.state === 'biting' ? vec(s.x, soft(s.x, s.z) + 0.3, s.z) : l && a.state === 'fetching' ? vec(l.x, l.y, l.z) : undefined;
-      puppet.drive({ time: time + i * 1.7, frame, feet: w.gait.feet, feel, bite: a.state === 'biting' || (a.state === 'helping' && a.struck > 18) });
+      puppet.drive({ time: time + i * 1.7, frame, feet: w.gait.feet, feel, bite: !!grip || a.state === 'biting' || (a.state === 'helping' && a.struck > 18) });
       show(i, a, w, far);
     });
     crowd.end();

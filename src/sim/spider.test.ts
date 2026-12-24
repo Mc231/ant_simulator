@@ -25,6 +25,10 @@ describe('body', () => {
     const b = make(); let p = { x: -0.8, z: 0.1 }; for (let i = 0; i < 10; i++) p = b.shove(p) ?? p; expect(b.shove(p)).toBeNull(); expect(Math.hypot(p.x + 0.9, p.z)).toBeGreaterThan(0.78); expect(b.shove({ x: -0.89, z: 0 })).not.toBeNull(); expect(b.shove({ x: b.legs[0].x, z: b.legs[0].z })).toBeNull();
     b.health = 0; b.height = 1; run(b, 1); expect(b.shove({ x: -0.8, z: 0.1 })).toBeNull(); const c = make(); c.bury(); expect([c.gone, c.dead, c.open]).toEqual([true, true, false]); expect(c.shove({ x: -0.8, z: 0.1 })).toBeNull();
   });
+  it('keeps the player farther away than the others, and nobody while it flies', () => {
+    const b = make(); b.solid.forEach((c, i) => { expect(b.wide[i].a).toEqual(c.a); expect(b.wide[i].radius).toBeGreaterThan(c.radius + 0.3); }); expect(b.wide[0].radius).toBeCloseTo(1.2);
+    const v = victim('player', 6, 0); b.health = 100; run(b, secs(1.4), [v]); expect(b.height).toBeGreaterThan(0); expect(b.wide.map((c) => c.radius)).toEqual([0, 0]); run(b, 20); expect(b.wide[1].radius).toBeGreaterThan(0.9); b.bury(); expect(b.wide.map((c) => c.radius)).toEqual([0, 0]);
+  });
   it('is bitten at its nearest ball, and sprayed at the one that is aimed at', () => {
     const b = make(), all = [b]; expect(targetOf(all, vec(-2.5, 0.2, 0), X, free)).toBe(b); expect(targetOf(all, vec(-2.7, 0.2, 0), X, free)).toBeNull(); expect(targetOf(all, vec(-2.5, 0.2, 0), vec(-1, 0, 0), free)).toBeNull(); expect(targetOf(all, vec(-0.9, 0.5, 0), vec(-1, 0, 0), free)).toBe(b); expect(targetOf(all, vec(-2.5, 0.2, 0), X, () => false)).toBeNull();
     const spray = (from: Vec3, to: Vec3) => { const c = make(); new Combat().stepAcid(true, false, [c], from, norm(sub(to, from)), free); return [HEALTH - c.health, c.blind]; };

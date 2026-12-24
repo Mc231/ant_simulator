@@ -10,7 +10,8 @@ import type { GameEvent, Heard } from './session';
 
 /** Every sound that is made for a moment. */
 export const CUES = ['step', 'bite', 'pickup', 'drop', 'eat', 'deliver', 'nestmate-deliver', 'spray', 'strike', 'clank', 'alarm', 'attached', 'shaken', 'tick-dead',
-  'heart', 'die', 'takeover', 'ended', 'tick-near', 'ant-near', 'born', 'quest-new', 'quest-done', 'talk', 'soil'] as const;
+  'heart', 'die', 'takeover', 'ended', 'tick-near', 'ant-near', 'born', 'quest-new', 'quest-done', 'talk', 'soil',
+  'boss-breath', 'boss-wakes', 'boss-hiss', 'boss-creak', 'boss-thud', 'boss-strike', 'boss-caught', 'boss-shake', 'boss-dead', 'march'] as const;
 export type CueId = (typeof CUES)[number];
 
 /** One sound to be made now. */
@@ -78,9 +79,12 @@ export interface Scene {
 export const PAST: ReadonlySet<CueId> = new Set<CueId>(['die', 'takeover', 'ended']);
 
 /** How an event is heard. */
-interface Sound { id: CueId; level?: number; pitch?: number; varies?: true; /** Seconds that must pass until it is heard again. */ rests?: number }
+interface Sound { id: CueId; level?: number; pitch?: number; varies?: true; /** Seconds that must pass until it is heard again. */ rests?: number; /** How far away it is half as loud; without it `NEAR`. */ carries?: number }
 /** Events that make no sound, each because another signal of the same moment tells it. */
 const NONE = null;
+/** How far away sounds are half as loud: those of ants and ticks, of the boss and a march, and the breath that warns of it. */
+export const NEAR = 2;
+const BIG = 10, BREATHES = 12;
 /** Sounds of the events (sound.md §4.2). */
 export const EVENTS: Record<GameEvent, Sound | null> = {
   bite: { id: 'bite', varies: true }, pickup: { id: 'pickup' }, drop: { id: 'drop' }, eat: { id: 'eat' },
@@ -92,10 +96,10 @@ export const EVENTS: Record<GameEvent, Sound | null> = {
   dig: { id: 'soil' }, dump: { id: 'soil' }, grown: { id: 'soil', pitch: 0.7 }, help: { id: 'alarm', level: 0.5 },
   waits: { id: 'talk', pitch: 0.9 }, comes: { id: 'talk', pitch: 1.1 }, 'nettle-back': { id: 'talk' },
   'nettle-bite': { id: 'strike', level: 0.6, varies: true }, 'nettle-down': { id: 'shaken', level: 0.6 },
-  // The boss, until it has sounds of its own: deep versions of others.
-  breath: { id: 'soil', pitch: 0.45, level: 1.5 }, march: { id: 'alarm' }, 'march-over': { id: 'talk', pitch: 0.78 }, rally: { id: 'alarm', pitch: 1.15 }, 'bark-down': { id: 'shaken', level: 0.8, pitch: 0.8 }, 'boss-lost': NONE,
-  'boss-wakes': { id: 'tick-near', level: 1.6, pitch: 0.4 }, 'boss-lifts': { id: 'tick-near', level: 1.6, pitch: 0.6 }, 'boss-strikes': { id: 'attached', level: 1.3, pitch: 0.6 }, 'boss-crouches': { id: 'tick-near', level: 1.6, pitch: 0.5 }, 'boss-leaps': { id: 'shaken', level: 1.2, pitch: 0.6 }, 'boss-lands': { id: 'soil', level: 2, pitch: 0.4 },
-  'boss-held': { id: 'shaken', level: 1.2, pitch: 0.8 }, 'boss-shakes': { id: 'tick-near', level: 1.6, pitch: 0.7 }, 'boss-throws': { id: 'attached', level: 1.2, pitch: 0.8 }, 'boss-blind': { id: 'tick-near', level: 1.6, pitch: 0.9 }, 'boss-dead': { id: 'tick-dead', level: 1.6, pitch: 0.5 },
+  // Longshadow is as large as a house: what it does is heard all over the fight.
+  breath: { id: 'boss-breath', carries: BREATHES }, march: { id: 'march', carries: BIG }, 'march-over': { id: 'talk', pitch: 0.78 }, rally: { id: 'alarm', pitch: 0.9 }, 'bark-down': { id: 'shaken', level: 0.8, pitch: 0.8 }, 'boss-lost': NONE,
+  'boss-wakes': { id: 'boss-wakes', carries: BIG }, 'boss-lifts': { id: 'boss-hiss', carries: BIG }, 'boss-strikes': { id: 'boss-strike', carries: BIG }, 'boss-crouches': { id: 'boss-creak', carries: BIG }, 'boss-leaps': { id: 'boss-strike', level: 0.5, pitch: 0.7, carries: BIG }, 'boss-lands': { id: 'boss-thud', carries: BIG },
+  'boss-held': { id: 'boss-caught', carries: BIG }, 'boss-shakes': { id: 'boss-shake', carries: BIG }, 'boss-throws': { id: 'boss-strike', level: 0.7, pitch: 1.2, carries: BIG }, 'boss-blind': { id: 'boss-hiss', level: 0.7, pitch: 1.25, carries: BIG }, 'boss-dead': { id: 'boss-dead', carries: BIG },
   'boss-hurt': { id: 'strike', varies: true }, 'boss-pressed': { id: 'clank', varies: true },
   laid: NONE, freed: NONE,
 };
@@ -126,7 +130,7 @@ const BLOWS: ReadonlySet<GameEvent> = new Set<GameEvent>(['strike', 'clank', 'sp
 /** How long danger outlasts its last cause. */
 export const CALMS = 5;
 /** How loud something is at a distance. */
-export const fades = (d: number): number => 1 / (1 + (d / 2) ** 2);
+export const fades = (d: number, carries = NEAR): number => 1 / (1 + (d / carries) ** 2);
 const keyOf = (id: number) => `tick-near:${id}`;
 
 /**
@@ -193,15 +197,15 @@ export class Cues {
       if (this.clock < (this.rested.get(h.id) ?? 0) - 1e-6) return;
       this.rested.set(h.id, this.clock + sound.rests);
     }
-    this.sound(this.rng, sound.id, s, h.at, sound.level ?? 1, (sound.pitch ?? 1) * (h.who && sound.id === 'talk' ? TAPS[h.who] : 1), sound.varies);
+    this.sound(this.rng, sound.id, s, h.at, sound.level ?? 1, (sound.pitch ?? 1) * (h.who && sound.id === 'talk' ? TAPS[h.who] : 1), sound.varies, sound.carries);
   }
 
   /** Adds a cue, with its place in the view if it has one. */
-  private sound(rng: Rng, id: CueId, s: Snapshot | null, at: Vec3 | undefined, level: number, pitch: number, varies = false): Cue {
+  private sound(rng: Rng, id: CueId, s: Snapshot | null, at: Vec3 | undefined, level: number, pitch: number, varies = false, carries = NEAR): Cue {
     let pan = 0;
     if (at && s) {
       const x = at.x - s.position.x, y = at.y - s.position.y, z = at.z - s.position.z, d = Math.hypot(x, y, z);
-      level *= fades(d);
+      level *= fades(d, carries);
       if (d > 1e-6) pan = Math.max(-1, Math.min(1, (x * s.right.x + y * s.right.y + z * s.right.z) / d));
     }
     if (varies) { pitch *= 1 + PITCH * (2 * rng.next() - 1); level *= 1 + LEVEL * (2 * rng.next() - 1); }

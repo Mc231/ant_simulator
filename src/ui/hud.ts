@@ -3,16 +3,17 @@ import type { GameEvent, Session } from '../game/session';
 import { HEALTH as HERS } from '../sim/companion';
 import type { Locomotion } from '../sim/locomotion';
 import { HEALTH } from '../sim/tick';
+import { BossHud } from './boss';
 import { h } from './dom';
 import { Messages } from './messages';
 import { TalkHud } from './talk';
-import { COMPANION, DYING, ENDED, FLASH, HINT, MESSAGE, NOTICE, PROMPT, QUEST, SOIL, WARNING } from './texts';
+import { BOSS, COMPANION, DYING, ENDED, FLASH, HINT, MESSAGE, NOTICE, PROMPT, QUEST, SOIL, WARNING } from './texts';
 
 const SHORT = 0.7, HINTED = 10;
 /** How long the word on the sound stays, in milliseconds. */
 const SOUND_STAYS = 2000;
 /** What the player is told at once about something that happened. */
-const FLASHES: Partial<Record<GameEvent, keyof typeof FLASH>> = { strike: 'strike', clank: 'clank', alarm: 'alarm', shaken: 'shaken', help: 'help', dump: 'dump', 'tick-dead': 'dead' };
+const FLASHES: Partial<Record<GameEvent, keyof typeof FLASH>> = { strike: 'strike', clank: 'clank', alarm: 'alarm', shaken: 'shaken', help: 'help', dump: 'dump', 'tick-dead': 'dead', 'boss-hurt': 'strike' };
 
 /** What is written over the picture in play. Plain until the designed one is built. */
 export class Hud {
@@ -33,8 +34,10 @@ export class Hud {
   private readonly sound = h('p', { class: 'ui sound', 'aria-hidden': 'true', testid: 'sound-message' });
   private soundOver: ReturnType<typeof setTimeout> | undefined;
   private readonly talk: TalkHud;
+  private readonly boss: BossHud;
   private readonly messages = new Messages();
   private told = 0;
+  private advised = '';
   private blowLeft = 0;
   private hintLeft = HINTED;
   private hurt = 0;
@@ -42,6 +45,7 @@ export class Hud {
   constructor() {
     this.root.prepend(this.edge, this.dot);
     this.talk = new TalkHud(this.root, this.live);
+    this.boss = new BossHud(this.root);
     document.body.append(this.root, this.sound, h('div', { class: 'ui', role: 'presentation' }, this.live));
     this.live.parentElement!.style.pointerEvents = 'none';
   }
@@ -61,8 +65,8 @@ export class Hud {
     this.soundOver = setTimeout(() => { this.sound.textContent = ''; }, SOUND_STAYS);
   }
   /** Another colony begins: what was still to be told of the last one is not. */
-  forget(): void { this.messages.clear(); this.speak(); }
-  private speak(): void { const { text, turn } = this.messages; if (turn !== this.told) { this.told = turn; this.words.textContent = this.live.textContent = text; } }
+  forget(): void { this.messages.clear(); this.boss.clear(); this.speak(); }
+  private speak(): void { const { text, turn } = this.messages; if (turn !== this.told) { this.told = turn; this.words.textContent = this.live.textContent = text; this.words.classList.toggle('urgent', this.messages.isUrgent); } }
 
   /** After every tick of the rules. */
   tick(run: Session): void {
@@ -76,6 +80,12 @@ export class Hud {
       if (state === 'done' && id === 'S1') this.tell({ text: COMPANION.hint }, true); else if (state === 'ready') this.tell({ text: QUEST.ready(NAMES[ender]) }, true);
     }
     this.talk.tick(run);
+    for (const text of this.boss.tick(run)) this.tell({ text }, true);
+    if (run.events.includes('boss-blind')) this.flash(BOSS.blind); else if (run.events.includes('rally')) this.flash(BOSS.rally);
+    this.messages.urge(this.boss.alert); this.speak();
+    // What to do, read out once whenever it changes; the usual word comes too often for that.
+    const { advice, usual } = this.boss;
+    if (advice !== this.advised) { this.advised = advice; if (advice && !usual) this.live.textContent = advice; }
   }
 
   /** What rarely changes; a few times a second are enough. @param smells the player smells the ways now */
@@ -84,10 +94,11 @@ export class Hud {
     put(this.status, `Health ${Math.ceil(run.health.value)}   Energy ${Math.round(run.energy.value)}   Food in the nest ${run.store.total}   Ants ${run.ants}   Young ${run.brood.young.length}   Acid ${run.combat.sprays}`);
     const { errand, health, waiting } = run.nettle;
     put(this.companion, errand === 'with' ? COMPANION.health(Math.ceil(health), HERS) + (waiting ? `, ${COMPANION.still}` : '') : errand === 'down' ? COMPANION.down : '');
+    this.warning.classList.toggle('plate', !!this.boss.advice);
     this.companion.classList.toggle('low', errand === 'with' && health < HERS / 3);
-    put(this.warning, run.enemy.attached && !run.dying ? WARNING.ridden : lurks ? WARNING.lurks : ticksHint ? WARNING.ticks : '');
+    put(this.warning, run.enemy.attached && !run.dying ? WARNING.ridden : this.boss.advice ? this.boss.advice : lurks ? WARNING.lurks : ticksHint ? WARNING.ticks : '');
     const near = Math.hypot(walk.position.x, walk.position.z) < 6;
-    const { partner } = run, answer = foe && !loaded ? PROMPT.enemy(Math.ceil((foe.health / HEALTH) * 100)) : run.dialogue.box ? '' : partner ? PROMPT.talk(NAMES[partner.who]) : run.prompt === 'digging' ? PROMPT.digging(run.mandibles.progress) : run.prompt ? PROMPT[run.prompt] : walk.stem ? PROMPT.letGo : walk.within ? PROMPT.climb : run.soilTo ? SOIL[run.soilTo] : loaded && !run.inside && near ? PROMPT.carry : '';
+    const { partner } = run, answer = foe && !loaded ? (foe === run.boss ? (run.boss.state === 'held' ? BOSS.hold : '') : PROMPT.enemy(Math.ceil((foe.health / HEALTH) * 100))) : run.dialogue.box ? '' : partner ? PROMPT.talk(NAMES[partner.who]) : run.prompt === 'digging' ? PROMPT.digging(run.mandibles.progress) : run.prompt ? PROMPT[run.prompt] : walk.stem ? PROMPT.letGo : walk.within ? PROMPT.climb : run.soilTo ? SOIL[run.soilTo] : loaded && !run.inside && near ? PROMPT.carry : '';
     this.talk.read(run, walk.up, smells);
     put(this.prompt, run.ended ? ENDED(Math.floor(run.seconds / 60), run.playerDeliveries + run.colony.deliveries) : run.dying ? DYING : run.notice ? NOTICE[run.notice] : answer);
   }
@@ -97,7 +108,7 @@ export class Hud {
     this.blowLeft -= dt; this.hintLeft -= dt;
     this.messages.step(dt); this.speak();
     this.blow.style.opacity = String(Math.max(0, Math.min(1, this.blowLeft * 4)));
-    this.words.style.opacity = String(Math.max(0, Math.min(1, this.messages.left * 4)));
+    this.words.style.opacity = String(this.messages.shows);
     this.hint.classList.toggle('hidden', this.hintLeft <= 0);
     this.hurt += ((fed ? 1 : 0) - this.hurt) * (1 - Math.exp(-dt / 0.12));
     this.edge.style.opacity = String(this.hurt * (still ? 0.8 : 0.8 + 0.2 * Math.sin(time * 6)));

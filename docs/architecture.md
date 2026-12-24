@@ -53,9 +53,10 @@ Plain DOM and one style sheet, no framework.
 | File | What it does |
 |---|---|
 | `shell.ts` | Leads from page to page and into the game, saves, holds the settings in use. States: `loading`, `title`, `paused`, `play`; the rules run only in `play` |
-| `menu.ts` | Start screen, question, settings; keyboard and focus |
+| `menu.ts` | Start screen, question, settings, end of the chapter; keyboard and focus |
 | `hud.ts` | What is written over the picture in play, and the live region |
-| `messages.ts` | Which message about the colony is shown, one after the other; the game before the page |
+| `messages.ts` | Which message about the colony is shown, one after the other; the game before the page. `urge` puts what must be read at once in their place |
+| `boss.ts` | Longshadow's name and health, and the words for what to do; which of them applies is worked out by `game/advice.ts` |
 | `talk.ts` | Quest line, dialogue box, call-outs, first hint |
 | `notices.ts` | Loading, no WebGPU, failed files, lost graphics |
 | `texts.ts` | Every text |
@@ -82,7 +83,7 @@ Everything is made by code from noise and tones; there are no sound files. See [
 
 ## Addresses and tests with real keys
 
-- `/` start screen. **`/?play`** a new colony (seed 1) at once, without reading or writing a save: for scripts and measurements, also `/?play&gpu`, and `/?play&laying` for a queen that lays without quest M1. `scale=`, `taps=` lighten the picture. `?view=`, `?set=` and `?scene=nest-life` are the look tests.
+- `/` start screen. **`/?play`** a new colony (seed 1) at once, without reading or writing a save: for scripts and measurements, also `/?play&gpu`, and `/?play&laying` for a queen that lays without quest M1. `scale=`, `taps=` lighten the picture. `?view=`, `?set=`, `?scene=nest-life` and `?scene=spider` (Longshadow alone, in every state) are the look tests.
 - The dev server offers `window.__ant` (session, body, camera, world, shell, hearing); a build does not.
 - `npm run bench:sound` measures what the sound costs (`e2e/sound.bench.ts`, about four minutes, with nothing else running). Files `*.bench.ts` are left out of `npm run e2e`.
 - `npm run e2e` runs `e2e/` in the installed Chrome with a window, so that the real graphics card draws. It starts its own server on a free port with its own cache; `E2E_URL=http://localhost:5199 npm run e2e` uses a running one. Its own server does not watch the files, so that a file saved meanwhile loads no page anew in a test; one at `E2E_URL` does. A test waits for the first pictures with `game.open()` and `game.reload()`, never with `page.reload()` alone. A window steered by a test does not get the mouse lock, so that is played in the test. Chrome runs with `--mute-audio`; the tests of the sound measure inside Web Audio, before the loudspeaker.
@@ -99,6 +100,8 @@ Everything is made by code from noise and tones; there are no sound files. See [
 - `render/stage.ts`: things in the nest are lit by three lights only (sun, head, and one that moves between the entrance and the queen's room by depth). A further one would cost time on every wall; move this one instead. Deep in the nest there is no sun, and the pass for its shadows is left out.
 - `render/smell.ts`: the mist over scent trails is worked out only while F is held. It is part of the pass that finishes the picture, where three.js' own camera nodes (`cameraWorldMatrix`, `cameraProjectionMatrixInverse`) mean the camera of that pass and not the one in the forest: give the matrices as uniforms.
 - `render/quest-world.ts`: what the quests add to the world above ground; also drawn once during the first pictures.
+- `render/longshadow.ts`: the boss, its hollow and the shadow of its leap; also drawn once during the first pictures, and only within 60 of the camera. It is drawn before the ants of a frame, because those who hold a leg ask it where that leg is (`Hands`). `seen` is the ground for the camera, which also stays out of its body.
+- `render/spider-coat.ts`: skin and fur of the boss are three meshes moved by one block of matrices. The fur thins with the distance of the camera, and the hairs that are left get wider.
 - `render/nettle.ts`: Nettle's body and her place. She belongs to `quest-world.ts` but is drawn in the nest too, there without a shadow.
 - `render/stage.ts`: at most 4 frames wait for the graphics card.
 - Never give an attribute `DynamicDrawUsage`: three.js then sends it again in every pass.

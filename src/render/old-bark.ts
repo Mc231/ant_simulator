@@ -1,11 +1,12 @@
 import * as THREE from 'three/webgpu';
 import { attribute, float, mix, normalWorld, positionLocal, smoothstep, vec3 } from 'three/tsl';
 import { PERSON_HEIGHT } from '../game/people';
-import { LEGS, type Frame, type Leg, type Plant } from '../sim/gait';
-import { vec, type Vec3 } from '../sim/vec';
+import { Gait, LEGS, type Frame, type Leg, type Plant } from '../sim/gait';
+import { add, cross, len, lerp, norm, scale, sub, vec, type Vec3 } from '../sim/vec';
 import { createAnt } from './ant';
 import { attention, floorBy, isEye, isHair, meshes, moved, triangles } from './characters';
 import { micro } from './micro';
+import { flightOf } from './longshadow';
 import { simplified } from './scenery';
 import { reliefNormal, type N } from './tsl-util';
 
@@ -38,8 +39,13 @@ export function worn(scars: readonly (readonly number[])[] = [], skin: Skin = OL
   return m;
 }
 
+/** What he does away from his place: holds a leg of the boss (his whole stance then), flies through the air, sits hurt; and what he looks at. */
+export interface Deeds { pulls: Frame | null; air: number | null; sits: boolean; looks?: Vec3 }
+
 export interface OldBark {
   root: THREE.Group;
+  /** On the march, in the fight and on his way home; `frame` is a place in the world. */
+  walk(dt: number, time: number, frame: Frame, d: Deeds): void;
   /** @param looks a place in the world that he turns to; without it he looks about */
   draw(dt: number, time: number, looks?: Vec3): void;
 }
@@ -69,5 +75,30 @@ export async function createOldBark(plant?: Plant): Promise<OldBark> {
     head.rotateX(-0.05 + 0.04 * Math.sin(t * 0.7));
     head.rotateY(yaw - body + (looks ? 0 : 0.45 * Math.sin(t * 0.37) * Math.sin(t * 0.11 + 1)));
   };
-  return { root, draw };
+
+  // Away from his place: the same body, moved by its steps.
+  let gait: Gait | null = null, last = 0, sunk = 0, holds = 0;
+  const walk: OldBark['walk'] = (dt, time, on, { pulls, air, sits, looks }) => {
+    root.position.set(0, 0, 0); root.quaternion.identity();
+    const stand: Plant = plant ?? ((at) => ({ at, ground: 'soil' }));
+    if (!gait || time - last > 0.5) { gait = new Gait(ant.home, on, stand); sunk = holds = 0; }
+    last = time;
+    sunk += ((sits ? 1 : 0) - sunk) * (1 - Math.exp(-dt / 0.35)); holds += ((pulls ? 1 : 0) - holds) * (1 - Math.exp(-dt / 0.09));
+    let f = on;
+    if (pulls) f = { position: lerp(on.position, pulls.position, holds), up: norm(lerp(on.up, pulls.up, holds)), heading: norm(lerp(on.heading, pulls.heading, holds)), speed: on.speed };
+    const side = cross(f.heading, f.up);
+    if (air !== null) {
+      const turn = 2 * Math.PI * air, up = norm(add(scale(on.up, Math.cos(turn)), on.heading, Math.sin(turn)));
+      f = { position: add(on.position, on.up, flightOf(air)), up, heading: norm(add(scale(on.heading, Math.cos(turn)), on.up, -Math.sin(turn))), speed: 0 };
+      gait.update(dt, on, true);
+      ant.drive({ time: time * SLOW, frame: f, feet: Object.fromEntries(LEGS.map((l) => { const h = ant.home[l]; return [l, add(add(add(f.position, side, h.x * 0.9), f.up, h.y * 0.5), f.heading, h.z)]; })) as Record<Leg, Vec3> });
+      return;
+    }
+    gait.update(dt, f);
+    // Hurt, he lies low on one side with his head down, and breathes hard.
+    const heave = Math.sin(time * 5.5), body: Frame = { ...f, position: add(f.position, f.up, -0.012 - (0.062 - 0.006 * heave) * sunk), up: norm(add(f.up, side, 0.24 * sunk)) };
+    ant.drive({ time: time * (0.6 + 0.4 * holds), frame: { ...body, heading: norm(add(f.heading, body.up, -(f.heading.x * body.up.x + f.heading.y * body.up.y + f.heading.z * body.up.z))) }, feet: gait.feet, feel: looks && len(sub(looks, f.position)) < 5 ? looks : undefined, bite: !!pulls });
+    head.rotateX(-0.05 - 0.22 * sunk);
+  };
+  return { root, draw, walk };
 }

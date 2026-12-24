@@ -11,8 +11,21 @@ export class Messages {
   private now: Message | null = null;
   private waiting: Message[] = [];
 
+  /** What must be read at once; the others wait while it stands there. */
+  private urgent = '';
+
   /** Empty before the first message; the last one stays, for fading out. */
-  get text(): string { return this.now?.text ?? ''; }
+  get text(): string { return this.urgent || (this.now?.text ?? ''); }
+  get isUrgent(): boolean { return this.urgent !== ''; }
+  /** Whether something is to be seen, and how clearly: 1, or less while it fades. */
+  get shows(): number { return this.urgent ? 1 : Math.max(0, Math.min(1, this.left * 4)); }
+
+  /** Takes the place of every other message for as long as it is told; empty when it is over. What the page says is given up for it, or it would come up again between any two of them. */
+  urge(text: string): void {
+    if (text === this.urgent) return;
+    this.urgent = text; this.turn++;
+    if (text && this.now && !this.now.game) { this.now = null; this.left = 0; }
+  }
 
   /** The same words are never told twice in a row. */
   tell(text: string, game: boolean): void {
@@ -25,6 +38,7 @@ export class Messages {
   }
 
   step(dt: number): void {
+    if (this.urgent) return;
     this.left -= dt;
     if (this.left > 0 || !this.waiting.length) return;
     const next = this.waiting.find((m) => m.game) ?? this.waiting[0];
@@ -33,5 +47,5 @@ export class Messages {
   }
 
   /** Another colony begins. */
-  clear(): void { this.waiting = []; this.now = null; this.left = 0; this.turn++; }
+  clear(): void { this.waiting = []; this.now = null; this.urgent = ''; this.left = 0; this.turn++; }
 }
