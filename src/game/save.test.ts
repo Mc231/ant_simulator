@@ -21,7 +21,7 @@ describe('repair', () => {
   it('fills every missing field with its default', () => {
     expect(plain).toEqual({
       seed: 1, playS: 0, gapS: 0, longestGapS: 0, store: { fruit: 0, seed: 0, meat: 0, pile: [] }, nestmates: 12, brood: [], eggTimer: 0, energy: 100, health: 100,
-      sources: { F1: { left: 12, empty: 0 }, F2: { left: 14, empty: 0 }, F3: { left: 20, empty: 0 } }, counters: { births: 0, deaths: 0, playerDeliveries: 0, nestmateDeliveries: 0, ticksKilled: 0, ticksKilledWithHelp: 0 }, loose: [], carried: [], load: null,
+      sources: { F1: { left: 12, empty: 0 }, F2: { left: 14, empty: 0 }, F3: { left: 20, empty: 0 } }, counters: { births: 0, deaths: 0, playerDeliveries: 0, nestmateDeliveries: 0, ticksKilled: 0, ticksKilledWithHelp: 0, chapterSeen: false }, loose: [], carried: [], load: null, end: null,
       quests: { M1: 'open', M2: 'closed', M3: 'closed', M4: 'closed', S1: 'closed', S2: 'closed' }, m1Units: 0, loads: 0, s2: [false, false, false], s1Step: 'searching', s1TickDead: false,
     });
   });
@@ -185,8 +185,21 @@ describe('when it is saved', () => {
   });
   it('is never after the colony has died out', () => { const w = watched(repair({ nestmates: 0 })!); w.go(1); w.run.health.value = 0; w.go(80); expect(w.run.ended).toBe(true); expect(w.auto.now()).toBeNull(); expect(w.written).toHaveLength(0); });
   it('is in the last tick before a boss fight, not during it, and again after it', () => {
-    const w = watched(); w.go(10); w.run.tick(NO_INPUT); w.run.startBattle(); expect(w.auto.step()).toBe(true); expect(w.written.at(-1)!.playS).toBeCloseTo(11 / 30); w.go(1); w.run.startBattle(); expect(w.run.battle).toBe('on'); expect(w.run.savable).toBe(false); w.go(1000); expect(w.auto.now()).toBeNull(); expect(w.written).toHaveLength(1);
+    const w = watched(); w.go(10); w.run.tick(NO_INPUT); w.run.startBattle(); expect(w.auto.step()).toBe(true); expect(w.written.at(-1)!.playS).toBeCloseTo(11 / 30); w.go(1); w.run.startBattle(); expect(w.run.battle).toBe('on'); expect(w.run.savable).toBe(false); w.go(100); expect(w.auto.now()).toBeNull(); expect(w.written).toHaveLength(1);
     w.run.endBattle(); w.go(1); expect(w.written).toHaveLength(2);
   });
+  it('is as soon as a fight is over', () => { const w = watched(); w.go(10); w.run.tick(NO_INPUT); w.run.startBattle(); w.auto.step(); w.run.tick(NO_INPUT); w.auto.step(); expect(w.written).toHaveLength(1); w.run.endBattle(); w.run.tick(NO_INPUT); expect(w.auto.step()).toBe(true); });
   it('says when it fails, and tries again 30 s later', () => { const w = watched(); w.fail(true); expect(w.go(900).at(-1)).toBe(false); expect(w.go(899).every((s) => s === null)).toBe(true); w.fail(false); expect(w.go(1)).toEqual([true]); });
+});
+
+describe('the end of the chapter', () => {
+  const all = { M1: 'done', M2: 'done', M3: 'done' }, over = (more: object = {}, M4 = 'done') => repair({ ...least, playS: 900, gapS: 5, longestGapS: 210, quests: { ...all, M4, S2: 'done' }, counters: { births: 30, deaths: 4, chapterSeen: true }, ...more })!, end = { playS: 800, longestGapS: 200, sideDone: 1, births: 25, deaths: 3 };
+  it('has figures only when M4 is done, by default the present ones', () => {
+    for (const M4 of ['open', 'active', 'ready']) { const d = over({ end }, M4); expect([d.end, d.counters.chapterSeen, d.quests.M4]).toEqual([null, false, M4]); expect(repair(d)).toEqual(d); }
+    expect(over().end).toEqual({ playS: 900, longestGapS: 210, sideDone: 1, births: 30, deaths: 4 }); expect(over({ end }).end).toEqual(end); expect(over({ end: 'x' }).end!.playS).toBe(900); expect(over({ end: { ...end, playS: -4, sideDone: 7, births: 2.7 } }).end).toEqual({ ...end, playS: 0, births: 2 }); expect(over({ end }).counters.chapterSeen).toBe(true);
+  });
+  it.each(['open', 'active', 'ready', 'done'])('M4 %s comes back as it was saved, and gives nothing twice', (M4) => {
+    const d = over({ end }, M4), run = quested(d); expect(snapshot(run)).toEqual({ ...d, sources: snapshot(run).sources }); expect(run.boss.dead).toBe(M4 === 'ready' || M4 === 'done'); expect(run.march.state).toBe('none'); expect(run.chapterEnds).toBe(false); ticks(run, 60); expect(run.quests.state.M4).toBe(M4); expect(snapshot(run).end).toEqual(M4 === 'done' ? end : null); expect(quested(over({ end, counters: {} })).chapterEnds).toBe(true);
+  });
+  it('is told in the figures and does not change by playing on', () => { const s = shelf(), d = over({ end }); new SaveBook(s).write(d); expect(JSON.parse(s.kept.get(CHAPTER_KEY)!).data).toEqual({ chapterDone: true, ...end }); new SaveBook(s).write({ ...d, playS: 5000 }); expect(JSON.parse(s.kept.get(CHAPTER_KEY)!).data).toEqual({ chapterDone: true, ...end }); });
 });

@@ -50,7 +50,8 @@ export function starOf(run: Session): Goal | null {
     const root = run.blades.filter((_, i) => !quests.hasClimbed(i)).map((m) => m.points[0]).sort((a, b) => far(a) - far(b))[0];
     return root ? { at: root, label: 'Tall blade' } : null;
   }
-  return null;
+  // M4: who calls the march, and from then on where the boss is.
+  return run.march.state === 'none' && run.battle === 'none' ? { at: dialogue.people.find((q) => q.who === 'bark')!.at, label: NAMES.bark } : { at: run.boss.position, label: 'Hollow' };
 }
 
 /** Where the star is to be drawn: what lies on the other side of the ground is reached through the entrance. */

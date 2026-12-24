@@ -7,7 +7,7 @@ import type { Tick } from './tick';
 import { ScentLayer, TRAIL_THRESHOLD, type ScentField } from './scent';
 import { len, UP, vec } from './vec';
 
-export const STATES = ['idle', 'searching', 'following', 'lost', 'biting', 'fetching', 'returning', 'resting', 'helping', 'digging', 'dead', 'unborn'] as const;
+export const STATES = ['idle', 'searching', 'following', 'lost', 'biting', 'fetching', 'returning', 'resting', 'helping', 'digging', 'marching', 'homing', 'dead', 'unborn'] as const;
 export type State = (typeof STATES)[number];
 /** Not to be met above ground. */
 const INDOORS: readonly string[] = ['idle', 'resting', 'digging', 'dead', 'unborn'];
@@ -34,6 +34,8 @@ export interface Nestmate extends Vec2 {
   /** While `digging`: which of the places at the wall it has. */
   place: number;
 }
+/** Where somebody on a march is to go now, how fast at most, how near is near enough, and what to look at there. */
+export interface Order extends Vec2 { speed: number; near: number; look: Vec2 }
 /** Where helpers take soil from. */
 export interface Site { take(): boolean; back(): void; finish(): void }
 
@@ -76,6 +78,8 @@ export class Colony {
   site: Site | null = null;
   /** Bodies above ground that nestmates go round. They are too small for the field of the ways home, which knows whole cells. */
   solid: readonly Capsule[] = [];
+  /** Orders for those who march, by their index; null: the march is over. */
+  orders: (a: Nestmate, index: number) => Order | null = () => null;
   /** How many come at most when the player calls for help. */
   called = 6;
   /** Others above ground whom they step round, but who are none of them. */
@@ -142,6 +146,23 @@ export class Colony {
     for (const a of called) { this.enter(a, 'helping'); a.struck = 0; }
     return called.length;
   }
+
+  /** Sends so many on a march: idle ones first, who come out at the edge of the mound, then the nearest to a place. */
+  march(count: number, p: Vec2): void {
+    const far = (a: Vec2) => Math.hypot(a.x - p.x, a.z - p.z), indoors = (a: Nestmate) => !isOut(a.state), living = this.ants.filter(lives);
+    const rest = living.filter((a) => a.state !== 'idle').sort((a, b) => far(a) - far(b)), way = Math.atan2(p.z, p.x);
+    [...living.filter((a) => a.state === 'idle'), ...rest].slice(0, count).forEach((a, i) => {
+      // All round the entrance, those on both sides of the place first.
+      if (indoors(a)) { a.heading = way + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.4; Object.assign(a, this.free({ x: Math.cos(a.heading) * NEST_RADIUS, z: Math.sin(a.heading) * NEST_RADIUS })); }
+      if (a.carrying) this.food.drop({ x: a.x, y: this.heightAt(a.x, a.z), z: a.z }, a.carrying);
+      a.carrying = null;
+      this.enter(a, 'marching');
+    });
+  }
+  /** The march is over: all who are on it go home. */
+  dismiss(): void { for (const a of this.ants) if (a.state === 'marching') this.enter(a, 'homing'); }
+  /** Moves an ant that somebody pushes or throws, as far as nothing is in the way. */
+  push(a: Nestmate, dx: number, dz: number): void { this.shift(a, Math.atan2(dz, dx), Math.hypot(dx, dz)); }
 
   /** Calls idle nestmates to dig, until four are at work. Each takes a load at once. @returns how many come */
   dig(): number {
@@ -330,6 +351,24 @@ export class Colony {
     if (a.time < LOAD) return;
     this.site!.finish();
     if (this.site!.take()) a.time = 0; else a.state = 'idle';
+  }
+
+  /** Goes where the march wants it. */
+  protected marching(a: Nestmate): void {
+    const o = this.orders(a, this.ants.indexOf(a));
+    if (!o) { this.enter(a, 'homing'); return; }
+    if (a.struck > 0) a.struck--;
+    const d = Math.hypot(o.x - a.x, o.z - a.z);
+    if (d <= o.near) { this.turnTo(a, { x: o.look.x - a.x, z: o.look.z - a.z }); return; }
+    this.turnTo(a, { x: o.x - a.x, z: o.z - a.z }, 3);
+    this.walk(a, Math.min(o.speed, d / DT));
+  }
+
+  /** Straight home from a march, whatever it smells or hears on the way. */
+  protected homing(a: Nestmate): void {
+    if (this.home.at(a.x, a.z) <= NEST_RADIUS) { this.enter(a, 'idle'); return; }
+    this.turnTo(a, this.home.direction(a));
+    this.walk(a, SPEED);
   }
 
   protected resting(a: Nestmate): void { if (a.time >= REST) this.enter(a, 'idle'); }

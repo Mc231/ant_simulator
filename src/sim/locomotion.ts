@@ -33,7 +33,7 @@ const STEP_OFF = 0.3, TIP = 0.93;
 /** Fastest turn round a blade, and how directly sideways the ant must want to go to turn at all. */
 const ROUND = 3.5 * DT, SIDEWAYS = 0.35;
 /** Most by which somebody inside a solid body is pushed out of it in one tick. */
-const GENTLE = 1.5 * DT;
+const GENTLE = 1.5;
 
 /** An ant's body walking over any surface at any slope. */
 export class Locomotion {
@@ -142,7 +142,7 @@ export class Locomotion {
 
   /** Slides along a solid body instead of entering it; whoever is inside already comes out slowly and never gets deeper. */
   private keepOut(c: Capsule, before: Vec3): void {
-    const reach = Math.min(c.radius, len(fromAxis(c, before)) + GENTLE);
+    const reach = Math.min(c.radius, len(fromAxis(c, before)) + (c.push ?? GENTLE) * DT);
     for (let i = 0; i < 4 && len(fromAxis(c, this.position)) < reach - 1e-6; i++) {
       const p = add(this.position, wayOut(c, this.position, this.up, reach)), floor = this.world.ray(add(p, this.up, 0.3), scale(this.up, -1), 1);
       this.position = floor ? add(p, this.up, Math.max(-0.12, Math.min(0.12, 0.3 + STANCE - floor.distance))) : p;

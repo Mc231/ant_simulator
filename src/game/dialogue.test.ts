@@ -30,7 +30,7 @@ describe('talking', () => {
   it('is closed by an enemy that hurts, not by hunger, and by death', () => {
     const { run, body, person } = make(); body.position = beside(person('bark'), 1); run.energy.value = 0; run.health.value = 50; press(run); run.tick(NO_INPUT); expect(run.health.value).toBeLessThan(50); expect(run.dialogue.box).not.toBeNull();
     // Ticks keep away from the mound: he stands far from it here.
-    run.dialogue.close(); Object.assign(run.dialogue.people.find((p) => p.who === 'bark')!, { at: vec(30, 0.155, 0) }); body.position = vec(31, 0, 0); expect(press(run)).toBe('bark.idle');
+    run.dialogue.close(); run.march.elder.put({ x: 30, z: 0 }, vec(1, 0, 0)); run.tick(NO_INPUT); body.position = vec(31, 0, 0); expect(press(run)).toBe('bark.idle');
     const t = run.enemy.all[0]; t.state = 'attached'; run.tick(NO_INPUT); expect(run.dialogue.box).toBeNull(); t.state = 'dead'; expect(press(run)).toBe('bark.idle'); run.health.value = 0; run.tick(NO_INPUT); expect(run.events).toContain('die'); expect(run.dialogue.box).toBeNull(); expect(run.partner).toBeNull();
   });
   it('does not mind what the ant carries, and tells who hears it', () => { const { run, body, person } = make(); body.position = beside(person('tilly'), 1); run.mandibles.carrying = 'seed'; run.tick(E); expect(run.events).toEqual(['talk']); expect(run.dialogue.box?.line).toBe('tilly.idle'); expect(run.mandibles.carrying).toBe('seed'); });

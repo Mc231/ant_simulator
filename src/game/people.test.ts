@@ -54,8 +54,8 @@ describe('Old Bark and the player', () => {
   });
   it('go past him when they keep walking to the entrance', () => { for (const aside of [-0.4, -0.1, 0.1, 0.4]) { const b = player(BARK.x * 2.2 + aside, BARK.z * 2.2 - aside), home = norm2(b.position); for (let i = 0; i < 60; i++) b.step(scale(home, -1), 5); expect(Math.hypot(b.position.x, b.position.z)).toBeLessThan(3.5); } });
   it('is solid in every session, beside the nest and not in it', () => {
-    let solid: readonly Capsule[] = []; const b = Object.assign(new FlatBody(), { avoid: (s: readonly Capsule[]) => { solid = s; } }), run = new Session({ seed: 1, body: b, nest }); expect(solid).toHaveLength(2); expect(solid[1]).toEqual(body); expect(run.colony.solid).toEqual([body]); for (const p of [body.a, body.b]) expect(nest.distance(p)).toBeGreaterThan(body.radius + 1);
-    expect(new Session({ seed: 1, body: b }).colony.solid).toHaveLength(1); expect(solid).toHaveLength(1);
+    let solid: readonly Capsule[] = []; const b = Object.assign(new FlatBody(), { avoid: (s: readonly Capsule[]) => { solid = s; } }), run = new Session({ seed: 1, body: b, nest }); expect(solid).toHaveLength(4); expect(solid[1]).toEqual(body); expect(run.colony.solid).toEqual([body, ...run.boss.solid]); for (const p of [body.a, body.b]) expect(nest.distance(p)).toBeGreaterThan(body.radius + 1);
+    expect(new Session({ seed: 1, body: b }).colony.solid).toHaveLength(3); expect(solid).toHaveLength(3);
   });
 });
 /** The way from the entrance to a place. */

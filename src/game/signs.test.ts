@@ -46,6 +46,6 @@ describe('the line', () => {
     }
   });
   it('is not there above ground, nor without a nest', () => { expect(guideLine(game({ M1: 'open' }, vec(12, 0, 0)))).toEqual([]); const r = new Session({ seed: 1, body: new FlatBody() }); r.inside = true; expect(guideLine(r)).toEqual([]); });
-  it('leads out without a star, and to the store with food', () => { const all = { M1: 'done', M2: 'done', M3: 'done', S1: 'done', S2: 'done' }, run = game(all, at('D')); expect(starOf(run)).toBeNull(); expect(guideLine(run)).toHaveLength(LINE_POINTS); run.mandibles.carrying = 'seed'; expect(wayOf(run, null).goal).toBe('S'); run.body.position = at('S', 1.5); const line = guideLine(run); expect(len(sub(line[line.length - 1], nest.floor('S', 0, 0)))).toBeLessThan(1.6); });
+  it('leads out without a star, and to the store with food', () => { const all = { M1: 'done', M2: 'done', M3: 'done', M4: 'done', S1: 'done', S2: 'done' }, run = game(all, at('D')); expect(starOf(run)).toBeNull(); expect(guideLine(run)).toHaveLength(LINE_POINTS); run.mandibles.carrying = 'seed'; expect(wayOf(run, null).goal).toBe('S'); run.body.position = at('S', 1.5); const line = guideLine(run); expect(len(sub(line[line.length - 1], nest.floor('S', 0, 0)))).toBeLessThan(1.6); });
   it('ends at the top of the shaft', () => { const run = game({ M1: 'active' }, add(nest.at('J1'), vec(0, -0.6, 0))), line = guideLine(run); expect(line.length).toBeLessThan(LINE_POINTS); expect(line[line.length - 1].y).toBeGreaterThan(-1); });
 });

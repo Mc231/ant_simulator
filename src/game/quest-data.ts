@@ -32,7 +32,7 @@ export const QUESTS: readonly QuestDef[] = [
   { id: 'M1', name: 'A Hungry Queen', main: true, after: null, giver: 'orsa', ender: 'orsa', goal: 5, what: 'pieces of food', reward: 'laying', made: true },
   { id: 'M2', name: 'Room to Grow', main: true, after: 'M1', giver: 'tilly', ender: 'tilly', goal: LOADS, what: 'loads', reward: 'places', made: true },
   { id: 'M3', name: 'Meat for the Young', main: true, after: 'M2', giver: 'tilly', ender: 'tilly', goal: 20, what: 'ants', reward: 'helpers', made: true },
-  { id: 'M4', name: 'Longshadow', main: true, after: 'M3', giver: 'bark', ender: 'orsa', goal: 1, what: 'spider', done: ['m4.done.2', 'm4.done.3'], reward: 'end', made: false },
+  { id: 'M4', name: 'Longshadow', main: true, after: 'M3', giver: 'bark', ender: 'orsa', goal: 1, what: 'spider', done: ['m4.done.2', 'm4.done.3'], reward: 'end', made: true },
   { id: 'S1', name: 'Nettle Is Missing', main: false, after: 'M1', giver: 'bark', ender: 'bark', goal: 1, what: 'ant brought home', reward: 'companion', made: true },
   { id: 'S2', name: 'The High View', main: false, after: 'M1', giver: 'bark', ender: 'bark', goal: 3, what: 'tall blades', reward: 'reach', made: true },
 ];

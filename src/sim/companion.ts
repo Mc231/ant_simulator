@@ -3,6 +3,7 @@ import { DT, HALF, type Vec2 } from './config';
 import { STANCE } from './locomotion';
 import { isInside, type Nest, type NodeId } from './nest';
 import { fromAxis, type Capsule } from './queen';
+import type { Spider } from './spider';
 import type { Helper, Tick } from './tick';
 import { add, angleTo, cross, dot, flatten, len, norm, rotate, scale, sub, UP, vec, type Vec3 } from './vec';
 import { marksIn, marksTo, standing, stride, towardsSide, tread, walked, type Mark, type Surface, type Walker } from './walkway';
@@ -43,6 +44,8 @@ const HEAL = 2, DOWN = secs(120), FASTEST = 9.5, LIMP = 3, HURT = 3.5;
 const BEHIND = 1.2, LOSES = 15, LATE = secs(3), WAITS = 10, SEES = 8;
 /** Fighting: how far from the player and from a place where she waits, how near she goes, and how she bites. */
 const AROUND = 5, GUARDS = 1.5, CLOSE = 0.62, BITES = 0.85, EACH = secs(0.8), SOFT = 6;
+/** The boss: how far from the middle of its belly she stands, from how near she bites, and what a bite does: as much as a nestmate in that time. */
+const BESIDE_BELLY = 0.95, GNAWS = 1.25, GNAW = EACH * DT;
 /** The hole of the nest: nobody walks across it. Near it, and in the nest, she goes exactly where the player went. */
 const HOLE = 1.3;
 /** Marks on the player's way: how far apart, and how many. */
@@ -107,6 +110,7 @@ export class Companion {
   private late = 0;
   private gap = 0;
   private goes = false;
+  private boss: Spider | null = null;
 
   constructor(private readonly paths: Paths) {
     const { nest, soil } = paths;
@@ -150,8 +154,9 @@ export class Companion {
     return true;
   }
 
-  /** One tick. @param enemies what crawls about above ground */
-  step(lead: Lead, enemies: readonly Tick[]): void {
+  /** One tick. @param enemies what crawls about above ground @param boss while it is fought */
+  step(lead: Lead, enemies: readonly Tick[], boss: Spider | null = null): void {
+    this.boss = boss;
     this.before = { position: this.who.position, heading: this.who.heading, up: this.who.up };
     this.fell = this.leapt = false;
     this.time++; this.struck++;
@@ -222,6 +227,7 @@ export class Companion {
   protected with(l: Lead, enemies: readonly Tick[]): void {
     this.foe = this.choose(l, enemies);
     if (this.foe) { this.fight(this.foe, l); return; }
+    if (this.boss?.state === 'held' && !this.inside && flat(this.boss.belly, this.waiting ? this.who.position : this.lead!) <= (this.waiting ? GUARDS : AROUND)) { this.gnaw(this.boss, l); return; }
     if (this.waiting) { this.yield(l); return; }
     // One that sits on the player is no target, but lets go when somebody stands beside.
     if (!l.inside && !this.inside && enemies.some((t) => t.state === 'attached')) { this.help(); return; }
@@ -256,6 +262,21 @@ export class Companion {
     this.struck = 0;
     t.bitten({ x: this.who.position.x, y: t.position.y, z: this.who.position.z }, SOFT, true);
   }
+
+  /** At the belly of the boss, while others hold it. */
+  private gnaw(boss: Spider, l: Lead): void {
+    const p = this.who.position, { belly } = boss, off = sub(p, belly), out = len(level(off)) > 1e-3 ? norm(level(off)) : scale(boss.heading, -1);
+    const at = add(belly, out, BESIDE_BELLY), d = flat(at, p), near = flat(belly, p);
+    if (d > 0.12) this.roam(at, Math.min(FASTEST, d * 8)); else this.yield(l);
+    if (near > 1.6) return;
+    this.face(sub(belly, p), 0.35);
+    if (near > GNAWS || this.struck < EACH) return;
+    this.struck = 0;
+    boss.gnawed(GNAW);
+  }
+
+  /** Somebody large pushes her aside. */
+  shoved(to: Vec2): void { this.who.position = vec(to.x, this.paths.soil(to.x, to.z) + STANCE, to.z); }
 
   // --- Following ----------------------------------------------------------------------------------------------------------
 

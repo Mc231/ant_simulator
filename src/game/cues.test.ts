@@ -18,7 +18,7 @@ const count = (all: Cue[], id: CueId) => all.filter((c) => c.id === id).length;
 
 describe('events', () => {
   it('have a sound, or stand in the list of silent ones', () => {
-    const silent: GameEvent[] = ['laid', 'freed'];
+    const silent: GameEvent[] = ['laid', 'freed', 'boss-lost'];
     for (const id of Object.keys(EVENTS) as GameEvent[]) { const all = hear([{ id }]); if (silent.includes(id)) expect(all).toEqual([]); else { expect(all).toHaveLength(1); expect(CUES).toContain(all[0].id); expect(all[0].pan).toBe(0); expect(all[0].level).toBeGreaterThan(0.2); } }
   });
   it('of a quest are heard once in a step, both kinds', () => { expect(hear([{ id: 'quest-done' }, { id: 'quest-new' }, { id: 'quest-new' }]).map((c) => c.id)).toEqual(['quest-done', 'quest-new']); expect(count(steps(new Cues(1), world(), 2, () => undefined), 'quest-new')).toBe(0); });
@@ -145,7 +145,8 @@ describe('mood', () => {
   it.each<[TickState, boolean]>([['attached', true], ['dropping', true], ['crawling', true], ['flipped', true], ['waiting', false], ['climbing', false], ['dead', false]])('a tick nearby that is %s: danger %s', (state, is) => {
     expect(after(tick(state, 6))).toBe(is ? 'danger' : 'calm'); expect(after({ ...tick(state, 6), inside: true })).toBe(is ? 'danger' : 'home'); expect(after(tick(state, 6.01))).toBe(state === 'attached' ? 'danger' : 'calm');
   });
-  it('of the events only a fight is danger, food is none', () => { for (const id of Object.keys(EVENTS) as GameEvent[]) expect(after({ heard: [{ id }] }), id).toBe(['strike', 'clank', 'spray', 'attached', 'nettle-bite'].includes(id) ? 'danger' : 'calm'); });
+  it('of the events only a fight is danger, food is none', () => { for (const id of Object.keys(EVENTS) as GameEvent[]) expect(after({ heard: [{ id }] }), id).toBe(['strike', 'clank', 'spray', 'attached', 'nettle-bite', 'boss-wakes', 'boss-lifts', 'boss-strikes', 'boss-crouches', 'boss-lands', 'boss-held', 'boss-hurt', 'boss-pressed'].includes(id) ? 'danger' : 'calm'); });
+  it('is danger as long as the fight with the boss lasts, wherever it is', () => { const c = new Cues(1), s = world({ battle: true }); steps(c, s, 900); expect(mood(c)).toBe('danger'); s.battle = false; steps(c, s, CALMS / DT); expect(mood(c)).toBe('calm'); });
   it('Nettle fights near the player or it is no danger', () => { const at = (x: number) => after({ heard: [{ id: 'nettle-bite', at: vec(x, 0, 0), who: 'nettle' }] }); expect(at(6)).toBe('danger'); expect(at(7)).toBe('calm'); });
   it.each([false, true])('danger ends 5 s after its last cause, inside %s', (inside) => {
     const c = new Cues(1), s = world({ inside, heard: [{ id: 'clank' }] }), n = CALMS / DT; steps(c, s, 60); s.heard = [{ id: 'strike' }]; steps(c, s, 1); steps(c, s, n - 1); expect(mood(c)).toBe('danger'); steps(c, s, 1); expect(mood(c)).toBe(inside ? 'home' : 'calm');

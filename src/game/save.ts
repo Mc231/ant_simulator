@@ -25,8 +25,12 @@ export interface SaveData extends QuestRecord {
   /** What nestmates were carrying, each at its place, and the player. It is not lying anywhere, so the limit of loose pieces does not touch it. */
   carried: { kind: FoodKind; x: number; z: number }[]; load: FoodKind | null;
   /** `deaths` counts nestmates and ants of the player. */
-  counters: { births: number; deaths: number; playerDeliveries: number; nestmateDeliveries: number; ticksKilled: number; ticksKilledWithHelp: number };
+  counters: { births: number; deaths: number; playerDeliveries: number; nestmateDeliveries: number; ticksKilled: number; ticksKilledWithHelp: number; /** The page at the end of the chapter was shown. */ chapterSeen: boolean };
+  /** Figures from the moment in which the chapter was done, or null before it. */
+  end: End | null;
 }
+/** What `ant.chapter` tells of a colony (§9.3). */
+export interface End { playS: number; longestGapS: number; sideDone: number; births: number; deaths: number }
 
 export const SAVE_KEY = 'ant.save', CHAPTER_KEY = 'ant.chapter', BROKEN_KEYS = ['ant.save.broken', 'ant.save.broken2'] as const;
 /** No place in the world is so high or deep; a piece without a height lies above ground. */
@@ -65,10 +69,11 @@ export function repair(v: unknown): SaveData | null {
   const pieces = (l: unknown) => (Array.isArray(l) ? l : []).map(fields).filter((p) => KINDS.includes(p.kind as FoodKind) && isNumber(p.x) && isNumber(p.z)), loose = pieces(v.loose).slice(-MOST_LOOSE);
   const sources = fields(v.sources), counters = fields(v.counters), n = (k: string) => whole(counters[k], 0, MOST, 0);
   const quests = questsOf(v, ages.length > 0 || n('births') > 0 || n('playerDeliveries') + n('nestmateDeliveries') >= 5), places = PLACES + (quests.quests.M2 === 'done' ? MORE_PLACES : 0);
+  const longestGapS = Math.max(gapS, real(v.longestGapS, 0, LONG, 0)), playS = real(v.playS, 0, LONG, 0), end = fields(v.end), sides = new Quests(quests).sideDone;
   return {
     ...quests,
     seed: whole(v.seed, 0, 2 ** 32 - 1, 1),
-    playS: real(v.playS, 0, LONG, 0), gapS, longestGapS: Math.max(gapS, real(v.longestGapS, 0, LONG, 0)),
+    playS, gapS, longestGapS,
     store: { ...counts, pile: pileOf(counts, pile) },
     nestmates,
     brood: ages.slice(0, Math.min(places, MATES - nestmates)).map((age) => ({ age })),
@@ -80,7 +85,9 @@ export function repair(v: unknown): SaveData | null {
     loose: loose.map((l) => ({ kind: l.kind as FoodKind, x: real(l.x, -HALF, HALF, 0), y: real(l.y, -HIGH, HIGH, HIGH), z: real(l.z, -HALF, HALF, 0) })),
     // Nobody carries more than one piece.
     carried: pieces(v.carried).slice(0, nestmates).map((l) => ({ kind: l.kind as FoodKind, x: real(l.x, -HALF, HALF, 0), z: real(l.z, -HALF, HALF, 0) })), load: KINDS.includes(v.load as FoodKind) ? (v.load as FoodKind) : null,
-    counters: { births: n('births'), deaths: n('deaths'), playerDeliveries: n('playerDeliveries'), nestmateDeliveries: n('nestmateDeliveries'), ticksKilled: n('ticksKilled'), ticksKilledWithHelp: n('ticksKilledWithHelp') },
+    counters: { births: n('births'), deaths: n('deaths'), playerDeliveries: n('playerDeliveries'), nestmateDeliveries: n('nestmateDeliveries'), ticksKilled: n('ticksKilled'), ticksKilledWithHelp: n('ticksKilledWithHelp'), chapterSeen: quests.quests.M4 === 'done' && counters.chapterSeen === true },
+    // Without figures of its own the present ones count, from now on.
+    end: quests.quests.M4 !== 'done' ? null : { playS: real(end.playS, 0, LONG, playS), longestGapS: real(end.longestGapS, 0, LONG, longestGapS), sideDone: whole(end.sideDone, 0, sides, sides), births: whole(end.births, 0, MOST, n('births')), deaths: whole(end.deaths, 0, MOST, n('deaths')) },
   };
 }
 
@@ -96,7 +103,8 @@ export function snapshot(run: Session): SaveData {
     loose: run.food.loose.map(({ kind, x, y, z }) => ({ kind, x, y, z })),
     // Soil is no food and left out: it is in the wall of room D again.
     carried: colony.ants.filter((a) => a.carrying).map(({ carrying: kind, x, z }) => ({ kind, x, z })), load: run.mandibles.carrying,
-    counters: { births: run.births, deaths: run.lost, playerDeliveries: run.playerDeliveries, nestmateDeliveries: colony.deliveries, ticksKilled: enemy.killed, ticksKilledWithHelp: enemy.killedWithHelp },
+    counters: { births: run.births, deaths: run.lost, playerDeliveries: run.playerDeliveries, nestmateDeliveries: colony.deliveries, ticksKilled: enemy.killed, ticksKilledWithHelp: enemy.killedWithHelp, chapterSeen: run.chapterSeen },
+    end: run.end,
   } satisfies { [K in keyof SaveData]: unknown })!;
 }
 
@@ -144,9 +152,9 @@ export class SaveBook {
   write(data: SaveData): boolean {
     if (!this.shelf || this.guarded) return false;
     try { this.shelf.setItem(SAVE_KEY, JSON.stringify({ version: VERSION, data })); } catch { return false; }
-    // Only a copy for reading; the next save makes up for one that fails. The end of the chapter comes with M4.
-    const { playS, longestGapS, counters: { births, deaths } } = data, { sideDone } = new Quests(data);
-    try { this.shelf.setItem(CHAPTER_KEY, JSON.stringify({ version: VERSION, data: { chapterDone: false, playS, longestGapS, sideDone, births, deaths } })); } catch { /* see above */ }
+    // Only a copy for reading; the next save makes up for one that fails.
+    const { playS, longestGapS, counters: { births, deaths } } = data, figures = data.end ?? { playS, longestGapS, sideDone: new Quests(data).sideDone, births, deaths };
+    try { this.shelf.setItem(CHAPTER_KEY, JSON.stringify({ version: VERSION, data: { chapterDone: !!data.end, ...figures } })); } catch { /* see above */ }
     return true;
   }
 
@@ -165,12 +173,13 @@ export class Autosave {
 
   constructor(private readonly book: Pick<SaveBook, 'write'>, private readonly run: Session) { this.last = run.ticks; this.known = this.turns; }
 
-  private get turns(): number { return this.run.births + this.run.lost + this.run.quests.changes; }
+  private get turns(): number { return this.run.births + this.run.lost + this.run.quests.changes + Number(this.run.chapterSeen); }
 
   /** After every tick. @returns whether it could be saved, or null if it was not the time for it */
   step(): boolean | null {
     const { run } = this;
-    if (this.turns !== this.known || run.battle === 'coming') this.due = true;
+    // What the fight has changed is saved as soon as it is over.
+    if (this.turns !== this.known || run.battle !== 'none') this.due = true;
     return this.due || run.ticks - this.last >= EVERY ? this.now() : null;
   }
 

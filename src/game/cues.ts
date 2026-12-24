@@ -45,6 +45,8 @@ export interface Snapshot {
   soil(x: number, z: number): number;
   enemies: readonly { id: number; state: TickState; position: Vec3 }[];
   heard: readonly Heard[];
+  /** A boss fight is on. */
+  battle?: boolean;
 }
 
 /** Where the player is outside the rules. */
@@ -90,6 +92,11 @@ export const EVENTS: Record<GameEvent, Sound | null> = {
   dig: { id: 'soil' }, dump: { id: 'soil' }, grown: { id: 'soil', pitch: 0.7 }, help: { id: 'alarm', level: 0.5 },
   waits: { id: 'talk', pitch: 0.9 }, comes: { id: 'talk', pitch: 1.1 }, 'nettle-back': { id: 'talk' },
   'nettle-bite': { id: 'strike', level: 0.6, varies: true }, 'nettle-down': { id: 'shaken', level: 0.6 },
+  // The boss, until it has sounds of its own: deep versions of others.
+  breath: { id: 'soil', pitch: 0.45, level: 1.5 }, march: { id: 'alarm' }, 'march-over': { id: 'talk', pitch: 0.78 }, rally: { id: 'alarm', pitch: 1.15 }, 'bark-down': { id: 'shaken', level: 0.8, pitch: 0.8 }, 'boss-lost': NONE,
+  'boss-wakes': { id: 'tick-near', level: 1.6, pitch: 0.4 }, 'boss-lifts': { id: 'tick-near', level: 1.6, pitch: 0.6 }, 'boss-strikes': { id: 'attached', level: 1.3, pitch: 0.6 }, 'boss-crouches': { id: 'tick-near', level: 1.6, pitch: 0.5 }, 'boss-leaps': { id: 'shaken', level: 1.2, pitch: 0.6 }, 'boss-lands': { id: 'soil', level: 2, pitch: 0.4 },
+  'boss-held': { id: 'shaken', level: 1.2, pitch: 0.8 }, 'boss-shakes': { id: 'tick-near', level: 1.6, pitch: 0.7 }, 'boss-throws': { id: 'attached', level: 1.2, pitch: 0.8 }, 'boss-blind': { id: 'tick-near', level: 1.6, pitch: 0.9 }, 'boss-dead': { id: 'tick-dead', level: 1.6, pitch: 0.5 },
+  'boss-hurt': { id: 'strike', varies: true }, 'boss-pressed': { id: 'clank', varies: true },
   laid: NONE, freed: NONE,
 };
 /** How high each character's antennae tap. */
@@ -115,7 +122,7 @@ const lives = (state: TickState) => state !== 'attached' && state !== 'dead';
 /** What a tick does that comes for somebody nearby or is fought with. */
 const fights = (state: TickState) => state === 'dropping' || state === 'crawling' || state === 'flipped';
 /** Events of a fight, whoever is in it. Biting food is none. */
-const BLOWS: ReadonlySet<GameEvent> = new Set<GameEvent>(['strike', 'clank', 'spray', 'attached', 'nettle-bite']);
+const BLOWS: ReadonlySet<GameEvent> = new Set<GameEvent>(['strike', 'clank', 'spray', 'attached', 'nettle-bite', 'boss-wakes', 'boss-lifts', 'boss-strikes', 'boss-crouches', 'boss-lands', 'boss-held', 'boss-hurt', 'boss-pressed']);
 /** How long danger outlasts its last cause. */
 export const CALMS = 5;
 /** How loud something is at a distance. */
@@ -175,7 +182,7 @@ export class Cues {
   /** Whether there is a cause of danger in this step. What has a place counts only near the player. */
   private threatened(s: Snapshot): boolean {
     const near = (p: Vec3) => Math.hypot(p.x - s.position.x, p.y - s.position.y, p.z - s.position.z) <= TICK.near;
-    return s.heard.some((h) => BLOWS.has(h.id) && (!h.at || near(h.at))) || s.enemies.some((t) => t.state === 'attached' || (fights(t.state) && near(t.position)));
+    return !!s.battle || s.heard.some((h) => BLOWS.has(h.id) && (!h.at || near(h.at))) || s.enemies.some((t) => t.state === 'attached' || (fights(t.state) && near(t.position)));
   }
 
   private event(h: Heard, s: Snapshot): void {

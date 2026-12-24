@@ -11,10 +11,15 @@ export interface Obstacle extends Vec2 { r: number }
 export type FoodKind = 'fruit' | 'seed' | 'meat';
 export interface SourceDef extends Vec2 { id: string; kind: FoodKind; units: number; raised: boolean }
 
-export interface Layout { sources: SourceDef[]; obstacles: Obstacle[] }
+export interface Layout {
+  sources: SourceDef[]; obstacles: Obstacle[];
+  /** Middle of the hollow where the boss lives (chapter-1 §7). */
+  hollow?: Vec2;
+}
 
 /** The one hand-made level. Obstacles are the footprints that nestmates walk around. */
-export const LAYOUT: Layout = {
+export const LAYOUT: Layout & { hollow: Vec2 } = {
+  hollow: { x: -62, z: 62 },
   sources: [
     { id: 'F1', kind: 'fruit', x: 18, z: -24, units: 12, raised: false },
     { id: 'F2', kind: 'seed', x: -33, z: 44, units: 14, raised: false },

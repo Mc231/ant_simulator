@@ -9,7 +9,9 @@ import type { Quests } from './quests';
 const CALLED = Math.round(4 / DT);
 
 /** A conversation: its lines, and what its last line does. */
-interface Talk { lines: readonly LineId[]; quest?: QuestId; again?: true; frees?: true }
+interface Talk { lines: readonly LineId[]; quest?: QuestId; again?: true; frees?: true; /** Old Bark calls the others. */ calls?: boolean; /** He has said what he owed. */ owed?: true }
+/** What Old Bark says while M4 is active, and whether the march begins when that is said. */
+export interface Word { line: 'few' | 'wait' | 'lost'; calls: boolean }
 
 /** What is said, by whom and when. It knows no keys and no screens. */
 export class Dialogue {
@@ -31,6 +33,13 @@ export class Dialogue {
   /** Who is not to be spoken to now, though near enough. */
   passes: (p: Person) => boolean = () => false;
 
+  /** What Old Bark has to say about the boss; it hangs on the number of ants and on the march, which the session knows. */
+  word: () => Word = () => ({ line: 'wait', calls: false });
+  /** The word to march was given in this tick. */
+  marches = false;
+  /** The boss died out of his sight: he has a line about that for the next talk. */
+  owes = false;
+
   constructor(readonly people: readonly Person[], private readonly quests: Quests) {}
 
   /** What somebody has to say now, the first that applies (§5). */
@@ -43,17 +52,21 @@ export class Dialogue {
       // With her tick beside her, or on the way home, she has no time.
       if (!quests.s1TickDead || quests.s1Step !== 'searching') return null;
     }
+    if (who === 'bark' && this.owes) return { lines: linesOf('m4.done.1'), owed: true };
     const ends = first('ender', 'ready');
     if (ends) return { lines: ends.done ? ends.done.flatMap(linesOf) : about(ends.id, 'done'), quest: ends.id };
     const starts = first('giver', 'open');
     if (starts) return { lines: about(starts.id, 'start'), quest: starts.id };
-    for (const q of quests.of(who, 'giver', 'active')) { const lines = about(q.id, 'wait'); if (lines.length) return { lines }; }
+    for (const q of quests.of(who, 'giver', 'active')) {
+      if (q.id === 'M4') { const { line, calls } = this.word(); return { lines: linesOf(`m4.${line}`), calls }; }
+      const lines = about(q.id, 'wait'); if (lines.length) return { lines };
+    }
     const lines = linesOf(`${who}.idle`);
     return lines.length ? { lines } : null;
   }
 
   /** Whether somebody has something new to say, or is looked for. */
-  calls(who: Speaker): boolean { const { quests } = this; return quests.calls(who) || (who === 'nettle' && quests.state.S1 === 'active' && quests.s1Step === 'searching'); }
+  calls(who: Speaker): boolean { const { quests } = this; return quests.calls(who) || (who === 'bark' && this.owes) || (who === 'nettle' && quests.state.S1 === 'active' && quests.s1Step === 'searching'); }
 
   /** The nearest in reach who has something to say. */
   near(from: Vec3): Person | null {
@@ -65,10 +78,12 @@ export class Dialogue {
   press(from: Vec3): boolean {
     if (this.box) {
       if (++this.at < this.talk!.lines.length) { this.show(this.box.person); return true; }
-      const { quest, again, frees } = this.talk!;
+      const { quest, again, frees, calls, owed } = this.talk!;
       if (quest) this.quests.turn(quest);
       if (frees) this.quests.bring('freed');
       if (again) this.greets = null;
+      if (calls) this.marches = true;
+      if (owed) this.owes = false;
       this.close();
       return true;
     }

@@ -10,11 +10,13 @@ import { Health } from '../sim/health';
 import { STANCE } from '../sim/locomotion';
 import { lookouts, TOP } from '../sim/lookouts';
 import { isInside, Nest } from '../sim/nest';
-import { Colony, STATES } from '../sim/nestmates';
+import { March, Elder } from '../sim/march';
+import { Colony, isOut, STATES } from '../sim/nestmates';
 import { restingPlace } from '../sim/rest';
 import { queenBody, type Capsule } from '../sim/queen';
 import { Rng } from '../sim/rng';
 import { ScentField, ScentLayer } from '../sim/scent';
+import { HEARD, Spider, WAKES, type SpiderEvent, type Victim } from '../sim/spider';
 import { Store } from '../sim/store';
 import { Combat, headOf, targetOf, type Clear } from '../sim/combat';
 import { closest, type Stem } from '../sim/stems';
@@ -23,10 +25,10 @@ import { Trail } from '../sim/trail';
 import { dot, len, norm, sub, UP, vec, type Vec3 } from '../sim/vec';
 import { Dialogue } from './dialogue';
 import { LINES, type Speaker } from './lines';
-import { BARK, barkBody, BESIDE_BARK, nettleAt, peopleOf, type Person } from './people';
+import { BARK, BARK_LOOKS, barkBody, BESIDE_BARK, nettleAt, peopleOf, type Person } from './people';
 import type { QuestId } from './quest-data';
 import { Quests } from './quests';
-import type { SaveData } from './save';
+import type { End, SaveData } from './save';
 
 export interface PlayerInput {
   /** Wanted direction in the world, length 0 to 1. */
@@ -67,7 +69,13 @@ export type GameEvent = 'bite' | 'pickup' | 'drop' | 'deliver' | 'nestmate-deliv
   /** A load of soil comes out of the wall, is dumped where it counts, nestmates come to dig, and room D has grown. */
   | 'dig' | 'dump' | 'help' | 'grown'
   /** Nettle: is free, is told to wait or to come, bites something, falls and goes home, is back. */
-  | 'freed' | 'waits' | 'comes' | 'nettle-bite' | 'nettle-down' | 'nettle-back';
+  | 'freed' | 'waits' | 'comes' | 'nettle-bite' | 'nettle-down' | 'nettle-back'
+  /** The boss breathes in its sleep, somebody is near. */
+  | 'breath'
+  /** The march begins; goes home without a fight; is called back to the legs in the fight. Old Bark sits down. The fight ends without a win. */
+  | 'march' | 'march-over' | 'rally' | 'bark-down' | 'boss-lost'
+  /** The player bites the boss while it is held, and while its belly is pressed to the ground. */
+  | 'boss-hurt' | 'boss-pressed' | SpiderEvent;
 /** An event as something to be heard: where it happened, if that is not simply at the player's, and who speaks. */
 export interface Heard { id: GameEvent; at?: Vec3; who?: Speaker }
 /** Short answers to a key press that could not do anything. */
@@ -80,6 +88,15 @@ const RIDDEN = 0.75, RIDE_DAMAGE = 3, CALL = Math.round(15 / DT), FREE_EGGS = 3,
 const WARNS = 5, FORGETS = 12, IS_HOME = 4;
 /** An ant whose body is higher than this over the soil has climbed something. */
 const CLIMBED = 0.55;
+/** Out of reach of the boss's legs, over the soil. */
+const HIGH = 1.2;
+/** The fight is over for whoever has been so far from the hollow for so long. */
+const FLED = 25, FLED_FOR = Math.round(5 / DT);
+const BREATH = Math.round(3 / DT);
+/** What the boss leaves: meat. Old Bark says something about it from so far away; so near to it nobody has time for him. */
+const REMAINS = 30, IN_SIGHT = 20, BUSY = 5;
+/** Ticks live so far from the hollow. */
+const FREE_OF_TICKS = 20;
 
 export interface SessionOptions {
   seed: number; body: Body; layout?: Layout; heightOf?: (d: SourceDef) => number; home?: HomeField;
@@ -140,6 +157,14 @@ export class Session {
   readonly nest?: Nest;
   /** The ticks. */
   readonly enemy: Ticks;
+  /** Longshadow, asleep in its hollow until quest M4 (§7). It is none of the ticks. */
+  readonly boss: Spider;
+  /** Those who go with the player to fight it, and Old Bark, wherever he is. */
+  readonly march: March;
+  /** The figures of the chapter, once it is done (§9.3). */
+  end: End | null = null;
+  /** The page about it has been shown. */
+  chapterSeen = false;
   /** Nettle, wherever she is. */
   readonly nettle: Companion;
   combat = new Combat();
@@ -161,6 +186,11 @@ export class Session {
   private talkHeld = false;
   private sprinting = 0;
   private readonly her: Person;
+  private readonly bark: Person;
+  /** The last fight was lost, and Old Bark has not spoken of it. Ticks that the player has been too far from the fight, and until the next breath. */
+  private beaten = false;
+  private fled = 0;
+  private breath = 0;
   private warned = false;
   private onBlade = false;
   private offBlade = false;
@@ -170,7 +200,7 @@ export class Session {
     const layout = o.layout ?? LAYOUT, { from } = o;
     this.seed = from?.seed ?? o.seed;
     this.ticks = from ? Math.round(from.playS / DT) : 0;
-    const lot = this.seed + this.ticks, out = Math.floor((from?.nestmates ?? 0) / 3);
+    const hollow = layout.hollow ?? LAYOUT.hollow, lot = this.seed + this.ticks, out = Math.floor((from?.nestmates ?? 0) / 3);
     this.store = new Store(from?.store, from?.store.pile);
     this.body = o.body;
     this.nest = o.nest;
@@ -185,21 +215,26 @@ export class Session {
     // Without a nest there is no inside, but the young need a place all the same.
     const nest = o.nest ?? new Nest(this.soil(0, 0));
     this.quests = new Quests(from && { quests: from.quests, m1Units: from.m1Units, loads: from.loads, s2: from.s2, s1Step: from.s1Step, s1TickDead: from.s1TickDead });
-    this.enemy = new Ticks(blades.filter((m) => !this.blades.includes(m)), { soil: this.soil, blocked }, this.food, new Rng(lot + 1), LOST, !this.quests.s1TickDead);
+    this.enemy = new Ticks(blades.filter((m) => !this.blades.includes(m) && Math.hypot(m.points[0].x - hollow.x, m.points[0].z - hollow.z) > FREE_OF_TICKS), { soil: this.soil, blocked }, this.food, new Rng(lot + 1), LOST, !this.quests.s1TickDead);
     this.digging = new Digging(this.quests.count('M2'), nest, this.soil, (p, lying, zone) => restingPlace(p, floors, lying, zone));
     this.colony.site = this.digging;
-    const bark = barkBody(this.soil), litter = o.litter ?? (() => false);
-    this.nettle = new Companion({ nest: o.nest, soil: this.soil, blocked: (x, z) => blocked(x, z) || litter(x, z), way: (p) => home.direction(p), solid: [bark], clear: this.clear });
+    this.boss = new Spider(hollow, { soil: this.soil, blocked });
+    if (this.quests.count('M4')) this.boss.bury();
+    const bark = barkBody(this.soil), solid = [bark, ...this.boss.solid], litter = o.litter ?? (() => false);
+    this.nettle = new Companion({ nest: o.nest, soil: this.soil, blocked: (x, z) => blocked(x, z) || litter(x, z), way: (p) => home.direction(p), solid, clear: this.clear });
+    this.march = new March(this.colony, new Elder(BARK, BARK_LOOKS, bark, { soil: this.soil, blocked }, this.boss.solid), this.boss, home);
     this.her = nettleAt(this.nettle.who.position, false);
     this.dialogue = new Dialogue([...peopleOf(nest, this.soil), this.her], this.quests);
-    this.dialogue.passes = (p) => p === this.her && !this.addresses(p);
+    this.bark = this.dialogue.people.find((p) => p.who === 'bark')!;
+    this.dialogue.passes = (p) => (p === this.her || p === this.bark) && !this.addresses(p);
+    this.dialogue.word = () => (this.march.state !== 'none' || this.battle !== 'none' ? { line: 'wait', calls: false } : this.beaten ? { line: 'lost', calls: true } : this.march.ready ? { line: 'wait', calls: true } : { line: 'few', calls: false });
     this.brood = new Brood(nest, this.store, o.laying ?? this.quests.has('laying'));
     this.brood.second = this.quests.has('places');
     this.caretakers = new Caretakers(nest, new Rng(lot + 2), this.brood.places);
     if (this.brood.second) this.caretakers.open('D');
     if (this.quests.has('helpers')) this.colony.called = MORE_HELPERS;
-    this.colony.solid = [bark];
-    this.body.avoid?.(o.nest ? [queenBody(o.nest), bark] : [bark]);
+    this.colony.solid = solid;
+    this.body.avoid?.(o.nest ? [queenBody(o.nest), ...solid] : solid);
     if (from) this.restore(from);
     this.inside = isInside(this.depth);
     this.settle();
@@ -218,12 +253,13 @@ export class Session {
     this.meet();
   }
 
-  /** Where Nettle can be spoken to now. */
-  private meet(): void { const { her, nettle } = this; her.at = nettle.who.position; her.inside = nettle.inside; her.away = nettle.away; }
+  /** Where Nettle and Old Bark can be spoken to now. */
+  private meet(): void { const { her, nettle } = this; her.at = nettle.who.position; her.inside = nettle.inside; her.away = nettle.away; this.bark.at = this.march.elder.who.position; }
 
-  /** As a companion she is always near: only who looks at her, with nothing else to do for that key, speaks to her. */
+  /** Who goes with the player is always near: only who looks at them, with nothing else to do for that key, speaks to them. */
   private addresses(p: Person): boolean {
-    if (this.nettle.errand !== 'with' && this.nettle.errand !== 'down') return true;
+    if (p === this.her ? this.nettle.errand !== 'with' && this.nettle.errand !== 'down' : this.march.elder.duty === 'post') return true;
+    if (this.battle !== 'none' && this.fromBoss <= BUSY) return false;
     const d = sub(p.at, this.head);
     return this.prompt === null && dot(norm(d), this.heading) > 0.75;
   }
@@ -234,6 +270,7 @@ export class Session {
     this.gap = Math.round(d.gapS / DT); this.longestGap = Math.round(d.longestGapS / DT);
     this.energy.value = d.energy; this.health.value = d.health;
     this.births = c.births; this.colony.losses = c.deaths;
+    this.end = d.end && { ...d.end }; this.chapterSeen = c.chapterSeen;
     this.playerDeliveries = c.playerDeliveries; this.colony.deliveries = c.nestmateDeliveries;
     this.enemy.killed = c.ticksKilled; this.enemy.killedWithHelp = c.ticksKilledWithHelp;
     for (const s of this.food.sources) if (d.sources[s.id]) Object.assign(s, d.sources[s.id]);
@@ -249,6 +286,11 @@ export class Session {
   get savable(): boolean { return this.ticks > 0 && !this.ended && !this.dying && this.battle !== 'on'; }
   /** All ants that have died: nestmates and those of the player. */
   get lost(): number { return this.colony.losses + this.deaths; }
+
+  /** The chapter is done and its page has not been shown. */
+  get chapterEnds(): boolean { return !!this.end && !this.chapterSeen; }
+  /** The page about the chapter is shown, once in every colony. */
+  seeChapter(): void { this.chapterSeen = true; }
 
   /** To be called inside a tick: the fight begins with the next one, so that this one can still be saved. */
   startBattle(): void { if (this.battle === 'none') this.battle = 'coming'; }
@@ -269,8 +311,12 @@ export class Session {
   get digs(): boolean { return this.quests.state.M2 === 'active' && !!this.nest; }
   /** What to do with the soil in the mandibles: take it out, take it farther, or drop it. */
   get soilTo(): 'out' | 'farther' | 'here' | null { return this.mandibles.carrying !== 'soil' ? null : this.inside ? 'out' : this.digging.counts(this.body.position) ? 'here' : 'farther'; }
+  private get foes(): readonly (Tick | Spider)[] { return this.boss.open ? [...this.enemy.all, this.boss] : this.enemy.all; }
+  private get fromBoss(): number { const { position: p } = this.body, b = this.boss.position; return Math.hypot(p.x - b.x, p.z - b.z); }
+  /** Something large breathes nearby, and the ground drums. */
+  get drums(): boolean { return this.boss.state === 'sleeping' && !this.inside && this.acts && this.fromBoss <= HEARD; }
   /** The enemy that a bite would hit. */
-  get target(): Tick | null { return this.dying ? null : targetOf(this.enemy.all, this.head, this.heading, this.clear); }
+  get target(): Tick | Spider | null { return this.dying ? null : targetOf(this.foes, this.head, this.heading, this.clear); }
   get prompt(): Prompt | 'eat' { return this.mandibles.prompt ?? (this.atStore && !this.mandibles.carrying && this.energy.value <= HUNGRY && this.store.total ? 'eat' : null); }
 
   tick(wish: PlayerInput): void {
@@ -278,7 +324,8 @@ export class Session {
     this.events = []; this.heard = []; quests.news = []; dialogue.said = [];
     if (this.ended) return;
     this.ticks++;
-    if (this.battle === 'coming') this.battle = 'on';
+    this.boss.begin();
+    if (this.battle === 'coming') { this.battle = 'on'; this.fled = 0; this.boss.wake(); this.march.fight(); }
     // The key is watched while nobody lives to use it, too.
     const sprays = !!wish.acid && !this.acidHeld;
     this.acidHeld = !!wish.acid;
@@ -297,7 +344,9 @@ export class Session {
     this.onBlade = !!this.body.stem;
     if (this.acts) this.fight(input, sprays);
     this.enemies(landed, ridden);
+    this.hunt();
     this.escort(input);
+    this.judge();
     // Whoever an enemy has just killed does nothing more.
     if (!this.acts) input = NO_INPUT;
 
@@ -315,6 +364,8 @@ export class Session {
     if (!input.scent) this.layer.stop();
     else if (Math.abs(p.x) <= HALF && Math.abs(p.z) <= HALF) { const at = this.inside ? p : this.trail.step(p); if (this.layer.lay(this.scent, at.x, at.z)) this.playerDeposits++; }
     this.colony.enemies = this.enemy.all; this.colony.others = this.nettle.out ? [this.nettle.who.position] : [];
+    if (this.march.step({ position: p, out: !this.inside && this.grounded })) this.tell('march-over', this.march.elder.who.position);
+    this.bark.at = this.march.elder.who.position;
     const { dumped } = this.digging;
     this.colony.step();
     for (let n = this.digging.dumped - dumped; n > 0; n--) this.heard.push({ id: 'dump', at: vec(HEAP.x, this.digging.level(HEAP), HEAP.z) });
@@ -356,6 +407,7 @@ export class Session {
     if (input.track) quests.next();
     dialogue.step(this.body.position);
     if (pressed && !this.combat.biting && !this.target && dialogue.press(this.body.position)) this.spoke = true;
+    if (dialogue.marches) { dialogue.marches = this.beaten = false; if (this.march.call(this.body.position)) this.tell('march', this.bark.at); }
     for (const n of quests.news) if (n.state === 'done') this.reward(n.id);
     return this.spoke ? { ...input, bite: false } : input;
   }
@@ -366,6 +418,7 @@ export class Session {
     if (reward === 'laying') { this.brood.laying = true; this.layFree(FREE_EGGS); }
     if (reward === 'helpers') this.colony.called = MORE_HELPERS;
     if (reward === 'companion') this.nettle.enter('with');
+    if (reward === 'end') this.end = { playS: this.seconds, longestGapS: this.longestGap * DT, sideDone: this.quests.sideDone, births: this.births, deaths: this.lost };
     if (reward === 'places') { this.brood.second = true; this.caretakers.open('D'); }
   }
 
@@ -375,7 +428,10 @@ export class Session {
     quests.add('M1', this.events.filter((e) => e === 'deliver' || e === 'nestmate-deliver').length);
     quests.reach('M2', this.digging.dumped);
     quests.reach('M3', this.ants);
+    if (this.boss.dead) quests.reach('M4', 1);
     if (this.enemy.guard?.state === 'dead') quests.killGuard();
+    const { hollow } = this.boss, { x, z } = body.position;
+    if (quests.state.M4 === 'active' && this.acts && !this.inside && !this.boss.dead && Math.hypot(x - hollow.x, z - hollow.z) <= WAKES) this.startBattle();
     const top = body.stem ? this.blades.indexOf(body.stem) : -1;
     if (top >= 0 && !this.dying && closest(body.stem!, body.position).s > TOP * body.stem!.length && quests.climb(top)) dialogue.call('s2.top');
     for (const n of quests.news) if (n.state === 'open') this.tell('quest-new'); else if (n.state === 'done') this.tell('quest-done');
@@ -406,6 +462,8 @@ export class Session {
   private call(input: PlayerInput): void {
     if (this.callWait > 0) this.callWait--;
     if (!input.alarm || this.callWait > 0 || this.inside) return;
+    // In the fight it brings those back who let go of the legs, and nobody else.
+    if (this.battle === 'on') { if (this.boss.hurry()) { this.callWait = CALL; this.tell('rally'); } return; }
     this.callWait = CALL;
     this.colony.alarm(this.body.position);
     this.tell('alarm');
@@ -413,14 +471,54 @@ export class Session {
 
   /** Bite and acid of the player. @param pressed the acid key went down in this tick */
   private fight(input: PlayerInput, pressed: boolean): void {
-    const { combat } = this, all = this.enemy.all, loaded = this.mandibles.carrying !== null, target = this.target;
+    const { combat, foes: all } = this, loaded = this.mandibles.carrying !== null, target = this.target;
     if (loaded) { combat.cancel(); if (input.bite && !this.held && target) this.say('loaded'); }
     if (!input.bite) this.fought = false;
     else if (target || combat.biting) this.fought = true;
     combat.stepBite(input.bite && !loaded, all, this.head, this.heading, this.clear);
-    if (combat.struck) this.tell(combat.struck === 'soft' ? 'strike' : 'clank');
+    if (combat.struck) this.tell(combat.victim === this.boss ? (combat.struck === 'soft' ? 'boss-hurt' : 'boss-pressed') : combat.struck === 'soft' ? 'strike' : 'clank');
     if (combat.stepAcid(pressed, this.inside, all, this.head, norm(input.aim ?? this.heading), this.clear)) this.tell('spray');
     else if (pressed && !combat.sprays) this.say('no-acid');
+  }
+
+  /** The player stands on the ground or in the nest, and has climbed nothing. */
+  private get grounded(): boolean { const { body } = this, p = body.position; return !body.stem && !body.falling && (this.inside || p.y - this.soil(p.x, p.z) < CLIMBED); }
+
+  /** Everybody whom the boss can hurt, in the order in which it chooses of equally near ones. */
+  private get victims(): Victim[] {
+    const { nettle, march, colony, body: { position: p, stem } } = this, { elder } = march, all: Victim[] = [];
+    if (this.acts && !this.inside) all.push({ kind: 'player', x: p.x, z: p.z, sought: true, high: !!stem || p.y - this.soil(p.x, p.z) > HIGH, lose: (n) => this.wound(n) });
+    if (nettle.out && nettle.errand === 'with' && nettle.health > 0) all.push({ kind: 'friend', x: nettle.who.position.x, z: nettle.who.position.z, sought: true, lose: (n) => { nettle.health = Math.max(0, nettle.health - n); } });
+    if (elder.duty === 'fight' && !elder.sits) all.push({ kind: 'friend', x: elder.who.position.x, z: elder.who.position.z, sought: true, lose: (n) => { elder.lose(n); if (elder.sits) this.tell('bark-down', elder.who.position); } });
+    for (const a of colony.ants) if (isOut(a.state) && a.health > 0) all.push({ kind: 'ant', x: a.x, z: a.z, sought: a.state === 'marching', lose: (n) => { a.health = Math.max(0, a.health - n); } });
+    return all;
+  }
+
+  /** The boss: asleep, in the fight, or on its way back. */
+  private hunt(): void {
+    const { boss, march, colony, nettle } = this, on = this.battle === 'on';
+    if (this.drums) { if (--this.breath < 0) { this.breath = BREATH; this.tell('breath', boss.position); } } else this.breath = 0;
+    boss.step(on ? this.victims : [], on ? march.fighters : []);
+    for (const a of colony.ants) if (isOut(a.state)) { const q = boss.shove(a); if (q) colony.push(a, q.x - a.x, q.z - a.z); }
+    const q = nettle.out ? boss.shove(nettle.who.position) : null;
+    if (q) nettle.shoved(q);
+    if (boss.carcass?.left === 0 && !boss.gone) { this.food.remove(boss.carcass); boss.bury(); }
+  }
+
+  /** How the fight stands, after everybody who can hurt the boss. */
+  private judge(): void {
+    const { boss, march, dialogue, body: { position: p } } = this;
+    for (const e of boss.events) this.tell(e, boss.position);
+    if (this.battle !== 'on') return;
+    this.fled = Math.hypot(p.x - boss.hollow.x, p.z - boss.hollow.z) > FLED ? this.fled + 1 : 0;
+    if (boss.dead) {
+      const { x, y, z } = boss.belly;
+      boss.carcass = this.food.add({ id: 'boss', kind: 'meat', x, z, units: REMAINS, raised: false }, y + STANCE);
+      if (len(sub(march.elder.who.position, p)) <= IN_SIGHT) dialogue.call('m4.done.1'); else dialogue.owes = true;
+    } else if (this.acts && !this.inside && this.fled < FLED_FOR) return;
+    else { boss.rest(); this.beaten = true; this.tell('boss-lost'); }
+    march.end();
+    this.endBattle();
   }
 
   /** Nettle: lost, on her way home, or beside the player (§5 S1, §6). */
@@ -428,8 +526,8 @@ export class Session {
     const { nettle, body, quests, dialogue } = this, p = body.position, was = nettle.errand;
     if (input.wait && nettle.tell()) this.tell(nettle.waiting ? 'waits' : 'comes', nettle.who.position, 'nettle');
     if (nettle.errand === 'stuck' && quests.s1Step === 'freed') { nettle.enter('limping'); this.tell('freed', nettle.who.position, 'nettle'); }
-    const grounded = !body.stem && !body.falling && (this.inside || p.y - this.soil(p.x, p.z) < CLIMBED);
-    nettle.step({ position: p, up: body.up ?? UP, inside: this.inside, alive: !this.dying, grounded, eye: input.eye ?? this.head, aim: norm(input.aim ?? this.heading) }, this.enemy.all);
+    const { grounded } = this;
+    nettle.step({ position: p, up: body.up ?? UP, inside: this.inside, alive: !this.dying, grounded, eye: input.eye ?? this.head, aim: norm(input.aim ?? this.heading) }, this.enemy.all, this.boss.open ? this.boss : null);
     if (nettle.struck === 0) this.tell('nettle-bite', nettle.who.position, 'nettle');
     if (nettle.fell) { dialogue.call('nettle.down'); this.tell('nettle-down', nettle.who.position, 'nettle'); }
     if (was === 'down' && nettle.errand === 'with') this.tell('nettle-back', nettle.who.position, 'nettle');
@@ -527,7 +625,7 @@ export class Session {
     for (const l of this.food.loose) { add(l.id); add(l.x); add(l.y); add(l.z); add(l.time); }
     this.digging.state.forEach(add);
     for (const t of this.enemy.all) { add(t.position.x); add(t.position.y); add(t.position.z); add(t.health); }
-    this.brood.state.forEach(add); this.quests.numbers.forEach(add); this.caretakers.state.forEach(add); this.nettle.numbers.forEach(add);
+    this.brood.state.forEach(add); this.quests.numbers.forEach(add); this.caretakers.state.forEach(add); this.nettle.numbers.forEach(add); this.boss.numbers.forEach(add); this.march.numbers.forEach(add);
     this.scent.cells.forEach(add);
     return (h >>> 0).toString(16);
   }

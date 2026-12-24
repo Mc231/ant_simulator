@@ -6,7 +6,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 
 | Id | What | State | Spec |
 |---|---|---|---|
-| F-07 | Longshadow, the spider; end of the chapter | being built: body and rules first, then the fight in the picture and the chapter page | [chapter-1](specs/chapter-1.md) §7, §8 |
+| F-07 | Longshadow, the spider; end of the chapter | body and rules are done; being built: the fight in the game, its texts, sounds and the chapter page | [chapter-1](specs/chapter-1.md) §7, §8 |
 
 ## Next: chapter 1, "The Hungry Queen" (approved)
 

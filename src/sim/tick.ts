@@ -1,3 +1,4 @@
+import type { Part, Target } from './combat';
 import { DT, HALF, type Vec2 } from './config';
 import type { Food, Source } from './food';
 import { isOut } from './nestmates';
@@ -31,7 +32,7 @@ const LEASH = 3, ROUND = 1.9, BESIDE_POST = 0.85;
 const flat = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.z - b.z);
 const within = (post: Vec2, p: Vec2): Vec2 => { const k = Math.min(1, LEASH / Math.max(1e-6, flat(post, p))); return { x: post.x + (p.x - post.x) * k, z: post.z + (p.z - post.z) * k }; };
 
-export class Tick {
+export class Tick implements Target {
   state: TickState = 'waiting';
   /** Ticks spent in the state. */
   time = 0;
@@ -64,6 +65,7 @@ export class Tick {
 
   /** Whether it can be bitten, sprayed or fought. */
   get open(): boolean { return this.state !== 'attached' && this.state !== 'dead'; }
+  get parts(): readonly Part[] { return [{ at: this.position, radius: 0 }]; }
   get onGround(): boolean { return this.state === 'crawling' || this.state === 'flipped'; }
   get gone(): boolean { return this.state === 'dead' && (this.time >= GONE || this.carcass?.left === 0); }
 

@@ -56,13 +56,13 @@ function* player(run: Session, meat: number): Generator<Act> {
 }
 
 /** Time for a way through the tunnels at walking speed. */
-function* through(from: NodeId, to: NodeId, loaded: boolean, end: Vec3): Generator<Act> {
+export function* through(from: NodeId, to: NodeId, loaded: boolean, end: Vec3): Generator<Act> {
   for (let t = secs(nest.between(from, to) / (WALK * (loaded ? CARRY_FACTOR : 1))); t > 0; t--) yield { input: NO_INPUT };
   yield { input: NO_INPUT, to: end };
 }
-const OUT = vec(0, 0.155, -0.4), below = (n: NodeId) => add(nest.floor(n, 0, 0), vec(0, 0.155, 0));
+export const OUT = vec(0, 0.155, -0.4), below = (n: NodeId) => add(nest.floor(n, 0, 0), vec(0, 0.155, 0));
 /** Goes to somebody and hears them to the end. */
-function* talk(run: Session, who: Speaker, from: NodeId): Generator<Act> {
+export function* talk(run: Session, who: Speaker, from: NodeId): Generator<Act> {
   const room = who === 'orsa' ? 'Q' : 'N';
   yield* through(from, room, false, add(run.dialogue.people.find((p) => p.who === who)!.at, vec(1, 0, 0)));
   do { yield { input: { ...NO_INPUT, bite: true } }; for (let t = 0; t < secs(2.5); t++) yield { input: NO_INPUT }; } while (run.dialogue.box);
@@ -107,7 +107,7 @@ export function* chapter(run: Session, help: boolean, meat: number, marks: Marks
 }
 
 /** Speaks with somebody within reach until they are silent. */
-function* hear(run: Session): Generator<Act> { do { yield { input: { ...NO_INPUT, bite: true } }; for (let t = 0; t < secs(2.5); t++) yield { input: NO_INPUT }; } while (run.dialogue.box); }
+export function* hear(run: Session): Generator<Act> { do { yield { input: { ...NO_INPUT, bite: true } }; for (let t = 0; t < secs(2.5); t++) yield { input: NO_INPUT }; } while (run.dialogue.box); }
 /** Goes to Nettle, bites her tick to death, frees her and leads her home to Old Bark. */
 function* fetchHer(run: Session): Generator<Act> {
   const to = (d: Vec3): Vec3 => { const l = Math.hypot(d.x, d.z) || 1; return vec(d.x / l, 0, d.z / l); }, bark = run.dialogue.people.find((p) => p.who === 'bark')!.at;

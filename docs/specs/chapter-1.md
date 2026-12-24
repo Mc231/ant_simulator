@@ -161,7 +161,7 @@ Added 2026-12-24 ([decision 11](../decisions.md)). Replaces "`Q` drops the piece
 ### 5.2 As built (slice 5: M3, S1)
 
 - **M3:** `Session` reports the number of living ants with `quests.reach('M3', ants)`. It may fall again while the quest runs; a fall is no progress. The star stands at the nearest meat: a carcass, loose meat or the beetle, or at the store for whoever carries meat.
-- **After M3** nothing announces M4: `m3.done.2` sends the player to Old Bark, who has only `bark.idle` until M4 is made. No line was invented for this.
+- **After M3** nothing announces M4: `m3.done.2` sends the player to Old Bark, who had only `bark.idle` until M4 was made (§7.1). No line was invented for this.
 - **S1 steps** are `s1Step`: `searching`, `freed` (by the end of the talk), `home` (she is within 4 of the entrance). The star: the big stone while further than 14 from her, then Nettle, then the entrance. The amber drop hangs over her only within 14, so that one looks for the stone first.
 - **Her last steps:** within 8 of the entrance she goes alone to her place beside Old Bark. Whoever walks straight to him and stops would otherwise keep her just short of home, and he would have nothing new to say.
 - **Her tick** is a seventh one, `Ticks.guard`. It never leaves, does not come back, and stays dead (`s1TickDead`), also if killed before the quest. The six ordinary ticks keep more than 20 away from her place. Loose litter is left out within 2.3 of her, since a dead leaf hid her.
@@ -200,20 +200,53 @@ Added 2026-12-24 ([decision 11](../decisions.md)). Replaces "`Q` drops the piece
 
 | Order | State | What it does | Leaves to |
 |---|---|---|---|
-| — | stalking | Turns to its target at 1.6 rad/s and walks at 4 units/s until it is 2.4 away. Target: the nearest of player, Nettle, Old Bark and marchers inside the circle of 16 (ties: in this order, then index); none: it walks back to the hollow | the first possible of held, leaping, lifting |
-| 1 | held | Entered from stalking, lifting or leaping's crouch, at once, when 6 ants stand within 0.5 of different leg places and the pause between holds is over. Cannot move, turn or attack for 6 s. If fewer than 4 are left it ends at once | shaking |
-| 2 | leaping | Only with a target, at 300 health or less, 12 s after the last leap ended (the first at once): crouches 1.2 s; the dark circle shows the target's place at the beginning of the crouch, moved to the edge of the circle of 14 if it lies outside. It lands there even if the target has left or died. Lands: within 2.0 the player loses 40, Nettle and Old Bark 25, others 10 | stalking |
-| 3 | lifting | Only with a target. Target within 3.2 and 40° of the front, 2.5 s after the last strike ended. Lifts the front legs for 0.9 s without turning | striking |
+| — | stalking | Turns to its target at 2.2 rad/s and walks at 4 units/s until it is 2.4 away. Target: the nearest of player, Nettle, Old Bark and marchers inside the circle of 16 (ties: in this order, then index); none: it walks back to the hollow | the first possible of held, leaping, lifting |
+| 1 | held | Entered from stalking, lifting or leaping's crouch, at once, when 6 ants stand within 0.5 of different leg places and the pause between holds is over. Cannot move, turn or attack for 5 s. If fewer than 4 are left it ends at once | shaking |
+| 2 | leaping | Only with a target, at 400 health or less, 9 s after the last leap ended (the first at once): crouches 1.2 s; the dark circle shows the target's place at the beginning of the crouch, moved to the edge of the circle of 14 if it lies outside. It lands there even if the target has left or died. Lands: within 2.0 the player loses 40, Nettle and Old Bark 25, others 10 | stalking |
+| 3 | lifting | Only with a target. Target within 3.2 and 40° of the front, 1.5 s after the last strike ended. Lifts the front legs for 0.9 s without turning | striking |
 | 4 | striking | At once: everybody within 3.2 and 50° of the front loses: player 30, Nettle and Old Bark 20, others 10. Lasts 0.4 s | stalking |
-| 5 | shaking | 0.8 s; then holders are thrown 2.5 away and lose 3 each. The pause between holds starts: 6 s | stalking |
+| 5 | shaking | 0.8 s; then holders are thrown 2.5 away and lose 2 each. The pause between holds starts: 6 s | stalking |
 | 6 | dead | From any state. Legs curl; a source of 30 meat that does not refill | — |
 
-- **Damage to it:** while **held**: player 8 per bite on either sphere, nestmate, Nettle and Old Bark 1 per second each. Otherwise its belly is pressed to the ground: player 1, all others 0. Acid 12 at any time; on the head it also breaks off `lifting` and stops it turning for 2 s.
+- **Damage to it:** while **held**: player 6 per bite on either sphere, nestmate, Nettle and Old Bark 1 per second each. Otherwise its belly is pressed to the ground: player 1, all others 0. Acid 12 at any time; on the head it also breaks off `lifting` and stops it turning for 2 s.
 - **It recovers** 5 per second, up to 600, whenever it is not held and the last hold ended at least 20 s ago; before the first hold of a fight it recovers from the start. One ant alone does at most 3.2 per second (a bite of 1 every 14 ticks, acid 12 every 12 s; the three sprays in stock add 36 once), so it cannot win, however long it lasts.
 - **Marchers** in the fight run to the nearest free leg place, by index, and stay there. The others wait 4 away, beside or behind it, not in front, do no damage, and the lowest index takes the place of a holder that dies or is thrown off. During the pause between holds all keep 4 away. An ant holds only when it stands within 0.5 of its place. `R` once per 15 s shortens a running pause to 3 s from its start and sends them back. It works though it is above ground; it calls nobody else.
 - **Ends without a win:** the player is dead, in the nest, or more than 25 from the hollow for 5 s. Survivors and Old Bark go home, the boss walks back, sleeps and is at 600 again. M4 stays active, saving works again, and `m4.lost` is said at the next talk.
 - **Old Bark** fights as a nestmate with 60 health and cannot die: at 0 he sits down until the end of the fight. After it he walks home; until he is there, he can be talked to where he is.
 - Its health shows as a bar with its name at the top centre while the fight is on.
+
+### 7.1 As built (slice 6: the rules, without a picture)
+
+- **Where:** `sim/spider.ts` (`Spider`: body, states, legs, health), `sim/march.ts` (`March`, `Elder` = Old Bark), and in `Session` `hunt` (its step), `judge` (how the fight stands) and `victims`. It is no `Tick` and not in `run.enemy`: a shell reads `run.boss`.
+- **Numbers changed after measuring** (they stand in the table and list above; first values in brackets): turning 2.2 rad/s (1.6), hold 5 s (6), strike 1.5 s after the last (2.5), leaps from 400 health on (300) and 9 s after the last (12), the player's bite in a hold 6 (8), harm of the shaking 2 (3). With the first values *Together* won in 42 to 47 s, less than Q10 asks, with 1 to 3 strikes and no nestmate ever lost, and a beginner won 9 of 10. Reasons in `docs/decisions.md`, 14.
+- **Leap:** after the crouch it flies for 0.5 s, 3 high at most, and hurts in the tick in which it lands. In the air it cannot be held.
+- **Reached by strikes and landings:** every ant above ground, also one that only passes. **Sought** as a target: player, Nettle, Old Bark and marchers. A player on a blade or higher than 1.2 above the soil is sought but not hit.
+- **Acid on the face** breaks off the lifting; the wait until the next strike then begins as after a strike.
+- **Whom acid hits:** the ball straight ahead first; otherwise the cone of 12° has to touch some part of a ball.
+- **Pushing out** moves at most at 8 units/s, so that nobody jumps when it turns. Those who are thrown off fly for 0.2 s.
+- **Old Bark** chooses his leg place before the others.
+- **The word to march** comes at the end of a talk *after* `m4.start`: a player who has just heard the story still has time to eat. The line is `m4.few` with fewer than 12, after a lost fight `m4.lost`, else `m4.wait`; a lost fight goes before too few nestmates, and then calls only if there are enough. During march and fight `m4.wait` calls nobody. The star stands at Old Bark until the march, then at the hollow.
+- **On the march and in the fight** Old Bark and Nettle are spoken to only by looking at them, and not at all in a fight within 5 of the boss: there `E` must not open a box.
+- **`R` in the fight** does something only during a pause between holds. Otherwise nothing happens, and it costs no waiting time.
+- **`m4.done.1`** is called out if Old Bark is within 20 of the player at the win, otherwise he says it at the next talk. That he still has to say it, and that a fight was lost, is not saved.
+- **The meat** lies where the belly was and stays until it is eaten; then `run.boss.gone`. It is not saved: after loading a won game the hollow is empty. Nestmates take from it when a scent trail leads there, like from any other source; without one they do not search so far from home.
+- **Ticks** keep more than 20 away from the hollow. No obstacle is within 20 of it (checked by a test).
+- **The fight ends in the same tick** in which the player dies or enters the nest. The save after it is due at once.
+- **Nettle** bites the belly for 0.8 every 0.8 s, only in a hold.
+- **Saving:** version 1 with two new fields, `end` (the figures of §9.3, frozen in the tick in which M4 is done) and `counters.chapterSeen`. Older saves load; those with M3 done find M4 open. `run.chapterEnds` says that the page of §8 is due, `run.seeChapter()` that it has been shown.
+- **Measured** with simulated players on level ground without grass blades, seeds 1 to 20, each without and with Nettle:
+
+| Player | Won | Length | Hits taken | Of 12, alive | Holds | Strikes | Leaps | Not held |
+|---|---|---|---|---|---|---|---|---|
+| Together (Q10) | 20 / 20 | 51–60 s | 0 | 6–12 | 5–6 | 2–7 | 3–4 | 26–33 s |
+| Average: 0.5 s late, `R` in 60% of the pauses, notices 70% of the warnings | 20 / 20 | 55–68 s | 0–2 | 6–12 | 5–6 | 3–7 | 3–4 | 30–41 s |
+| Acid in the face at every lifting | 20 / 20 | 54–61 s | 0 | 9–12 | 5–7 | 0–6 | 3–4 | 29–36 s |
+| Beginner: 0.7 s late, never `R`, notices 50% | 16 / 15 of 20 | won in 66–80 s | 0–2, 3 when lost | 6–12 | 6–7 | 5–9 | 3–5 | 38–49 s |
+| Careless (Q10), always in front | 0 / 0 | dead after 14–23 s | 4 | 11–12 | 1–2 | 4–5 | 0 | 9–13 s |
+
+  *Alone*, always behind it, never hurt and never tired, 600 s, seeds 1 to 10: the boss is never below 567.
+  "Not held" is the time in which the player can only move, dodge and use acid: about half the fight, in pieces of 6 s, or 3 s with `R`.
+- **Measured, the whole chapter** (Q12, seeds 1 to 3): M3 done after 569 to 577 s, march 607 to 614, fight 625 to 633, won 677 to 685, end 708 to 715 s; longest time without progress 210 to 217 s; no deaths, 27 ants. S1 is not part of this course.
 
 ## 8. End of the chapter
 
@@ -355,8 +388,8 @@ Each slice is tested, committed and playable.
 | Q6 | Quest states, goals, openings, rewards, tracking (§5) | unit `quests.test.ts` |
 | Q7 | S1 and S2: places free of obstacles, the extra tick, following, three blades for seeds 1 to 20 | unit `quests.test.ts` |
 | Q8 | Nettle: following, fighting, down and back, wait, never counted or taken over (§6) | unit `companion.test.ts` |
-| Q9 | Boss: every row of the table, damage by side and state, holding, acid in the face, leap, losing, asleep before M4, march with 11 and 12 (§7); all 12 marchers: 8 places, 4 waiting, replacement; no target during and before a leap; asking twice, `homing` with scent and `R` on the way, cleaning up after win, loss and time limit | unit `spider.test.ts` |
-| Q10 | Three scripts for seeds 1 to 10, with real movement. *Together*: 12 marchers, bites the belly while it is held, moves out of its front otherwise, `R` when it can: wins in 45 to 180 s, at least 6 marchers live. *Circling*: alone, always behind it, bites and sprays when it can: boss at 540 or more at every moment, for 600 s, with health and energy kept full by the test. *Careless*: 12 marchers, player stands in front: player dies | unit `spider.long.test.ts` |
+| Q9 | Boss: every row of the table, damage by side and state, holding, acid in the face, leap, losing, asleep before M4, march with 11 and 12 (§7); all 12 marchers: 8 places, 4 waiting, replacement; no target during and before a leap; asking twice, `homing` with scent and `R` on the way, cleaning up after win, loss and time limit | unit `spider.test.ts`, `boss.test.ts` |
+| Q10 | Three scripts for seeds 1 to 10, with real movement. *Together*: 12 marchers, bites the belly while it is held, moves out of its front otherwise, `R` when it can: wins in 45 to 180 s, at least 6 marchers live. *Circling*: alone, always behind it, bites and sprays when it can: boss at 540 or more at every moment, for 600 s, with health and energy kept full by the test. *Careless*: 12 marchers, player stands in front: player dies | unit `spider.long.test.ts`, *Circling* in `spider-alone-1` and `-2.long.test.ts`; other players: `spider-players.long.test.ts` |
 | Q11 | Round trip in every state and step of every quest and for each source full, half and empty; every range, default, repair and rejection of §9.2; both copies, failed copy, failed write; no save in a fight and again after it; loading a finished chain twice changes nothing and gives no reward twice; a colony of one ant; every step of S1; her tick killed before the quest; `nestmates` as text; M1 active with M2 and M3 done; a store of 6000; frozen figures after playing on, and with a failed write between the two keys; the save at the start of a fight; figures of §9.3 across a reload and after the end | unit `save.test.ts` |
 | Q12 | A script finishes the main quests in 600 to 1800 simulated seconds for seeds 1 to 3, through the inputs of the session only: fetches from F1 and F2 laying scent, eats at energy 30, then digs with `R`, then meat from F3, marches and fights as in Q10 *Together*. Budget it must meet: from 13 ants to 20 are 7 births, 3 free, 4 paid = 4 meat and 8 fruit or seed, 2 in reserve, about 1 meal per 170 s, plus 3 for every ant lost. Same inputs, same state | unit `chapter.long.test.ts` |
 | Q13 | Real keys: new colony → talk to Orsa → deliver 5 → eggs are seen → reload → Continue shows the same colony | E2E `chapter.spec.ts` |

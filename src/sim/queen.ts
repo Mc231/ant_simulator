@@ -6,8 +6,12 @@ export const QUEEN_HEIGHT = 0.5;
 /** Her solid body: how far it reaches behind and in front of her middle, and how thick it is. */
 const BEHIND = 1.6, AHEAD = 1.3, RADIUS = 0.7;
 
-/** Something solid with round ends that cannot be climbed: everything nearer than `radius` to the line from `a` to `b`. */
-export interface Capsule { a: Vec3; b: Vec3; radius: number }
+/** Something solid with round ends that cannot be climbed: everything nearer than `radius` to the line from `a` to `b`. One that moves is changed in place. */
+export interface Capsule {
+  a: Vec3; b: Vec3; radius: number;
+  /** How fast it pushes out whoever is in it, in units/s; without it gently. */
+  push?: number;
+}
 
 /** Where the queen looks: at the tunnel that the shortest way from the entrance comes through. */
 export function queenLooks(nest: Nest): Vec3 {

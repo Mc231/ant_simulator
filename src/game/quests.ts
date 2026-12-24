@@ -66,7 +66,7 @@ export class Quests {
     const d = repairQuests(from, table);
     this.state = d.quests;
     this.climbed = d.s2;
-    this.counts = every((id) => (id === 'M1' ? d.m1Units : id === 'M2' ? d.loads : id === 'S2' ? trues(d.s2) : id === 'S1' ? Number(d.s1Step === 'home') : 0));
+    this.counts = every((id) => (id === 'M1' ? d.m1Units : id === 'M2' ? d.loads : id === 'S2' ? trues(d.s2) : id === 'S1' ? Number(d.s1Step === 'home') : id === 'M4' ? Number(OVER.includes(d.quests.M4)) : 0));
     this.s1Step = d.s1Step; this.s1TickDead = d.s1TickDead;
     this.follow();
   }
