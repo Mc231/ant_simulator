@@ -237,7 +237,7 @@ Full `soil`, words at the left as everywhere, no picture, no trail except to the
                                              ·
                                     [ short word: Hit! ]
                                     [ call-out ]
- Nettle ▬▬▬▬ 34                     [ prompt: E  to talk to Orsa ]
+ Nettle ▬▬▬▬ 34 / 60                [ prompt: E  to talk to Orsa ]
  Health ▬▬▬  64                     [ talk box, otherwise the hint    ]
  Energy ▬▬   41   Acid ●●○          [                                 ]   Sound off
 ```
@@ -252,7 +252,7 @@ Quest and colony top left, map top right, body and companion bottom left, words 
 | Health | below 100, or a tick or Longshadow within 6; `coral` and the word "low" below 30 | `status` |
 | Energy | from `HUNGRY` (75, from where on the ant can eat) down, with the word "hungry"; `coral` below 30 | `status` |
 | Acid: three drops | below the full number, or an enemy within 6 | `status` |
-| Nettle: name, bar, number | when she is hurt, waits, is down, or fights; 4 s after `G` | `companion` |
+| Nettle: name, bar, number of 60 ("34 / 60"), since her bar ends at 60 and that of the player at 100 | when she is hurt, waits, is down, or fights; 4 s after `G` | `companion` |
 | Map; dot to aim with | always; as today | `minimap` |
 | Sound: loudspeaker and "Sound off" or "Sound on" | 2 s after `M`, bottom right, on every page too; above all else but failures, and in nobody's way, so it has no rank | `sound-message` |
 
@@ -454,8 +454,9 @@ After [look review 1](reviews/screens/look-r1.md) loading, map, bar of the boss,
 | Alert | 28 instead of 38, in the place of the name in the bar; the line is 36 high while it stands there, so the bar of health moves down 8 | Bar and alert covered the raised legs (look review 1, L13) |
 | Hold | The bar is part of the plate of the boss, beneath its health, and shows `HELD` of `sim/spider.ts`; the notch shows `LEAPS_AT` | The numbers of the rules, not copies of them |
 | Quest line of M4 | `huntOf` in `game/goals.ts` decides (few, ask, march, fight), `HUNT` in `ui/texts.ts` has the words. Whoever fights alone also reads "bite when they hold its legs"; the advice then says to run | |
+| Nettle's number | "34 / 60" instead of "34" | Her bar ends at 60, the player's at 100, and nothing said so (look review 2, M15) |
 | Map | Circle 122 of 250, caption under it on a plate of its own instead of inside | The caption covered what lies there |
-| Names on the map | They also keep clear of the marks of star and nest. The name of a star in a room of the nest carries the arrow for its level like the others | A name over the nest hid it |
+| Names on the map | They also keep clear of the marks of star and nest. The name of the star looks for a place nearer to the star than to any tick (look review 2, M14); in 120 of 4000 arrangements none is found (460 before), and a search four times as fine still leaves 92. The name of a star in a room of the nest carries the arrow for its level like the others | A name over the nest hid it |
 | Star on Longshadow | It stands on its back, over the legs; the rim of the spider no longer changes colour | |
 | Colours of food, ticks, ants and tunnels on the map | Stand in `render/minimap.ts` | They are marks, and U15 is about style sheets. Letters, star, way and ground come from `tokens.css` |
 | U7 | Worst twentieth = mean of the 5% of points with the lowest contrast | |
@@ -463,12 +464,14 @@ After [look review 1](reviews/screens/look-r1.md) loading, map, bar of the boss,
 | U11, `f-08-screens.jpg` | Made anew by `PICTURES=1 npx playwright test screens-look.spec -g U11`; otherwise the sheet stays among the test results | So that `npm run e2e` changes no document |
 | Save of a dead colony | The page of the end once failed to open in a test: food was left, the queen laid an egg in the 3 s of dying, and the colony lived on, as it should. `game.dies()` now stops her laying | |
 | Mouse in the E2E tests | Every spec plays the lock of the mouse (`game.mouse()`) or its refusal (`game.refuses()`); only the test of B-17 does not | Chrome sometimes gives a test window the real mouse. When it was lost again, the game went to the pause as it should, and two tests failed |
+| Real mouse over the test window | `game.still()` keeps its movements from the page in the tests of pictures. Tests that move the mouse themselves do not use it: the page cannot tell the two apart | It could turn the view in a picture |
 | B-17 | The test asks for the real focus again before each change; if another window does not take it, its own is put away (minimized). Only if it keeps the focus even then does the test skip itself | Every reload plays the focus anew, so `hasFocus()` stayed true |
 
 **Measured** (2560×1440, 2026-12-24)
 - U7, lowest contrast over white, black and forest: pages 4.7 (pause over white), read-out 5.6, names on the map 7.3; sign of the focus 5.3.
 - U14: menu 12.6 and 12.3 ms; read-out 0.044 ms of script for each picture, 0.74% fewer pictures (112.3 against 113.1). U17: 60.0 behind the menu, 29.8 behind the pause, 206 in play.
 - `?gpu`, before and after in turns, median: near the mound 11.4 and 11.4 → 11.3 and 11.5 ms; fight 12.2 to 12.6 → 12.1 to 12.4 ms. No difference.
+- After look review 2, `?gpu` in turns against 7c18f26, other programs running, median: nursery 13.0 → 13.4 ms, room of the queen 13.3 → 13.5, menu 15.0 and 15.3 in both versions. The menu passed its 14 ms in the run before that. U17: 60.0 and 30.0. The loss through the read-out could not be measured anew: U14 failed under the load of other programs, with 7c18f26 too.
 - Q15: [chapter-1.md](chapter-1.md) §12.
 
 **Not met by a test:** U11 and Q16 ask for an independent reviewer. [Look review 1](reviews/screens/look-r1.md) saw the first pictures; those taken after it were only looked at by whoever changed the screens.

@@ -17,7 +17,7 @@ class Bar {
   private readonly number = h('b');
   private readonly word = h('span', { class: 'word' });
   readonly root: HTMLElement;
-  constructor(name: string, private readonly all: number, of = '') { this.root = h('p', { class: 'bar' }, h('span', { class: 'what' }, name), ' ', h('span', { class: 'track' }, this.fill), this.number, sr(of), this.word); }
+  constructor(name: string, private readonly all: number, of = '') { this.root = h('p', { class: 'bar' }, h('span', { class: 'what' }, name), ' ', h('span', { class: 'track' }, this.fill), this.number, ...(of ? [h('span', { class: 'of' }, of)] : []), this.word); }
   set(value: number, word: string, weak: boolean): void {
     put(this.number, String(value)); put(this.word, word);
     const width = `${Math.min(100, (value / this.all) * 100).toFixed(0)}%`;

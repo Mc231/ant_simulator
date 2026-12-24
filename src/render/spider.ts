@@ -22,6 +22,8 @@ export interface SpiderPose {
   blind: boolean;
   /** Asleep, but somebody comes: 0 to 1, how far it has risen on its legs, and by what angle that one stands beside its front, to the right. */
   stirs?: number; beside?: number;
+  /** Which legs somebody holds, numbered as for `grip`. */
+  grips?: readonly boolean[];
 }
 export interface Spider {
   root: THREE.Object3D;
@@ -180,9 +182,14 @@ export async function createSpider(plant: Plant, soil: (x: number, z: number) =>
       case 'held': {
         // Fits of struggling, with short rests in which it only strains.
         const fit = 0.35 + 0.65 * smooth(-0.35, 0.35, sin(t * 2.9 + 0.8));
-        Object.assign(want, { lift: -0.115 + 0.075 * fit * jitter(t, 1), roll: 0.16 * fit * jitter(t, 2), yaw: 0.15 * fit * jitter(t, 3), pitch: 0.05 + 0.13 * fit * jitter(t, 4), push: 0.10 * fit * jitter(t, 5), wag: 0.25 * fit * jitter(t, 6), hind: 0.05 + 0.10 * fit * jitter(t, 7), jaw: 0.55 + 0.45 * fit * jitter(t, 8), fang: 0.55 + 0.45 * sin(t * 5), palp: 0.4 });
-        // One leg after another is torn at, but does not come free.
-        for (let i = 0; i < 8; i++) { const pull = max(0, sin(t * 4.3 + i * 2.4)) ** 6 * fit, r = steps.home(i); lift(i, 0.8 * pull, abs(r.x) * 0.90, 0.20, r.z * 0.90); }
+        // It is dragged down flat between its legs, which are pulled out straight by whoever holds them.
+        Object.assign(want, { lift: -0.25 + 0.06 * fit * jitter(t, 1), roll: 0.16 * fit * jitter(t, 2), yaw: 0.15 * fit * jitter(t, 3), pitch: 0.05 + 0.13 * fit * jitter(t, 4), push: 0.10 * fit * jitter(t, 5), wag: 0.25 * fit * jitter(t, 6), hind: 0.05 + 0.10 * fit * jitter(t, 7), jaw: 0.55 + 0.45 * fit * jitter(t, 8), fang: 0.55 + 0.45 * sin(t * 5), palp: 0.4 });
+        for (let i = 0; i < 8; i++) {
+          const r = steps.home(i), row = i >> 1, tug = max(0, sin(t * 4.3 + i * 2.4)) ** 6 * fit;
+          // A held leg lies out straight and low and is torn at without coming free; one that nobody holds claws at the air.
+          if (p.grips?.[i & 1 ? row : 7 - row] ?? true) lift(i, 1, abs(r.x) * (1.30 - 0.14 * tug), 0.03 + 0.10 * tug, r.z * (1.30 - 0.14 * tug));
+          else lift(i, 0.9, abs(r.x) * 1.05, 0.95 + 0.35 * sin(t * 7 + i * 1.7), r.z * 1.05);
+        }
         return 0.045;
       }
       case 'leaping': {

@@ -108,7 +108,7 @@ export async function createLongshadow(ground: ClimbWorld, soil: (x: number, z: 
     if (spider.root.visible) {
       // `time` counts ticks; between two of them it goes on evenly.
       const { state, speed, blind } = boss;
-      Object.assign(pose, { state, time: Math.max(0, boss.seconds - (1 - alpha) * DT), position: at, height: from.height + (to.height - from.height) * alpha, heading: norm(lerp(from.heading, to.heading, alpha)), speed, health: boss.health, blind, stirs, beside: Math.atan2(boss.heading.x * dz - boss.heading.z * dx, boss.heading.x * dx + boss.heading.z * dz) });
+      Object.assign(pose, { state, time: Math.max(0, boss.seconds - (1 - alpha) * DT), position: at, height: from.height + (to.height - from.height) * alpha, heading: norm(lerp(from.heading, to.heading, alpha)), speed, health: boss.health, blind, stirs, grips: boss.legs.map((l) => l.holds), beside: Math.atan2(boss.heading.x * dz - boss.heading.z * dx, boss.heading.x * dx + boss.heading.z * dz) });
       spider.draw(dt, pose);
     }
     if (warming) shadow.draw(1, middle, 0); else shadow.draw(dt, outside ? boss.landing : null, Math.min(1, boss.seconds / LEAP));

@@ -139,7 +139,10 @@ export function names(marks: readonly Mark[], width: (text: string) => number, h
     const usual = fits(tries), clear = (n: Name) => !ticks.some((t) => touch(n, square(t.x, t.y, REACH.tick)));
     // Only a tick sends a name all round its mark, the nearest places to the usual one first.
     const round = (): Name[] => { const { x, y } = usual[0] ?? tries[0]; return fits((isStar ? STEP.star : STEP.other).flatMap((step) => AROUND.map(({ c: a, s: b }) => { const far = step * Math.min(side / Math.max(Math.abs(a), 1e-6), off / Math.max(Math.abs(b), 1e-6)); return inside(m.x + a * far, m.y + b * far); }))).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)); };
-    let free = usual.find(clear);
+    // The name of the star stands nearer to it than to any tick, or it would seem to name that one. Where no such place is free, it is enough that no tick lies on it.
+    const its = (n: Name) => clear(n) && !ticks.some((t) => gap(n, t) <= gap(n, m));
+    let free = usual.find(isStar ? its : clear);
+    if (!free && isStar && ticks.length) free = round().find(its) ?? usual.find(clear);
     if (!free && (usual.length || isStar) && ticks.length) free = round().find(clear);
     if (free) placed.push(free);
     else if (isStar) { const open = (n: Name) => Math.min(...ticks.map((t) => Math.hypot(t.x - n.x, t.y - n.y))); placed.push(usual.length ? usual.reduce((a, b) => (open(b) > open(a) ? b : a)) : tries[0]); }

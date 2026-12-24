@@ -12,6 +12,7 @@ import { micro } from './micro';
 import { rng } from './noise';
 import { simplified } from './scenery';
 import { carried } from './sets';
+import { shelter } from './shelter';
 import { reliefNormal, type N } from './tsl-util';
 
 // The root of every character is its body centre, at the height the rules give it; it looks along its own -Z, +Y is up.
@@ -33,6 +34,8 @@ export const triangles = (m: THREE.Mesh) => (m.geometry.index?.count ?? m.geomet
 /** The model's own word for a part's material: cuticle, eye or hair. */
 export const isHair = (m: THREE.Mesh) => /hair|down/.test(m.name);
 export const isEye = (m: THREE.Mesh) => /^(Sphere|eye|ocellus)/.test(m.name) || /^(eye|ocellus)/.test(m.parent?.name ?? '');
+/** The thick parts of a body, which take the light from the soil under it. */
+export const thick = (all: readonly THREE.Mesh[]): THREE.Mesh[] => all.filter((m) => !isHair(m) && !isEye(m) && /^(gaster|mesosoma|skull)$/.test(m.name));
 const ease = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
 
 /** Floor under a point, seen from a body with this place and up. */
@@ -71,8 +74,8 @@ function bare(g: N): N {
   const h: N = g.y.sub(0.05), a: N = g.x.atan(h), top: N = a.cos(), side: N = a.sin().abs().pow(3), s: N = g.z.add(top.mul(0.07)).sub(a.mul(5).sub(g.z.mul(3)).sin().mul(0.012)).sub(a.mul(11).sin().mul(0.008)).add((micro(g, 9) as N).g.sub(0.5).mul(0.03));
   let k: N = float(0);
   for (const [at, half] of SKINS) k = k.max(side.mul(1.05).add(0.45).mul(half).sub(s.sub(at).abs()).div(0.030).clamp(0, 1));
-  const run: N = g.z.sub(0.55).div(3.35).clamp(0, 1).mul(Math.PI).sin();
-  return k.max(run.sqrt().mul(0.034).sub(a.abs().oneMinus().add(Math.PI - 1).sub(1.38).abs()).div(0.028).clamp(0, 1).mul(run.greaterThan(0.01).select(1, 0)));
+  // The seam along each side, which queen.py also lowers, keeps the colour of the plates: pale, it looked like tape round a parcel.
+  return k.mul((micro(g, 5) as N).b.sub(0.5).mul(1.5).add(0.72).clamp(0.15, 1));
 }
 
 /** The seams of her thorax, where its plates meet: 1 in the groove. The same places as `thorax_shape` in queen.py. @param wide size of a pixel */
@@ -94,7 +97,7 @@ function shell(part: 'gaster' | 'thorax' | 'rest', breath: N, wave: N, push: N):
   const gaster = part === 'gaster', wide: N = (p as N).fwidth().length(), seam: N = part === 'thorax' ? seams(p, wide) : float(0);
   const skin: N = gaster ? bare(p) : float(0), cells: N = fine.r;
   // Skin lies in the shade of the plate before it and is palest in the middle.
-  cuticle.colorNode = mix(col.rgb.mul(1.6), mix(vec3(0.045, 0.024, 0.013), vec3(0.180, 0.126, 0.080), (skin as N).smoothstep(0.35, 1)), (skin as N).smoothstep(0, 0.3)).mul(broad.g.sub(0.5).mul(0.5).add(1)).mul(cells.mul(0.24).add(0.84)).mul(gaster ? mix(float(1), (micro(p.mul(vec3(1, 1, 3)), 12) as N).g.mul(0.5).add(0.72), skin) : float(1)).mul(seam.mul(-0.75).add(1));
+  cuticle.colorNode = mix(col.rgb.mul(1.6), mix(vec3(0.045, 0.024, 0.013), vec3(0.122, 0.078, 0.046), (skin as N).smoothstep(0.35, 1)), (skin as N).smoothstep(0, 0.3)).mul(broad.g.sub(0.5).mul(0.5).add(1)).mul(cells.mul(0.24).add(0.84)).mul(gaster ? mix(float(1), (micro(p.mul(vec3(1, 1, 3)), 12) as N).g.mul(0.5).add(0.72), skin) : float(1)).mul(seam.mul(-0.75).add(1));
   const plates: N = cells.mul(0.0010).add(broad.g.mul(0.0060)).sub(seam.mul(0.014)), folds: N = !gaster ? plates : (micro(p.mul(vec3(0.5, 0.5, 3.2)), 13) as N).g.mul(0.012).add(cells.mul(0.0006)).sub(0.014);
   cuticle.normalNode = reliefNormal((mix(plates, folds, skin) as N).mul(QUEEN.scale));
   cuticle.roughnessNode = mix(broad.g.sub(0.5).mul(0.55).add(0.50).add(cells.mul(0.16)).add((micro(p, 31) as N).g.sub(0.5).mul(0.30)).add(seam.mul(0.3)).clamp(0.26, 0.9), float(0.36), skin);
@@ -138,7 +141,7 @@ export async function createQueen(plant?: Plant): Promise<Queen> {
   const gaster = ant.root.getObjectByName('gaster')!, head = ant.root.getObjectByName('head')!, floor = floorBy(root, QUEEN_HEIGHT, plant), isNew = moved(root), rand = rng(31);
   const feet = {} as Record<Leg, Vec3>, frame: Frame = { position: vec(0, 0, 0), up: vec(0, 1, 0), heading: vec(0, 0, -1), speed: 0 }, spot = new THREE.Vector3(), upright = new THREE.Vector3();
   // One leg after another is put down a little further on.
-  const step = { leg: 'ML' as Leg, from: vec(0, 0, 0), to: vec(0, 0, 0), t: 1, wait: 4 };
+  const wide = thick(meshes(ant.root)), step = { leg: 'ML' as Leg, from: vec(0, 0, 0), to: vec(0, 0, 0), t: 1, wait: 4 };
   const rest = (l: Leg, spread = 0): Vec3 => floor({ x: ant.home[l].x + (rand() - 0.5) * spread, y: 0, z: -ant.home[l].z + (rand() - 0.5) * spread });
   const turn = attention(root, 0.6);
   let pitch = 0, pulse = 1;
@@ -177,6 +180,7 @@ export async function createQueen(plant?: Plant): Promise<Queen> {
     gaster.rotateX(pitch - 0.006 * air - 0.17 * lean);
     head.rotateX(-0.16 + 0.05 * Math.sin(time * 0.33) - 0.22 * lean);
     head.rotateY(0.10 * Math.sin(time * 0.21 + 1) * (looks ? 0.3 : 1) + yaw);
+    wide.forEach(shelter.part);
   };
   return { root, draw, lay: () => { pulse = 0; } };
 }
@@ -203,8 +207,8 @@ export interface Nurse {
   draw(dt: number, time: number, facing?: Vec3): void;
 }
 
-/** Seconds of her round: she feels the egg, takes it up, carries it, and lays it down again. */
-const ROUND = 15, TAKE = 7, HELD = 8.2, LAY = 12.2, DONE = 13.4;
+/** Seconds of her round: she feels the egg, takes it up, carries it for most of the time, and lays it down again. She begins with it in her jaws. */
+const ROUND = 15, FROM = 4, TAKE = 2.4, HELD = 3.6, LAY = 12.2, DONE = 13.4;
 /** Triangles for the hard parts, and the hairs that are kept: the long ones of the body, not the down and not those of the legs. */
 const NURSE_TRIANGLES = 26000, BRISTLES = /^(mesosoma|gaster|skull|petiole|mandible)_hair/;
 
@@ -223,7 +227,7 @@ export async function createNurse(plant?: Plant): Promise<Nurse> {
 
   const floor = floorBy(root, NURSE_HEIGHT, plant), isNew = moved(root), head = ant.root.getObjectByName('head')!, feet = {} as Record<Leg, Vec3>, frame: Frame = { position: vec(0, 0, 0), up: vec(0, 1, 0), heading: vec(0, 0, -1), speed: 0 };
   const lying = new THREE.Vector3(), jaws = new THREE.Vector3(), turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.5, 0)), across = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.15, Math.PI / 2, 0)), feel = new THREE.Vector3(), held = new THREE.Quaternion();
-  const looks = attention(root, 1.3);
+  const looks = attention(root, 1.3), wide = [...thick(meshes(ant.root)), egg];
   const draw = (dt: number, time: number, facing?: Vec3) => {
     root.updateWorldMatrix(true, false);
     // The body turns a little on its feet, the head does the rest.
@@ -233,7 +237,7 @@ export async function createNurse(plant?: Plant): Promise<Nurse> {
       for (const l of LEGS) feet[l] = floor({ x: ant.home[l].x * TILLY, y: 0, z: -ant.home[l].z * TILLY });
       root.worldToLocal(lying.copy(floor({ x: 0.015, y: 0, z: -0.375 }) as THREE.Vector3));
     }
-    const t = time % ROUND, up = t < TAKE ? 0 : t < HELD ? ease((t - TAKE - 0.5) / (HELD - TAKE - 0.5)) : t < LAY ? 1 : t < DONE ? 1 - ease((t - LAY) / (DONE - LAY - 0.4)) : 0;
+    const t = (time + FROM) % ROUND, up = t < TAKE ? 0 : t < HELD ? ease((t - TAKE - 0.5) / (HELD - TAKE - 0.5)) : t < LAY ? 1 : t < DONE ? 1 - ease((t - LAY) / (DONE - LAY - 0.4)) : 0;
     // She bends down to take the egg and to lay it down; between that she nods over it.
     const bow = Math.max(ease((t - TAKE + 0.5) / 0.6) * (1 - up) * (t < HELD ? 1 : 0), t > LAY ? (1 - up) * ease((DONE + 0.7 - t) / 0.7) : 0), nod = (1 - up) * (0.5 + 0.5 * Math.sin(time * 5.2)) * (0.5 + 0.5 * Math.sin(time * 0.9));
     frame.position = vec(Math.sin(time * 1.9) * 0.004, Math.sin(time * 2.7) * 0.0035 - 0.016 * bow, -0.018 * bow - 0.008 * nod);
@@ -247,6 +251,7 @@ export async function createNurse(plant?: Plant): Promise<Nurse> {
     egg.quaternion.copy(turn).slerp(held.copy(across), up);
     // The tips of the jaws hold the egg by its middle, on the floor it lies on its side.
     egg.position.y -= 0.036 * up;
+    wide.forEach(shelter.part);
   };
   return { root, draw };
 }
@@ -279,7 +284,7 @@ export async function createCaretakers(count: number, plant: Plant): Promise<Car
   const clod = carried('soil'), loads = new THREE.InstancedMesh(simplified(clod.geometry, 500), clod.material, count), head = puppet.root.getObjectByName('head')!, held = new THREE.Matrix4();
   loads.frustumCulled = false; loads.count = 0;
   group.add(...crowd.meshes, loads);
-  const gaits: Gait[] = [];
+  const gaits: Gait[] = [], wide = thick(used);
   const draw = (dt: number, alpha: number, eye: Vec3, time: number, walkers: readonly CaretakerWalk[], seen?: readonly boolean[]) => {
     crowd.begin();
     loads.count = 0;
@@ -292,6 +297,7 @@ export async function createCaretakers(count: number, plant: Plant): Promise<Car
       gait.update(dt, frame);
       puppet.drive({ time: time + i * 1.7, frame, feet: gait.feet, bite: digs });
       puppet.root.updateMatrixWorld(true);
+      wide.forEach(shelter.part);
       if (loaded) loads.setMatrixAt(loads.count++, held.multiplyMatrices(head.matrixWorld, GRIP));
       crowd.show(i, far < NEAR ? 0 : 1, (l) => used[l].matrixWorld);
     });

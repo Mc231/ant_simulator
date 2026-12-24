@@ -19,6 +19,7 @@ import { showFailure } from '../ui/notices';
 import { Shell } from '../ui/shell';
 import { FLASH } from '../ui/texts';
 import { createAnt } from './ant';
+import { meshes, thick } from './characters';
 import { behindEyes, dressFeelers } from './feelers';
 import { createHearing } from './hearing';
 import { carried } from './sets';
@@ -28,6 +29,7 @@ import { createMinimap } from './minimap';
 import { createNestPeople, queenLight } from './nest-people';
 import { createQuestWorld } from './quest-world';
 import { createSisters } from './sisters';
+import { shelter } from './shelter';
 import { createSmell } from './smell';
 import { createStage } from './stage';
 import { overNest, sway } from './standing';
@@ -51,7 +53,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
   const ground = createClimbWorld(world.terrain, world.solids, HALF + 2, mound, world.stems, world.nest), smell = createSmell(ground.terrain, world.nest, () => run), litter = litterOn(ground);
   let gone = false, /** What a lost graphics card means so far: at first only that there is nothing to be seen. */ onLost = () => { gone = true; showFailure('graphics'); };
   const [stage, ant] = await Promise.all([createStage(params, scene, FOV.first, undefined, smell, () => { onLost(); }), createAnt(world.terrain)]);
-  const feelers = dressFeelers(ant.root);
+  const feelers = dressFeelers(ant.root), wide = thick(meshes(ant.root));
   scene.add(ant.root);
 
   let storage: Storage | null = null;
@@ -203,6 +205,8 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     const goal = inside ? Math.min(1, depth / 3) : 0;
     dark = title || wasTitle ? goal : dark + Math.max(-dt / 1.5, Math.min(dt / 1.5, goal - dark));
     stage.underground(dark, subject.copy(from.position as THREE.Vector3).addScaledVector(from.up as THREE.Vector3, 0.32).addScaledVector(view.forward as THREE.Vector3, -0.25), before.copy(from.position as THREE.Vector3).addScaledVector(from.up as THREE.Vector3, 0.22).addScaledVector(view.forward as THREE.Vector3, 0.42), chamber.share(from.position));
+    shelter.begin(from.position, dark);
+    if (!first) wide.forEach(shelter.part);
     world.group.visible = !inside || away < 6; world.below.visible = inside || away < 12; sisters.group.visible = ticks.group.visible = world.group.visible;
     people.draw(dt, a, lived, from.position, world.below.visible, still);
     chapter.draw(dt, a, lived, from.position, inside, title, still, !first);
@@ -214,6 +218,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     stage.camera.up.copy(from.up as THREE.Vector3);
     stage.camera.lookAt(from.target.x, from.target.y, from.target.z);
     if (Math.abs(stage.camera.fov - from.fov) > 0.01) { stage.camera.fov = from.fov; stage.camera.updateProjectionMatrix(); }
+    shelter.end();
     stage.render(subject.copy((title ? from.target : frame.position) as THREE.Vector3), first && !title, boss.sharp());
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__ant = { stage, get run() { return run; }, walk, view, gait, world, ground, people, shell, hearing, boss, menu, map, timer, go: (x: number, z: number, y?: number) => { walk.place(vec(x, (y ?? ground.terrain(x, z)) + STANCE, z), walk.heading); last = next = now(); world.update(x, z, true); } };
     document.documentElement.dataset.frames = String(++frames);

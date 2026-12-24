@@ -34,9 +34,12 @@ export class Parts {
   readonly spheres: Float32Array;
   /** Parts that are left out for now, whatever the camera sees. */
   hidden: Uint8Array | null = null;
+  /** Parts farther away from the camera than this are left out. */
+  reach = Infinity;
   private readonly first: number;
   private readonly frustum = new THREE.Frustum();
   private readonly matrix = new THREE.Matrix4();
+  private readonly eye = new THREE.Vector3();
 
   /**
    * @param starts first instance (or index) of every part, and the end of the last one
@@ -67,9 +70,10 @@ export class Parts {
     const { spheres: s, hidden, longest } = this, draws: number[] = [], n = s.length / 4;
     this.frustum.setFromProjectionMatrix(this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
     const planes = this.frustum.planes;
+    const { x: ex, y: ey, z: ez } = this.eye.setFromMatrixPosition(camera.matrixWorld);
     let from = -1;
     for (let i = 0; i <= n; i++) {
-      let visible = i < n && s[i * 4 + 3] >= 0 && !hidden?.[i];
+      let visible = i < n && s[i * 4 + 3] >= 0 && !hidden?.[i] && (this.reach === Infinity || Math.hypot(s[i * 4] - ex, s[i * 4 + 1] - ey, s[i * 4 + 2] - ez) - s[i * 4 + 3] < this.reach);
       for (let p = 0; visible && p < 6; p++) { const { normal: v, constant } = planes[p]; visible = v.x * s[i * 4] + v.y * s[i * 4 + 1] + v.z * s[i * 4 + 2] + constant >= -s[i * 4 + 3]; }
       if (visible && from < 0) from = i;
       if (from >= 0 && (!visible || i - from === longest)) { draws.push((this.first + from * longest + i - from - 1) * BYTES); from = visible ? i : -1; }

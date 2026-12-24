@@ -34,7 +34,7 @@ export interface QuestWorld {
 function dropOf(): THREE.Mesh {
   const outline = [[0, -0.075], [0.022, -0.070], [0.040, -0.052], [0.048, -0.028], [0.044, 0.000], [0.032, 0.030], [0.018, 0.060], [0.007, 0.086], [0, 0.100]].map(([x, y]) => new THREE.Vector2(x, y));
   const m = new THREE.MeshBasicNodeMaterial(), edge: N = (normalView as N).dot(positionViewDirection).abs().oneMinus(), up: N = (positionLocal as N).y.mul(5).add(0.4).clamp(0, 1);
-  m.colorNode = mix(vec3(1.0, 0.50, 0.07), vec3(0.62, 0.20, 0.015), edge.pow(1.6)).mul(up.mul(0.35).add(0.75));
+  m.colorNode = mix(vec3(1.0, 0.40, 0.035), vec3(0.62, 0.20, 0.015), edge.pow(1.6)).mul(up.mul(0.35).add(0.75)).mul(smoothstep(0.93, 0.66, edge).mul(0.88).add(0.12));
   return new THREE.Mesh(new THREE.LatheGeometry(outline, 20), m);
 }
 

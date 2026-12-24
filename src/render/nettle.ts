@@ -1,16 +1,18 @@
 import * as THREE from 'three/webgpu';
-import { mix, positionLocal, smoothstep, vec3 } from 'three/tsl';
+import { mix, normalMap, positionLocal, positionWorld, smoothstep, texture, vec3 } from 'three/tsl';
 import type { Session } from '../game/session';
 import { LOST } from '../sim/companion';
 import { Gait, type Frame, type Plant } from '../sim/gait';
 import { add, cross, dot, flatten, len, lerp, norm, sub, vec, type Vec3 } from '../sim/vec';
 import { createAnt } from './ant';
-import { isEye, isHair, meshes, triangles } from './characters';
+import { isEye, isHair, meshes, thick, triangles } from './characters';
 import { micro } from './micro';
 import { rng } from './noise';
 import { worn } from './old-bark';
 import { sceneryKit, simplified } from './scenery';
 import { carried } from './sets';
+import { shelter } from './shelter';
+import { closeGrain, grained } from './soil';
 import type { N } from './tsl-util';
 
 /** The worker's model (tools/blender/ant.py), larger and in another skin: red, a broad head, thick jaws, old wounds. */
@@ -40,8 +42,9 @@ async function chipOf(): Promise<THREE.Mesh> {
   g.computeBoundingBox(); g.center(); g.boundingBox!.getSize(size);
   g.scale(0.70 / size.x, 0.27 / size.y, 0.54 / size.z); g.computeBoundingBox(); g.computeBoundingSphere();
   // Paler where it broke off, dark and moist where it lay in the ground.
-  const damp: N = smoothstep(0.03, -0.07, p.y.add((micro(p, 12) as N).g.sub(0.5).mul(0.10)));
-  m.colorNode = mix(bigMat.colorNode as N, (bigMat.colorNode as N).mul(vec3(0.42, 0.34, 0.27)), damp);
+  const close: N = closeGrain(positionWorld, 17, 48), damp: N = smoothstep(0.03, -0.07, p.y.add((micro(p, 12) as N).g.sub(0.5).mul(0.10)));
+  m.colorNode = mix(bigMat.colorNode as N, (bigMat.colorNode as N).mul(vec3(0.42, 0.34, 0.27)), damp).mul(close.w);
+  m.normalNode = grained(normalMap(texture(m.normalMap!)), close);
   return new THREE.Mesh(g, m);
 }
 
@@ -55,14 +58,21 @@ async function placeOf(ground: (x: number, z: number) => number, foot: Vec3): Pr
     crumbs.setMatrixAt(i, m.compose(new THREE.Vector3(x, ground(x, z) + 0.02 * s, z), q.setFromEuler(e.set(r() * 6, r() * 6, r() * 6)), new THREE.Vector3(s, s, s)));
   }
   crumbs.computeBoundingSphere();
-  for (const o of [stone, crumbs]) { o.castShadow = o.receiveShadow = true; group.add(o); }
+  // Loose soil all round: she has torn up the ground in days. It lies thickest near her and hides that the slopes there have only a coarse picture.
+  const LOOSE = 1500, loose = new THREE.InstancedMesh(simplified(clod.geometry, 60), clod.material, LOOSE);
+  for (let i = 0; i < LOOSE; i++) {
+    const a = r() * 6.283, d = 0.18 + 1.5 * r() ** 0.8, x = LOST.x + d * Math.cos(a), z = LOST.z + d * Math.sin(a), s = 0.10 + 0.36 * r() ** 3;
+    loose.setMatrixAt(i, m.compose(new THREE.Vector3(x, ground(x, z) + 0.02 * s, z), q.setFromEuler(e.set(r() * 6, r() * 6, r() * 6)), new THREE.Vector3(s, s, s)));
+  }
+  loose.computeBoundingSphere();
+  for (const o of [stone, crumbs, loose]) { o.castShadow = o.receiveShadow = true; group.add(o); }
   return group;
 }
 
 /** Nettle, the fighter, as the rules move her. @param plant finds the ground for her feet @param soil height of the ground */
 export async function createNettle(plant: Plant, soil: (x: number, z: number) => number, game: () => Session): Promise<NettleView> {
   const ant = await createAnt({ height: () => 0, normal: () => new THREE.Vector3(0, 1, 0) }, undefined, { file: '/ant.glb', scale: SCALE, stance: 1.55 }), all = meshes(ant.root), sum = all.filter((m) => !isHair(m)).reduce((n, m) => n + triangles(m), 0);
-  const limb = red(), own: Record<string, THREE.Material> = { gaster: red(SCARS.gaster, 0.62), mesosoma: red(SCARS.mesosoma), skull: red(SCARS.skull), mandible: red([], 0.5) }, hair = new THREE.MeshPhysicalNodeMaterial({ color: new THREE.Color(0.42, 0.20, 0.09), roughness: 0.55 });
+  const limb = red(), own: Record<string, THREE.Material> = { gaster: red(SCARS.gaster, 0.62), mesosoma: red(SCARS.mesosoma), skull: red(SCARS.skull), mandible: red([], 0.12) }, hair = new THREE.MeshPhysicalNodeMaterial({ color: new THREE.Color(0.42, 0.20, 0.09), roughness: 0.55 });
   for (const m of all) {
     if (isHair(m)) { if (!BRISTLES.test(m.name)) { m.removeFromParent(); continue; } m.material = hair; m.castShadow = false; continue; }
     const want = Math.max(300, Math.round((triangles(m) / sum) * TRIANGLES));
@@ -70,7 +80,7 @@ export async function createNettle(plant: Plant, soil: (x: number, z: number) =>
     const name = `${m.name} ${m.parent?.name ?? ''}`;
     if (!isEye(m)) m.material = own[Object.keys(own).find((k) => name.includes(k)) ?? ''] ?? limb;
   }
-  const part = (n: string) => ant.root.getObjectByName(n)!, head = part('head');
+  const part = (n: string) => ant.root.getObjectByName(n)!, head = part('head'), wide = thick(all);
   ant.root.name = 'nettle';
   head.scale.set(...HEAD);
   for (const [s, k] of [['L', 1], ['R', -1]] as const) { const jaw = part(`mandible_${s}`); jaw.scale.set(...JAW); jaw.rotateY(k * GAPE); jaw.rotateX(0.10); jaw.position.z -= 0.10; }
@@ -125,6 +135,7 @@ export async function createNettle(plant: Plant, soil: (x: number, z: number) =>
     ant.drive({ time: time * 1.15 + 3, frame: drawn, feet, feel: near, bite: snap < 0.7 || (!!foe && len(sub(foe.position, at)) < 1.4) });
     head.rotateY(-turned);
     if (n.errand === 'down') head.rotateX(-0.12);
+    if (below) wide.forEach(shelter.part);
   };
   return { root: ant.root, place, draw };
 }

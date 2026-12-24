@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, float, mix, normalMap, positionWorld, texture, vec2, vec3 } from 'three/tsl';
 import { micro } from './micro';
 import { noise2, smoothstep } from './noise';
+import { closeGrain, grained } from './soil';
 import { loadTexture, reliefNormal, type N } from './tsl-util';
 
 /** The scans cover 2-3 m; they are shrunk so that their pebbles become soil crumbs at ant scale. */
@@ -56,7 +57,9 @@ export function groundMaterial({ sd, sn, sa, ld, ln, la }: GroundMaps, k: N): TH
   m.normalNode = normalMap(vec3(nm.xy.add(nf.xy.sub(0.5).mul(0.9)), nm.z), vec2(1.1, 1.1)) as N;
   // Grains of 0.2-0.6 mm, finer than any scan.
   const grains: N = mic.r.oneMinus().mul(0.010).add(mic.b.mul(0.007)).add(mic.g.mul(0.018));
-  m.normalNode = reliefNormal(grains, m.normalNode as N);
+  const close: N = closeGrain(positionWorld);
+  m.colorNode = (m.colorNode as N).mul(close.w);
+  m.normalNode = grained(reliefNormal(grains, m.normalNode as N), close);
   const arm: N = mix(armS, armL, k);
   m.aoNode = arm.r;
   m.roughnessNode = arm.g.mul(0.95).clamp(0.45, 1);

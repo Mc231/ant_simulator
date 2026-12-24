@@ -28,6 +28,8 @@
 .hud .bar:not(.sr) { display: grid; grid-template-columns: calc(62 * var(--play)) calc(84 * var(--play)) calc(34 * var(--play)) auto; align-items: center; column-gap: calc(8 * var(--play)); }
 .hud .bar .what { color: var(--straw); }
 .hud .bar b { text-align: right; }
+.hud .companion .bar { grid-template-columns: calc(62 * var(--play)) calc(84 * var(--play)) calc(34 * var(--play)) auto auto; }
+.hud .bar .of { white-space: pre; margin-left: calc(-8 * var(--play)); color: var(--straw); }
 .hud .bar .word { white-space: pre; margin-left: calc(-6 * var(--play)); color: var(--straw); }
 .hud .bar .word:empty { display: none; }
 .hud .track { height: calc(8 * var(--play)); border-radius: calc(4 * var(--play)); background: var(--straw-faint); overflow: hidden; }

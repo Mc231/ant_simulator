@@ -3,6 +3,7 @@ import { attribute, float, mix, normalView, positionLocal, positionViewDirection
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Vec3 } from '../sim/vec';
 import { micro } from './micro';
+import { shelter } from './shelter';
 import { reliefNormal, type N } from './tsl-util';
 
 export type BroodStage = 'egg' | 'larva' | 'cocoon';
@@ -77,6 +78,9 @@ async function build(): Promise<Kit> {
   cocoon.maskNode = (mix(threads, blot.g, 0.5) as N).mul(1.5).sub(0.25).lessThan((open as N).oneMinus().mul(1.6).sub(0.05)).or((open as N).lessThan(0.001)) as N;
   return { egg: shape('egg'), larva: shape('larva'), hair: shape('larva_hair'), cocoon: shape('cocoon'), material: { egg, larva, hair, cocoon }, clock };
 }
+
+/** How large each of them is for the shadow under it: radius, and how high its middle lies. */
+const WIDE: Record<BroodStage, readonly [number, number]> = { egg: [0.085, 0.04], larva: [0.13, 0.08], cocoon: [0.17, 0.12] };
 
 /** What is known about an item from the frames before. `stay` runs from 0 to 1 when it is new and back when it is gone. */
 interface Known { item: BroodItem; before: BroodStage | null; change: number; stay: number; here: boolean }
@@ -161,6 +165,7 @@ export async function createBrood(most: number): Promise<BroodView> {
       tilt.setFromUnitVectors(Y, w.item.up ? up.copy(w.item.up as THREE.Vector3) : Y).multiply(q.setFromAxisAngle(Y, lot(id, 0) * Math.PI * 2));
       base.compose(centre.set(p.x, p.y, p.z), tilt, size.setScalar(1));
       box.expandByPoint(centre);
+      const [r, high] = WIDE[stage]; shelter.ball(high ? { x: p.x, y: p.y + high * w.stay, z: p.z } : p, r * w.stay * (0.6 + 0.4 * progress));
       if (w.before && w.change < 1) show(w, w.before, 1 - w.change, 1, false);
       show(w, stage, w.before ? w.change * w.stay : w.stay, Math.min(1, Math.max(0, progress)), true);
     }

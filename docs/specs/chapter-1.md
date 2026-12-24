@@ -422,7 +422,7 @@ Each slice is tested, committed and playable.
 
 **Benchmark for Q15:** seed 1, High, 2560×1440, first person, 5 s warm-up, 20 s of measuring while the view turns once round: (a) on the mound at (3, −6) with 30 ants out; (b) centre of N with 4 brood and 6 caretakers; (c) the fight, 3 from the boss, 12 marchers whose health the hooks keep full. Also measured: time to the first picture, at most 1.0 s more than before the chapter.
 
-**Result, 2026-12-24** (average / slowest hundredth, pictures a second): (a) 118.8 / 46.5, (b) 135.6 / 51.3, (c) 111.8 / 45.3; wanted 60 / 45. The slowest hundredth has almost no room in (a) and (c). First picture: 3.96 s before the chapter, 3.92 s now.
+**Result, 2026-12-24** (average / slowest hundredth, pictures a second): (a) 118.8 / 46.5, (b) 135.6 / 51.3, (c) 111.8 / 45.3; wanted 60 / 45. The slowest hundredth has almost no room in (a) and (c). After look review 2, one run of the same day: (a) 134.9 / 54.7, (b) 171.7 / 54.9, (c) 124.3 / 54.9, because a late picture no longer waits for the browser's next call (`Turns.next`). First picture: 3.96 s before the chapter, 3.92 s now.
 The comparison needs two built games, so it skips itself without them: `git archive c1799d7` into a folder outside the repository, `node_modules` linked and `public/assets` copied there (it is not in git), `vite build` in both, `vite preview` on two ports, then `BEFORE_URL=… AFTER_URL=… npm run bench:chapter -- -g "first picture"`.
 
 Coverage at least 90% of lines and branches per file in `src/sim` and `src/game`. New E2E tests run twice.

@@ -7,6 +7,7 @@ import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { lensBlur } from './lens';
 import type { Smell } from './smell';
+import { dimmed } from './shelter';
 import { clearing, type N } from './tsl-util';
 import { Turns } from './turns';
 
@@ -21,6 +22,9 @@ const HOLE_LIGHT = { color: 0xcfe0ff, intensity: 5, distance: 7, decay: 1.6 }, R
 
 /** How strong the light for the player's own antennae is. */
 const SPILL = 1.1;
+
+/** From here on everything is sharp for the eyes of the ant. Its antennae and the ground before its feet are just beyond. */
+const NEAREST = 0.15;
 
 /** Most frames that may wait for the graphics card at a time. */
 const QUEUE = 4;
@@ -140,8 +144,8 @@ export async function createStage(params: URLSearchParams, scene: THREE.Scene, f
     const d = rel.copy(subject).sub(camera.position).dot(camera.getWorldDirection(ahead));
     // Through the ant's eyes everything near is sharp; only the distance and the antennae soften.
     const far = Math.max(9.6, reach + 3);
-    focus.value = firstPerson ? (far + 0.4) / 2 : d;
-    range.value = firstPerson ? (far - 0.4) / 2 : 0.22 + d * 0.17;
+    focus.value = firstPerson ? (far + NEAREST) / 2 : d;
+    range.value = firstPerson ? (far - NEAREST) / 2 : 0.22 + d * 0.17;
     clearing.value = firstPerson ? 0 : d - 0.75;
     pipeline.render();
   };
@@ -159,9 +163,13 @@ export async function createStage(params: URLSearchParams, scene: THREE.Scene, f
     // True cost per frame: one frame in flight at a time, timed until the graphics card has finished it.
     const ms: number[] = [], measure = params.has('gpu'), turns = new Turns(QUEUE);
     let busy = false, n = 0, due = 0;
-    void renderer.setAnimationLoop(() => {
+    const picture = () => {
       // Without this limit frames pile up on a screen that is faster than the graphics card, until one has to wait for all of them.
-      if (busy || !turns.free) { waits(); return; }
+      if (busy || !turns.free) {
+        waits();
+        if (!busy && !measure) turns.next(() => { if (!lost) { renderer.updateFrame(); picture(); } });
+        return;
+      }
       const t0 = performance.now(), enough = measure ? 0 : most();
       if (enough) {
         // A screen never comes to the millisecond; what comes early is taken off the next wait, so that the mean stays.
@@ -180,14 +188,15 @@ export async function createStage(params: URLSearchParams, scene: THREE.Scene, f
         ms.sort((a, b) => a - b);
         document.documentElement.dataset.gpu = `median ${ms[100].toFixed(1)} ms, 95% under ${ms[190].toFixed(1)} ms, script ${cpu.toFixed(1)} ms, ${(renderer.info.render.triangles / 1e6).toFixed(1)}M triangles, ${renderer.info.render.drawCalls} draws, ${renderer.domElement.width}x${renderer.domElement.height}`;
       }, () => { busy = false; });
-    });
+    };
+    void renderer.setAnimationLoop(picture);
   };
   // These two shine only on what `lit` names: on every blade of grass they would cost a third of the frame.
   const glow = new THREE.PointLight(0xffe0bd, 0, 8, 1.0), hole = new THREE.PointLight(HOLE_LIGHT.color);
   // The antennae are so close to the lamp that they would be the brightest thing in the picture: a weaker one before them shows their edges.
   const spill = new THREE.PointLight(glow.color, 0, 3, 1.0), nestLights = lights([sun, glow, hole]) as N, nearLights = lights([sun, spill, hole]) as N;
-  const under = (all: N, objects: THREE.Object3D[]) => {
-    for (const o of objects) o.traverse((c) => { const m = (c as THREE.Mesh).material as THREE.NodeMaterial | undefined; if (m) { m.lightsNode = all; m.needsUpdate = true; } });
+  const soft = !params.has('noshelter'), under = (all: N, objects: THREE.Object3D[]) => {
+    for (const o of objects) o.traverse((c) => { const m = (c as THREE.Mesh).material as THREE.NodeMaterial | undefined; if (m) { m.lightsNode = all; if (soft) m.outputNode = dimmed; m.needsUpdate = true; } });
   };
   const lit = (...objects: THREE.Object3D[]) => { under(nestLights, objects); }, litNear = (...objects: THREE.Object3D[]) => { under(nearLights, objects); };
   const chamberAt = new THREE.Vector3();

@@ -54,6 +54,8 @@ export class Game {
     });
   }
   private played = false;
+  /** For pictures: whoever moves the real mouse over the window does not turn the view. Not for tests that move the mouse themselves, since the page cannot tell the two apart. Before `open`. */
+  async still(): Promise<void> { await this.page.addInitScript(() => { for (const kind of ['mousemove', 'pointermove'] as const) addEventListener(kind, (e) => { e.stopImmediatePropagation(); }, true); }); }
   /** Plays that the browser refuses the mouse. Before `open`. */
   async refuses(): Promise<void> { await this.mouse(); await this.page.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.reject(new Error('refused')); }); }
   /** Plays that the tab is hidden, or seen again. */

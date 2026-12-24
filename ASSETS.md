@@ -11,7 +11,7 @@
 | The spider's hollow: silk, bank of soil, empty shells | Generated in `src/render/hollow.ts`, the shells from `ant.glb` and `beetle.glb` | Own work |
 | Old Bark, Tilly, Nettle | Made from `ant.glb` when the game loads (`src/render/old-bark.ts`, `characters.ts`, `nettle.ts`) | Own work |
 | The stone on Nettle's leg | `stone_01`, pressed flat in `src/render/nettle.ts` | CC0, see above |
-| Scraped soil round Nettle | Generated in `src/render/nettle.ts` | Own work |
+| Scraped soil round Nettle, crumbs and roots in the nest, the heap where room D is dug | Generated in `src/render/nettle.ts`, `nest.ts` and `dug.ts`, from the clod of `soil` | Own work |
 | Pine needles, grass, ripe ears, amber marks, berry, seeds, thatch | Generated in `src/render/` | Own work |
 | Font Commissioner, `src/ui/fonts/commissioner.woff2` | [Google Fonts](https://github.com/google/fonts/tree/main/ofl/commissioner), by Kostas Bartsocas; reduced to Latin, weights 500 to 700 and upright by `tools/assets/font.sh` | [SIL Open Font License 1.1](src/ui/fonts/OFL.txt), without a reserved name |
 

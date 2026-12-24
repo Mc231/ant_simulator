@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu';
 import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
-import { attribute, float, mix, normalView, positionGeometry, positionViewDirection, smoothstep, vec3 } from 'three/tsl';
+import { attribute, cameraViewMatrix, float, mix, normalView, normalWorld, positionGeometry, positionViewDirection, smoothstep, vec3, vec4 } from 'three/tsl';
 import type { FollowCamera } from '../game/camera';
 import { dot, sub } from '../sim/vec';
 import { micro } from './micro';
 import { rng } from './noise';
+import { deep } from './shelter';
 import { reliefNormal, type N } from './tsl-util';
 
 /** The antennae are thinner here than on the model: the eye is so close behind them that they would look like fingers. */
@@ -21,11 +22,14 @@ function joints(): N {
 /** Dark brown cuticle, dull with the finest down. */
 function cuticle(whip: boolean): THREE.NodeMaterial {
   const m = new THREE.MeshPhysicalNodeMaterial(), p: N = positionGeometry, cells: N = micro(p, 60), broad: N = micro(p, 11), joint: N = whip ? joints() : float(0), tip: N = smoothstep(0.2, 2.2, p.z.negate());
-  const edge: N = (normalView as N).dot(positionViewDirection).clamp(0, 1).oneMinus().pow(2.5);
+  const edge: N = (normalView as N).dot(positionViewDirection).clamp(0, 1).oneMinus().pow(2.5), top: N = smoothstep(-0.5, 0.95, (normalWorld as N).y);
   const shell: N = mix(whip ? vec3(0.110, 0.045, 0.024) : vec3(0.060, 0.021, 0.010), whip ? vec3(0.070, 0.031, 0.018) : vec3(0.040, 0.016, 0.009), tip);
-  m.colorNode = shell.mul(broad.g.mul(0.7).add(0.62)).mul(cells.r.mul(0.35).add(0.78)).mul(joint.mul(-0.88).add(1)).add(vec3(0.040, 0.027, 0.017).mul(edge));
+  m.colorNode = shell.mul(broad.g.mul(0.7).add(0.62)).mul(cells.r.mul(0.35).add(0.78)).mul(joint.mul(-0.88).add(1)).mul(top.mul(1.5).add(0.45)).add(vec3(0.040, 0.027, 0.017).mul(edge));
+  // The sky lies on them as a soft streak along each part. It is far too even in the picture of the forest that lights everything else.
+  const half: N = (positionViewDirection as N).add((cameraViewMatrix as N).mul(vec4(0, 1.3, 0, 0)).xyz).normalize();
+  m.emissiveNode = vec3(0.062, 0.070, 0.080).mul((normalView as N).dot(half).max(0).pow(9)).mul(joint.mul(-0.8).add(1)).mul(cells.r.mul(0.7).add(0.55)).mul((deep as N).oneMinus());
   // Each part is a little barrel, with a waist where it meets the next.
-  if (whip) m.positionNode = p.mul(vec3(joint.mul(-0.20).add(1.03), joint.mul(-0.20).add(1.03), 1));
+  if (whip) m.positionNode = p.mul(vec3(joint.mul(-0.27).add(1.05), joint.mul(-0.27).add(1.05), 1));
   m.normalNode = reliefNormal(cells.r.mul(0.0011).add(broad.g.mul(0.006)).sub(joint.mul(0.014)).mul(0.1));
   m.roughnessNode = float(0.56).add(cells.r.mul(0.14)); m.specularIntensity = 0.6;
   return m;

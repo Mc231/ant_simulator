@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { attribute, float, positionLocal, vec3 } from 'three/tsl';
+import { attribute, float, normalViewGeometry, positionLocal, vec3 } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { LEGS, sweep, type Frame, type Leg } from '../sim/gait';
 import type { Vec3 } from '../sim/vec';
@@ -40,11 +40,14 @@ function materials(): Record<string, THREE.Material> {
 
   const eye = new THREE.MeshPhysicalNodeMaterial();
   const facet: N = micro(p, 15).r;
-  eye.colorNode = vec3(0.010, 0.007, 0.006).add(vec3(0.075, 0.045, 0.030).mul(facet.oneMinus().clamp(0, 1).pow(3)));
-  eye.normalNode = reliefNormal(facet.mul(facet).mul(-0.0026));
-  eye.roughnessNode = float(0.34);
-  eye.clearcoat = 0.25;
-  eye.clearcoatRoughness = 0.18;
+  eye.colorNode = vec3(0.010, 0.007, 0.006).add(vec3(0.040, 0.022, 0.014).mul(facet.oneMinus().clamp(0, 1).pow(3)));
+  eye.normalNode = reliefNormal(facet.mul(facet).mul(-0.0012));
+  // Dark and wet: the facets themselves send little light back, a smooth skin over them shows one bright spot.
+  eye.roughnessNode = float(0.42);
+  eye.specularIntensity = 0.35;
+  eye.clearcoat = 1;
+  eye.clearcoatRoughness = 0.10;
+  eye.clearcoatNormalNode = normalViewGeometry;
 
   const hair = new THREE.MeshPhysicalNodeMaterial({ color: new THREE.Color(0.26, 0.17, 0.085), roughness: 0.5 });
   return { cuticle, eye, hair };

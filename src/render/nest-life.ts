@@ -6,6 +6,7 @@ import { add, cross, flatten, len, norm, scale, sub, vec, type Vec3 } from '../s
 import { createBrood, type BroodItem, type BroodStage } from './brood';
 import { createCaretakers, createNurse, createQueen, NURSE_HEIGHT, type CaretakerWalk, type Pose } from './characters';
 import { queenLight } from './nest-people';
+import { shelter } from './shelter';
 import { createStage } from './stage';
 import { createClimbWorld } from './surface';
 import { createWorld } from './world';
@@ -98,10 +99,12 @@ export async function startNestLife(params: URLSearchParams): Promise<void> {
     now += dt;
     if (params.has('lay') && now - last > 4) { last = now; queen.lay(); }
     if (params.has('change')) items.forEach((i, k) => { const p = now / 5 + k / 3; i.stage = STAGES[Math.floor(p) % 3]; i.progress = p % 1; });
+    shelter.begin(vec(eye.x, eye.y, eye.z), 1);
     queen.draw(dt, now); nurse.draw(dt, now); brood.draw(dt, now, items);
     care.draw(dt, 0, vec(eye.x, eye.y, eye.z), now, walk(now));
     // The light round the player's head, as the game places it.
     stage.underground(1, head.copy(eye).addScaledVector(stage.camera.up, 0.32).addScaledVector(stage.camera.getWorldDirection(ahead), -0.25), head, chamber.share(vec(eye.x, eye.y, eye.z)));
+    shelter.end();
     stage.render(aim, true);
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__life = { see, items, queen, nurse, brood, stage, hold, now: () => now };
     document.documentElement.dataset.frames = String(++frames);

@@ -13,11 +13,11 @@ import { reliefNormal, type N } from './tsl-util';
 /** The worker's model (tools/blender/ant.py) made old here: other materials, one antenna broken off, slower. */
 const TRIANGLES = 24000, BRISTLES = /^(mesosoma|gaster|skull|petiole)_hair/, STUMP = 0.36, SLOW = 0.5;
 /** Scars on the back, in the parts' own millimetres: from, to (across, along) and half the width. */
-const SCARS = { gaster: [[-0.62, 0.55, 0.42, 2.05, 0.085]], mesosoma: [[0.34, -0.75, -0.16, 0.10, 0.05]] } as const;
+const SCARS = { gaster: [[0.80, 0.55, -0.30, 1.75, 0.13]], mesosoma: [[0.34, -0.75, -0.16, 0.10, 0.05]] } as const;
 
 /** Colour of a shell from the model's colours and a broad pattern, of its scars, how much dust lies on it, and how rough it is. */
 export interface Skin { hide(col: N, broad: N): N; healed: N; dust: number; rough: number }
-const OLD: Skin = { hide: (col) => col.rgb.mul(0.55).add(vec3(0.030, 0.024, 0.019)), healed: vec3(0.175, 0.105, 0.068), dust: 1, rough: 0.46 };
+const OLD: Skin = { hide: (col) => col.rgb.mul(0.55).add(vec3(0.030, 0.024, 0.019)), healed: vec3(0.27, 0.175, 0.115), dust: 1, rough: 0.46 };
 
 /** Worn cuticle with scars, grey with dust wherever dust can lie. Without a skin of its own: almost black. */
 export function worn(scars: readonly (readonly number[])[] = [], skin: Skin = OLD): THREE.NodeMaterial {
@@ -25,10 +25,11 @@ export function worn(scars: readonly (readonly number[])[] = [], skin: Skin = OL
   let cut: N = float(0), rim: N = float(0);
   for (const [x0, z0, x1, z1, half] of scars) {
     const dx = x1 - x0, dz = z1 - z0, k: N = p.x.sub(x0).mul(dx).add(p.z.sub(z0).mul(dz)).div(dx * dx + dz * dz).clamp(0, 1), wobble: N = (micro(p, 5) as N).g.sub(0.5).mul(0.13);
-    const away: N = p.x.sub(k.mul(dx).add(x0)).add(wobble).length().max(p.z.sub(k.mul(dz).add(z0)).abs()).div(k.mul(Math.PI).sin().mul(0.7).add(0.3).mul(half)), top: N = smoothstep(0.1, 0.3, p.y);
+    const away: N = p.x.sub(k.mul(dx).add(x0)).add(wobble).length().max(p.z.sub(k.mul(dz).add(z0)).abs()).div(k.mul(Math.PI).sin().mul(0.7).add(0.3).mul(half)), top: N = smoothstep(-0.15, 0.1, p.y);
     cut = cut.max((smoothstep(0.45, 1.0, away) as N).oneMinus().mul(top)); rim = rim.max((smoothstep(1.0, 2.1, away) as N).oneMinus().mul(top));
   }
-  const lies: N = smoothstep(0.38, 0.72, wide.g.mul(0.5).add(broad.g.mul(0.35)).add(fine.r.mul(0.2))), dust: N = (smoothstep(0.05, 0.85, (normalWorld as N).y) as N).mul(lies.mul(0.60).add(0.13)).mul(cut.oneMinus()).mul(skin.dust);
+  // Healed skin is too smooth for dust to stay on it: under dust nobody saw his scar.
+  const lies: N = smoothstep(0.38, 0.72, wide.g.mul(0.5).add(broad.g.mul(0.35)).add(fine.r.mul(0.2))), dust: N = (smoothstep(0.05, 0.85, (normalWorld as N).y) as N).mul(lies.mul(0.60).add(0.13)).mul(cut.max(rim.mul(0.9)).oneMinus()).mul(skin.dust);
   const hide: N = skin.hide(col, broad).mul(broad.g.sub(0.5).mul(0.6).add(1)).mul(fine.r.mul(0.22).add(0.84));
   // Healed skin is paler and smoother than the shell round it.
   const healed: N = mix(skin.healed, vec3(0.030, 0.014, 0.010), cut);
@@ -53,12 +54,12 @@ export interface OldBark {
 /** Old Bark, the scout: grey with dust, one antenna short, a scar on the back. @param plant finds the ground for his feet */
 export async function createOldBark(plant?: Plant): Promise<OldBark> {
   const ant = await createAnt({ height: () => 0, normal: () => new THREE.Vector3(0, 1, 0) }), root = new THREE.Group(), all = meshes(ant.root), sum = all.filter((m) => !isHair(m)).reduce((n, m) => n + triangles(m), 0);
-  const plain = worn(), own: Record<string, THREE.Material> = { gaster: worn(SCARS.gaster), mesosoma: worn(SCARS.mesosoma) }, hair = new THREE.MeshPhysicalNodeMaterial({ color: new THREE.Color(0.30, 0.27, 0.23), roughness: 0.7 });
+  const plain = worn(), own: Record<string, THREE.Material> = { gaster: worn(SCARS.gaster), mesosoma: worn(SCARS.mesosoma), mandible: worn([], { ...OLD, hide: (col) => col.rgb.mul(0.6).add(vec3(0.022, 0.011, 0.006)), dust: 0.12, rough: 0.34 }) }, hair = new THREE.MeshPhysicalNodeMaterial({ color: new THREE.Color(0.30, 0.27, 0.23), roughness: 0.7 });
   for (const m of all) {
     if (isHair(m)) { if (!BRISTLES.test(m.name)) { m.removeFromParent(); continue; } m.material = hair; m.castShadow = false; continue; }
     const want = Math.max(240, Math.round((triangles(m) / sum) * TRIANGLES));
     if (triangles(m) > want) m.geometry = simplified(m.geometry, want);
-    if (!isEye(m)) m.material = own[m.name] ?? own[m.parent?.name ?? ''] ?? plain;
+    if (!isEye(m)) m.material = own[Object.keys(own).find((k) => m.name.startsWith(k) || m.parent?.name.startsWith(k)) ?? ''] ?? plain;
   }
   root.add(ant.root);
   ant.root.getObjectByName('funiculus_R')!.scale.z = STUMP;

@@ -84,12 +84,16 @@ describe('names and marks (U3)', () => {
     const all = Array.from({ length: 400 }, (_, i) => ({ x: (i % 20) * 13 - 123, y: Math.floor(i / 20) * 13 - 123 })); expect(map(berry, 17, { ticks: all, boss: null }).all).toEqual([]); expect(map([spot('star', 'Old Bark', 0.5, 0.4)], 17, { ticks: all, boss: null }).texts).toEqual(['Old Bark']);
   });
   it('no tick lies on the name of the star, wherever the star, the nest and three ticks are (U7)', () => {
-    let covered = 0, looks = 0;
+    let covered = 0, looks = 0, strange = 0;
     for (let i = 0; i < 4000; i++) {
       const at = (k: number, most: number) => { const a = i * 0.7548 * k * 6.283, d = Math.sqrt((i * 0.5698 * k) % 1) * most; return { x: d * Math.cos(a), y: d * Math.sin(a) }; }, s = at(1, 1.3), h = at(1.7, 1.2), ticks = [at(2.3, 0.9), at(3.1, 0.9), at(4.7, 0.9)].map((t) => dangerAt('tick', t, R)!);
       const [star] = map([spot('star', 'Old Bark', s.x, s.y), spot('home', 'Nest', h.x, h.y)], 17, { ticks, boss: null }).all; looks++; expect(star.star).toBe(true);
       if (ticks.some((t) => Math.abs(star.x - t.x) < star.halfWidth + 8.5 && Math.abs(star.y - t.y) < star.halfHeight + 8.5)) covered++;
+      // It would seem to name the tick that is nearer to it than the star (look review 2, M14).
+      const own = toRim(s, RIM - 0.06), mark = { x: own.x * R, y: own.y * R }; if (ticks.some((t) => gap(star, t) <= gap(star, mark))) strange++;
     }
-    expect(looks).toBe(4000); expect(covered).toBe(0);
+    expect(looks).toBe(4000); expect(covered).toBe(0); 
+    // 460 before that rule. In what is left star, nest, player and ticks leave no such place: four times as many directions and twice as many distances still leave 92.
+    expect(strange).toBeLessThanOrEqual(120);
   });
 });
