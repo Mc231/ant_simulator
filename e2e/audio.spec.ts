@@ -33,6 +33,15 @@ test('M turns the sound off and on, once for each press, in play and on every pa
   await game.press('KeyM'); await sounds(game); expect((await settings(game)).muted).toBe(false);
 });
 
+test('while the graphics card is busy no picture comes, but the sound follows M, and the page of loading stays until the first pictures are drawn', async ({ game, page }) => {
+  // The first pictures of a visit once took the card 12 s: the menu stood there without a picture, and M did nothing that could be heard.
+  await page.addInitScript(() => { const w = window as unknown as { busy: boolean }, done = GPUQueue.prototype.onSubmittedWorkDone; w.busy = true; GPUQueue.prototype.onSubmittedWorkDone = async function () { await done.call(this); while (w.busy) await new Promise((f) => { setTimeout(f, 20); }); return undefined; }; });
+  const busy = (on: boolean) => page.evaluate((b) => { (window as unknown as { busy: boolean }).busy = b; }, on), pictures = () => page.evaluate(() => Number(document.documentElement.dataset.frames)), stands = async () => { await page.waitForTimeout(300); const n = await pictures(); await page.waitForTimeout(500); expect(await pictures()).toBe(n); };
+  await page.goto('/?scale=0.4&taps=4'); await expect.poll(pictures, { timeout: 40_000 }).toBe(4); await stands(); expect(await game.ask((a) => a.shell.state)).toBe('loading'); await expect(game.id('loading')).toBeVisible();
+  await busy(false); await game.focused('start-new'); await expect(game.id('loading')).toHaveCount(0); await game.press('ArrowDown'); await sounds(game);
+  await busy(true); await stands(); await game.press('KeyM'); await expect.poll(() => loudest(game)).toBe(0); await game.press('KeyM'); await sounds(game); await stands(); await busy(false); await expect.poll(pictures).toBeGreaterThan(8);
+});
+
 test('volume, music and mute in the settings by keyboard alone, heard at once and kept', async ({ game, page }) => {
   await game.open(); await game.press('ArrowDown', 'Enter'); await game.focused('set-autoCamera'); for (let i = 0; i < 4; i++) await game.press('Tab'); await game.focused('volume'); await expect(game.id('sound-unavailable')).toHaveText('');
   const shown = (name: string) => page.locator(`output[for=set-${name}]`);

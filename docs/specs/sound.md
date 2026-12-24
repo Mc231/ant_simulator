@@ -198,6 +198,7 @@ Coverage at least 90% per file in `src/game`. New E2E tests run twice. How it *s
 | Snapshot | `heard` instead of `events`; of the view only its right side | `heard` holds every event already; only the right side is needed for the direction |
 | `heard` | Loads dumped by helpers stand only there, not in `events` | Helpers had no event so far, and the HUD and quests that read `events` need none |
 | `cues.feet` | Returns one cue or null, not a list | There is never more than one |
+| No picture comes | While the graphics card is too busy for a picture (first seconds of a cold start) the engine is followed all the same, with a time of 0 (`waits` in `render/play.ts`); E2E `audio.spec.ts` | Volume and `M` did nothing until the next picture |
 | `Cues.over` | Keys of the sounds that end after a step | The spec names no way back for "ends in 0.2 s" |
 | Scene | Also gives `signals`, the gain for `die`, `takeover` and `ended`, and the levels of the beds with `deep` | One result for all that the engine follows in a frame |
 | Between `ended` and the last fade | The 3 s keep the gains of *dying* | Else everything would swell up once more at the end |

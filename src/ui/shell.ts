@@ -166,7 +166,7 @@ export class Shell {
 
   private open(): void {
     if (this.state === 'lost') return;
-    if (this.state === 'paused' && this.elsewhere) this.note = NOTE.other;
+    if (this.state === 'paused' && this.elsewhere) this.note = NOTE.otherPaused;
     const { run, real } = this, { quests } = run, hunt = huntOf(run);
     this.menu.open({
       colony: real ? { ants: run.ants, young: run.brood.young.length, food: run.store.total, seconds: run.seconds, quest: questLine(quests, hunt), quests: questNotes(quests, hunt) } : null,

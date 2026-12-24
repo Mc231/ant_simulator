@@ -23,6 +23,8 @@ export const NOTE = {
   unsaved: 'Saving does not work in this browser',
   battle: 'In a fight the colony is not saved',
   other: 'Another window has saved a colony since. This one is no longer saved',
+  /** On the pause, where there is time to do it. */
+  otherPaused: 'Another window has saved a colony since. This one is no longer saved. Reload the page to play that one',
   kept: 'Another window has saved a colony since. It was kept',
   undeleted: 'The old colony could not be deleted. It will be back when the page is opened again',
 };
@@ -64,7 +66,7 @@ export const HELPERS = '{R} calls others to dig with you';
 export const BELOW = (name: string) => `${name} is on the floor of this room. Walk down a wall`;
 export const PROMPT = { talk: (name: string) => `{E} to talk to ${name}`, take: 'Hold {E} to bite', biting: 'Biting', pickup: '{E} to pick up', eat: '{E} to eat', enemy: (percent: number) => `{E} to bite. Tick ${percent}%`, letGo: '{C} to let go', climb: '{C} to climb the grass', carry: 'Carry it down into the nest', dig: 'Hold {E} to dig', digging: (share: number) => `Digging ${Math.round(share * 100)}%` };
 /** Nettle, once she goes with the player. */
-export const COMPANION = { hint: '{G}: Nettle waits, or comes', waits: 'Nettle waits here', comes: 'Nettle comes with you', name: NAMES.nettle, still: ', waits', down: 'Nettle is hurt. She comes back' };
+export const COMPANION = { hint: '{G} Nettle waits, or comes', waits: 'Nettle waits here', comes: 'Nettle comes with you', name: NAMES.nettle, still: ', waits', down: 'Nettle is hurt. She comes back' };
 /** With soil in the mandibles, by where it has to go. */
 export const SOIL = { out: 'Carry the soil outside', farther: 'Too close to the entrance', here: '{Q} to drop the soil here' };
 export const NOTICE = { empty: 'The store is empty', full: 'Not hungry', loaded: '{Q} to drop, then bite', 'no-acid': 'No acid left. It fills up slowly, faster in the nest', 'no-soil': 'Nothing left to dig', near: 'Too close to the entrance. Pick it up and carry it farther', nobody: 'Nobody is free to help', enough: 'They are digging already' };

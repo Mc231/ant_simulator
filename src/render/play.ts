@@ -135,6 +135,8 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
   const timer = new THREE.Timer(), subject = new THREE.Vector3(), warmed = stage.warm();
   // `lived` stands still with the game; the picture behind the pages goes on by the timer.
   let frames = 0, lived = 0, wasTitle = false;
+  /** The first pictures are there. Without a graphics card none comes, and the fault stands there instead. */
+  const begun = () => { shell.ready(); done(); };
   stage.loop(() => {
     timer.update();
     const passed = Math.min(0.1, timer.getDelta()), { playing, prefs } = shell, dt = playing ? passed : 0, m = controls.mouse(), still = prefs.reducedMotion;
@@ -211,6 +213,8 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     stage.render(subject.copy((title ? from.target : frame.position) as THREE.Vector3), first && !title, boss.sharp());
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__ant = { stage, get run() { return run; }, walk, view, gait, world, ground, people, shell, hearing, boss, menu, map, timer, go: (x: number, z: number, y?: number) => { walk.place(vec(x, (y ?? ground.terrain(x, z)) + STANCE, z), walk.heading); last = next = now(); world.update(x, z, true); } };
     document.documentElement.dataset.frames = String(++frames);
-    if (frames === 4) { warmed(); people.warmed(); chapter.warmed(); boss.warmed(); shell.ready(); done(); }
-  }, () => (shell.playing || shell.state === 'loading' ? 0 : shell.state === 'title' ? CALM : STILL));
+    if (frames === 4) { warmed(); people.warmed(); chapter.warmed(); boss.warmed(); void stage.drawn().then(begun, begun); }
+  }, () => (shell.playing || shell.state === 'loading' ? 0 : shell.state === 'title' ? CALM : STILL),
+  // What is heard follows the page and the settings also while no picture comes.
+  () => { hearing.frame(0); });
 }

@@ -130,11 +130,13 @@ test.describe('faults', () => {
     blocked = false; await game.press('Enter'); await game.focused('start-new');
   });
   test('lost graphics on a page: only the fault has keys, and the colony is there after Reload', async ({ game }) => {
-    await game.open(); await game.press('Enter'); await game.playing(); await game.run(5); await game.press('Escape'); await game.focused('start-continue'); await game.ask((a) => { a.stage.renderer.onDeviceLost({ api: 'WebGPU', message: 'test', reason: null }); });
+    /** What Chrome gives to a screen reader. `getByRole` does not count here: it knows nothing of `inert`. */
+    const cdp = await game.page.context().newCDPSession(game.page), heard = async () => ((await cdp.send('Accessibility.getFullAXTree')) as { nodes: { ignored: boolean; role?: { value: string } }[] }).nodes.filter((n) => !n.ignored).map((n) => n.role?.value);
+    await game.open(); await game.press('Enter'); await game.playing(); await game.run(5); await game.press('Escape'); await game.focused('start-continue'); expect((await heard()).filter((r) => r === 'status').length).toBeGreaterThan(0); await game.ask((a) => { a.stage.renderer.onDeviceLost({ api: 'WebGPU', message: 'test', reason: null }); });
     await expect(game.id('failed-graphics')).toContainText('Your colony goes on from its last save.'); await outlined(game, 'fault'); await game.press('Tab', 'ArrowDown', 'Escape'); await expect(game.id('page-start')).toBeHidden(); expect(await game.ask((a) => a.shell.state)).toBe('lost');
     // No picture is worked out any more, and nothing behind the fault can be reached or read out.
     const pictures = () => game.page.evaluate(() => document.documentElement.dataset.frames), at = await pictures(); await game.page.waitForTimeout(500); expect(await pictures()).toBe(at);
-    expect(await game.page.evaluate(() => [...document.body.children].filter((e) => !e.matches('[role=alert]')).every((e) => (e as HTMLElement).inert))).toBe(true); await expect(game.page.getByRole('status')).toHaveCount(0); await game.id('failed-reload').click(); await game.focused('start-continue');
+    expect(await game.page.evaluate(() => [...document.body.children].filter((e) => !e.matches('[role=alert]')).every((e) => (e as HTMLElement).inert))).toBe(true); const left = await heard(); expect(left).toContain('alert'); expect(left).toContain('button'); for (const role of ['status', 'dialog', 'meter', 'image', 'img', 'Canvas']) expect(left).not.toContain(role); await cdp.detach(); await game.id('failed-reload').click(); await game.focused('start-continue');
   });
   for (const [when, late] of [['before the light has come', '**/*.hdr'], ['before the first pictures', '**/spider.glb']] as const) test(`graphics lost ${when}: the fault, and no menu behind it (R4-3, R4-12)`, async ({ game, page }) => {
     // The card is lost when the test says so, as the browser tells it.

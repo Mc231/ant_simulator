@@ -104,13 +104,18 @@ export interface Name { text: string; x: number; y: number; halfWidth: number; h
 type Box = Pick<Name, 'x' | 'y' | 'halfWidth' | 'halfHeight'>;
 const touch = (a: Box, b: Box) => Math.abs(a.x - b.x) < a.halfWidth + b.halfWidth && Math.abs(a.y - b.y) < a.halfHeight + b.halfHeight;
 const square = (x: number, y: number, half: number): Box => ({ x, y, halfWidth: half, halfHeight: half });
+/** All directions from a mark in which a name may stand when ticks lie on its usual places. */
+const AROUND = Array.from({ length: 32 }, (_, i) => ({ c: Math.cos((i / 16) * Math.PI), s: Math.sin((i / 16) * Math.PI) }));
+/** How far away from it, where 1 is close beside it. The name of the star is the only amber one, so it is known also from a little farther. */
+const STEP = { star: [1, 1.2, 1.5, 1.8], other: [1, 1.15] };
 /** From a point to the ground of a name. */
 const gap = (n: Box, p: Point) => Math.hypot(Math.max(0, Math.abs(n.x - p.x) - n.halfWidth), Math.max(0, Math.abs(n.y - p.y) - n.halfHeight));
 
 /**
  * Which names stand on the map and where. The one of the star always does; another only if it touches no name before it, no
- * star, not the player, and not the mark of nest or exit. Nor does it touch Longshadow or stand nearer to it than to its own
- * mark, or it would seem to name it. Where there is a choice, no tick lies on a name.
+ * star, not the player, and not the mark of nest or exit. Nor does it touch Longshadow or stand nearer to its legs than to its own
+ * mark, or it would seem to name it. No tick lies on a name: it goes to another side of its mark, and one that finds no
+ * place is left out. Only the star's stays then, where the ticks are farthest from its middle.
  * @param width of a word, @param high of its letters, @param radius of the map: all in its units
  */
 export function names(marks: readonly Mark[], width: (text: string) => number, high: number, radius: number, { ticks, boss }: Dangers = { ticks: [], boss: null }): Name[] {
@@ -130,9 +135,14 @@ export function names(marks: readonly Mark[], width: (text: string) => number, h
     // From the rim towards the middle; elsewhere on the side away from the player, or else on the other.
     const off = half + halfHeight + 1, side = half + halfWidth + 1, away = m.y > 0 ? 1 : -1, c = Math.cos(m.turn), s = Math.sin(m.turn), pull = Math.min(side / Math.max(Math.abs(c), 1e-6), off / Math.max(Math.abs(s), 1e-6));
     const tries = [...(m.outside ? [inside(m.x - c * pull, m.y - s * pull)] : []), inside(m.x, m.y + away * off), inside(m.x, m.y - away * off), ...(isStar ? [inside(m.x + side, m.y), inside(m.x - side, m.y)] : [])];
-    const own = square(m.x, m.y, half - 1), fits = tries.filter((n) => !touch(n, own) && ![...taken, ...placed].some((o) => touch(n, o)) && (isStar || !boss || gap(n, boss) > gap(n, m)));
-    const free = fits.find((n) => !ticks.some((t) => touch(n, square(t.x, t.y, REACH.tick)))) ?? fits[0];
-    if (fits.length) placed.push(free); else if (isStar) placed.push(tries[0]);
+    const own = square(m.x, m.y, half - 1), fits = (all: Name[]) => all.filter((n) => !touch(n, own) && ![...taken, ...placed].some((o) => touch(n, o)) && (isStar || !boss || gap(n, boss) - REACH.boss > gap(n, m) - HALF_MARK));
+    const usual = fits(tries), clear = (n: Name) => !ticks.some((t) => touch(n, square(t.x, t.y, REACH.tick)));
+    // Only a tick sends a name all round its mark, the nearest places to the usual one first.
+    const round = (): Name[] => { const { x, y } = usual[0] ?? tries[0]; return fits((isStar ? STEP.star : STEP.other).flatMap((step) => AROUND.map(({ c: a, s: b }) => { const far = step * Math.min(side / Math.max(Math.abs(a), 1e-6), off / Math.max(Math.abs(b), 1e-6)); return inside(m.x + a * far, m.y + b * far); }))).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)); };
+    let free = usual.find(clear);
+    if (!free && (usual.length || isStar) && ticks.length) free = round().find(clear);
+    if (free) placed.push(free);
+    else if (isStar) { const open = (n: Name) => Math.min(...ticks.map((t) => Math.hypot(t.x - n.x, t.y - n.y))); placed.push(usual.length ? usual.reduce((a, b) => (open(b) > open(a) ? b : a)) : tries[0]); }
   }
   return placed;
 }

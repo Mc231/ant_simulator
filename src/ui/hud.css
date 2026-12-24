@@ -39,10 +39,9 @@
 
 /* The middle column: one word above, others below; between them the picture stays free. */
 .hud .above { position: absolute; left: 50%; top: var(--edge); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: calc(8 * var(--play)); text-align: center; }
-.hud .above > p { max-width: 46vw; }
+.hud .above > p { max-width: 46vw; text-wrap: balance; }
 .hud .message { font-weight: 600; }
 .hud .message .icon, .hud .warning .icon { display: none; margin-right: .4em; }
-.hud .message.urgent { font-size: calc(38 * var(--play)); line-height: 1.2; color: var(--coral); }
 .hud .message.urgent.good { color: var(--moss); }
 .hud .warning.danger { font-size: var(--large); line-height: 1.3; font-weight: 600; color: var(--coral); }
 .hud .message.urgent:not(.good) .icon, .hud .warning.danger .icon { display: inline-block; }
@@ -74,8 +73,13 @@
 .hud .boss i { background: var(--blood); }
 /* From here on it leaps. */
 .hud .boss s { position: absolute; left: var(--leaps); top: 0; width: calc(3 * var(--play)); height: 100%; background: var(--root); }
-/* The time that is left to bite. */
-.hud .hold { display: block; height: calc(8 * var(--play)); margin: calc(2 * var(--play)) 0; border-radius: calc(4 * var(--play)); background: var(--straw-faint); overflow: hidden; }
+/* The order of the fight, in a higher line so that no letter touches the bar, takes the place of the name, over the bar: under it it would hide the raised legs, which the player has to read. */
+.hud .message.urgent { position: absolute; left: 0; right: 0; top: 0; width: auto; max-width: none; border-image: none; font-size: calc(28 * var(--play)); line-height: calc(36 * var(--play)); white-space: nowrap; color: var(--coral); }
+.hud .message.urgent .icon { width: 1em; height: 1em; vertical-align: -.1em; }
+.hud .above:has(.message.urgent:not(.hidden)) .boss p { visibility: hidden; line-height: calc(36 * var(--play)); }
+.hud .above:has(.message.urgent.good:not(.hidden)) .boss .health { margin-bottom: calc(14 * var(--play)); }
+/* The time that is left to bite, under the bar of health. */
+.hud .hold { display: block; height: calc(8 * var(--play)); margin-top: calc(13 * var(--play)); border-radius: calc(4 * var(--play)); background: var(--straw-faint); overflow: hidden; }
 .hud .hold i { background: var(--moss); }
 
 /* Top right: the round map, and under it how far the dotted way is. */

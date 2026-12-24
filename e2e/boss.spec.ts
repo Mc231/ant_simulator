@@ -13,10 +13,14 @@ test('the march, the fight with its warnings, and the win', async ({ game, page 
   // Weaker, it jumps. Whoever stands still for the test is not to die of it.
   await page.evaluate(() => { setInterval(() => { if (window.__ant.run.battle === 'on') window.__ant.run.health.value = 100; }, 50); });
   await game.ask((a) => { a.run.boss.health = 300; }); await expect(game.id('message')).toHaveText('It will jump. Move!', { timeout: 20_000 });
+  // The order stands in the bar, over the health of Longshadow, so that its raised legs are seen (look review 1, L13).
+  const [bar, order] = [(await game.id('boss').boundingBox())!, (await game.id('message').boundingBox())!]; expect(order.y).toBeGreaterThanOrEqual(bar.y); expect(order.y + order.height).toBeLessThanOrEqual(bar.y + bar.height + 1); expect(bar.y + bar.height).toBeLessThan(100);
   // An order that is over does not bring an old message back, and nothing hides the news of the win from who listens (R4-4).
   await page.evaluate(() => { const said: string[] = [], live = document.querySelector('[data-testid=live]')!; (window as unknown as { said: string[] }).said = said; new MutationObserver(() => said.push(live.textContent ?? '')).observe(live, { childList: true }); });
   await game.ask((a) => { a.run.boss.health = 1; }); await expect(game.id('boss')).toBeHidden({ timeout: 25_000 }); await expect(game.id('quest')).toHaveText('Longshadow: go back to Orsa'); await expect.poll(async () => (await game.colony()).quests.M4).toBe('ready');
-  const said = await page.evaluate(() => (window as unknown as { said: string[] }).said); expect(said.filter((s) => s.includes('Longshadow is dead'))).toHaveLength(1); expect(said.filter((s) => s.includes('Twelve march with you'))).toEqual([]);
+  // One message after the other, each for 3 s: first what happened, then where to go.
+  const heard = () => page.evaluate(() => (window as unknown as { said: string[] }).said); await expect.poll(async () => (await heard()).some((s) => s.includes('Done. Go back to Orsa'))).toBe(true);
+  const said = await heard(); expect(said.filter((s) => s.includes('Longshadow is dead'))).toHaveLength(1); expect(said.findIndex((s) => s.includes('Longshadow is dead'))).toBeLessThan(said.findIndex((s) => s.includes('Done. Go back to Orsa'))); expect(said.filter((s) => s.includes('Twelve march with you'))).toEqual([]);
 });
 
 test('a retreat into the nest ends the fight, and from then on it is saved again', async ({ game }) => {

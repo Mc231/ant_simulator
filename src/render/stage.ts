@@ -36,8 +36,10 @@ export interface Stage {
   lit(...objects: THREE.Object3D[]): void;
   /** Call when the scene is complete; the returned function ends the warm-up after a few frames. */
   warm(): () => void;
-  /** Runs the frames. With `?gpu` in the address it also measures their true cost. @param most pictures a second that are enough now; 0: as many as the screen shows */
-  loop(frame: () => void, most?: () => number): void;
+  /** Runs the frames. With `?gpu` in the address it also measures their true cost. @param most pictures a second that are enough now; 0: as many as the screen shows @param waits instead of a picture, while the graphics card has not done the last ones yet */
+  loop(frame: () => void, most?: () => number, waits?: () => void): void;
+  /** The graphics card has done all pictures so far. The very first ones can take it many seconds, since it prepares everything for them. */
+  drawn(): Promise<void>;
 }
 
 /** Renderer, light and lens, shared by the look test and the game. @param onLost the graphics card has stopped answering, perhaps before this is done; no picture comes any more */
@@ -144,28 +146,30 @@ export async function createStage(params: URLSearchParams, scene: THREE.Scene, f
     scene.traverse((o) => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });
     return () => { for (const o of culled) o.frustumCulled = true; };
   };
-  const loop: Stage['loop'] = (frame, most = () => 0) => {
+  const device = () => (renderer.backend as unknown as { device: GPUDevice }).device;
+  const drawn = async () => { await device().queue.onSubmittedWorkDone(); };
+  const loop: Stage['loop'] = (frame, most = () => 0, waits = () => { /* nothing to do meanwhile */ }) => {
     if (lost) return;
     runs = true;
     // True cost per frame: one frame in flight at a time, timed until the graphics card has finished it.
-    const device = (renderer.backend as unknown as { device: GPUDevice }).device, ms: number[] = [], measure = params.has('gpu'), turns = new Turns(QUEUE), done = () => device.queue.onSubmittedWorkDone();
+    const ms: number[] = [], measure = params.has('gpu'), turns = new Turns(QUEUE);
     let busy = false, n = 0, due = 0;
     void renderer.setAnimationLoop(() => {
       // Without this limit frames pile up on a screen that is faster than the graphics card, until one has to wait for all of them.
-      if (busy || !turns.free) return;
+      if (busy || !turns.free) { waits(); return; }
       const t0 = performance.now(), enough = measure ? 0 : most();
       if (enough) {
         // A screen never comes to the millisecond; what comes early is taken off the next wait, so that the mean stays.
         if (t0 < due - 3) return;
         due = Math.max(due + 1000 / enough, t0);
       }
-      turns.take(frame, done);
+      turns.take(frame, drawn);
       // Deleting the result starts the next measurement.
       if (measure && ms.length >= 200 && !document.documentElement.dataset.gpu) { ms.length = 0; n = 60; }
       if (!measure || ++n <= 90 || ms.length >= 200) return;
       const cpu = performance.now() - t0;
       busy = true;
-      void done().then(() => {
+      void drawn().then(() => {
         busy = false;
         if (ms.push(performance.now() - t0) < 200) return;
         ms.sort((a, b) => a - b);
@@ -203,5 +207,5 @@ export async function createStage(params: URLSearchParams, scene: THREE.Scene, f
     day1 = { sun: 9 - 3.5 * progress, env: 0.6 - 0.16 * progress, exposure: 1 + 0.75 * Math.max(0, progress - 0.4) };
     light();
   };
-  return { renderer, scene, camera, render, daylight, underground, chamber, lit, warm, loop };
+  return { renderer, scene, camera, render, daylight, underground, chamber, lit, warm, loop, drawn };
 }

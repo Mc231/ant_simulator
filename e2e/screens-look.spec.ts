@@ -47,7 +47,8 @@ const full = (game: Game, w: Filling) => game.page.evaluate((o) => {
     if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > H) bad.push(`${n} leaves the window`);
     if (middle.includes(n) && r.width > innerWidth * 0.6) bad.push(`${n} is too wide`);
     if (n !== 'canvas' && n !== '.map .plate' && n !== '.companion' && n !== '.body' && r.top < H * 0.62 && r.bottom > H * 0.255 && n !== '.talk') bad.push(`${n} in the free middle`);
-    for (const { n: m, r: q } of all.slice(i + 1)) if (r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom) bad.push(`${n} on ${m}`);
+    // The order of the fight stands in the bar of the boss, in the place of its name.
+    for (const { n: m, r: q } of all.slice(i + 1)) if (above.alert && n === '.boss' && m === '.message') { if (q.left < r.left || q.right > r.right || q.top < r.top || q.bottom > r.bottom + 1) bad.push('the order leaves the bar'); } else if (r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom) bad.push(`${n} on ${m}`);
   });
   return { bad, names: all.map(({ n }) => n) };
 }, w);
@@ -165,11 +166,12 @@ test('pictures with the forest, for the eye (U11)', async ({ game, page }, info)
   await game.swap(hunters('active')); await game.reload(); await game.focused('start-continue'); await take('menu');
   await game.press('Enter'); await game.playing(); await askBark(game); await take('talk'); await march(game, true); await near(game); await enter(game); await expect(game.id('message')).toHaveText('It is held! Bite!', { timeout: 15_000 }); await take('fight');
   await game.swap(hunters('done', END)); await game.reload(); await game.press('Enter'); await expect(game.id('chapter-page')).toBeVisible(); await take('chapter');
+  await game.press('Enter'); await game.playing(); await game.ask((a) => { a.run.brood.young.length = 0; }); await game.dies(); await expect(game.id('page-ended')).toBeVisible({ timeout: 15_000 }); await take('ended');
   // One sheet of them. With PICTURES it takes the place of the one in the documents.
   const sheet = await page.evaluate(async (all) => {
     const W = 960, H = 540, c = new OffscreenCanvas(W * 2, H * 3), g = c.getContext('2d')!; g.fillRect(0, 0, W * 2, H * 3);
     for (const [i, { data }] of all.entries()) g.drawImage(await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob()), (i % 2) * W, Math.floor(i / 2) * H, W, H);
     const bytes = new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality: 0.88 })).arrayBuffer()); let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(s);
   }, shots);
-  writeFileSync(process.env.PICTURES ? 'docs/pictures/f-08-screens.jpg' : info.outputPath('f-08-screens.jpg'), Buffer.from(sheet, 'base64')); expect(shots).toHaveLength(5);
+  writeFileSync(process.env.PICTURES ? 'docs/pictures/f-08-screens.jpg' : info.outputPath('f-08-screens.jpg'), Buffer.from(sheet, 'base64')); expect(shots).toHaveLength(6);
 });

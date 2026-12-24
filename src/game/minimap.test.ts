@@ -71,15 +71,25 @@ describe('names and marks (U3)', () => {
     let named = 0;
     for (let i = 0; i < 360; i += 5) for (const d of [0.2, 0.5, 0.8, 3]) {
       const a = (i * Math.PI) / 180, boss = dangerAt('boss', { x: d * Math.cos(a), y: d * Math.sin(a) }, R)!, { marks, all } = map([...rooms, spot('other', 'Berry', 0.7, -0.4), spot('other', 'Seeds', -2, 1)], 17, { ticks: [], boss });
-      for (const n of all) { named++; const own = marks.find((m) => m.place.name === n.text)!; expect(gap(n, boss)).toBeGreaterThan(gap(n, own)); expect(Math.abs(n.x - boss.x) >= n.halfWidth + REACH.boss || Math.abs(n.y - boss.y) >= n.halfHeight + REACH.boss).toBe(true); }
+      for (const n of all) { named++; const own = marks.find((m) => m.place.name === n.text)!; expect(gap(n, boss) - REACH.boss).toBeGreaterThan(gap(n, own) - 7); expect(Math.abs(n.x - boss.x) >= n.halfWidth + REACH.boss || Math.abs(n.y - boss.y) >= n.halfHeight + REACH.boss).toBe(true); }
     }
     expect(named).toBeGreaterThan(500);
   });
   it('the star on its back has its name beside the legs', () => {
     for (const [x, z] of [[0.4, 0.3], [-0.5, 0.2], [3, 1], [0, -4]]) { const boss = dangerAt('boss', { x, y: z }, R)!, { all } = map([spot('star', 'Hollow', x, z)], 17, { ticks: [], boss }); expect(all).toHaveLength(1); expect(Math.abs(all[0].x - boss.x) >= all[0].halfWidth + REACH.boss || Math.abs(all[0].y - boss.y) >= all[0].halfHeight + REACH.boss, `${x} ${z}`).toBe(true); }
   });
-  it('a name goes to its other side when a tick lies there, and stays if there is no better place', () => {
+  it('a name goes to another side when ticks lie there, and is left out if there is no place without one', () => {
     const berry = [spot('other', 'Berry', 0.5, 0.4)], [free] = map(berry).all, tick = { x: free.x, y: free.y }, [moved] = map(berry, 17, { ticks: [tick], boss: null }).all; expect(moved.y).not.toBeCloseTo(free.y); expect(gap(moved, tick)).toBeGreaterThan(0);
-    expect(map(berry, 17, { ticks: [tick, { x: moved.x, y: moved.y }], boss: null }).all).toEqual([free]);
+    const [round] = map(berry, 17, { ticks: [tick, { x: moved.x, y: moved.y }], boss: null }).all; expect(gap(round, tick)).toBeGreaterThan(8); expect(gap(round, moved)).toBeGreaterThan(8);
+    const all = Array.from({ length: 400 }, (_, i) => ({ x: (i % 20) * 13 - 123, y: Math.floor(i / 20) * 13 - 123 })); expect(map(berry, 17, { ticks: all, boss: null }).all).toEqual([]); expect(map([spot('star', 'Old Bark', 0.5, 0.4)], 17, { ticks: all, boss: null }).texts).toEqual(['Old Bark']);
+  });
+  it('no tick lies on the name of the star, wherever the star, the nest and three ticks are (U7)', () => {
+    let covered = 0, looks = 0;
+    for (let i = 0; i < 4000; i++) {
+      const at = (k: number, most: number) => { const a = i * 0.7548 * k * 6.283, d = Math.sqrt((i * 0.5698 * k) % 1) * most; return { x: d * Math.cos(a), y: d * Math.sin(a) }; }, s = at(1, 1.3), h = at(1.7, 1.2), ticks = [at(2.3, 0.9), at(3.1, 0.9), at(4.7, 0.9)].map((t) => dangerAt('tick', t, R)!);
+      const [star] = map([spot('star', 'Old Bark', s.x, s.y), spot('home', 'Nest', h.x, h.y)], 17, { ticks, boss: null }).all; looks++; expect(star.star).toBe(true);
+      if (ticks.some((t) => Math.abs(star.x - t.x) < star.halfWidth + 8.5 && Math.abs(star.y - t.y) < star.halfHeight + 8.5)) covered++;
+    }
+    expect(looks).toBe(4000); expect(covered).toBe(0);
   });
 });

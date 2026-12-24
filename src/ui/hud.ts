@@ -123,13 +123,14 @@ export class Hud {
     if (run.events.includes('waits') || run.events.includes('comes')) this.called = true;
     if (run.events.includes('born')) this.tell('born', true);
     if (run.events.includes('grown')) this.tell('grown', true);
+    // First what happened, then what it means for a quest: that Longshadow is dead, and then to go back.
+    for (const text of this.boss.tick(run)) this.tell({ text }, true);
     for (const { id, state } of run.quests.news) {
       const { name, ender } = run.quests.def(id);
       if (state === 'done') this.tell({ text: QUEST.done(name) }, true);
       if (state === 'done' && id === 'S1') this.tell({ text: COMPANION.hint }, true); else if (state === 'ready') this.tell({ text: QUEST.ready(NAMES[ender]) }, true);
     }
     this.talk.tick(run);
-    for (const text of this.boss.tick(run)) this.tell({ text }, true);
     if (run.events.includes('boss-blind')) this.flash(BOSS.blind); else if (run.events.includes('rally')) this.flash(BOSS.rally);
     this.messages.urge(this.boss.alert ? BOSS.alert[this.boss.alert] : ''); this.speak();
   }
