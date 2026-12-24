@@ -6,7 +6,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 
 | Id | What | State | Spec |
 |---|---|---|---|
-| F-08 | Designed screens with the full main menu (I-07) | all 6 steps are built; open: independent look at the pictures (U11, Q16), final code review, and one more full run of `npm run e2e` | [screens](specs/screens.md) §8 |
+| F-08 | Designed screens with the full main menu (I-07) | all 6 steps are built; open: findings of the independent look at the pictures ([look-r1](specs/reviews/screens/look-r1.md)), final code review, and one more full run of `npm run e2e` | [screens](specs/screens.md) §8 |
 
 ## Next: chapter 1, "The Hungry Queen" (approved)
 
