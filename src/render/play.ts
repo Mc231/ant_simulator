@@ -3,6 +3,7 @@ import { PlayerBody } from '../game/body';
 import { FollowCamera, FOV } from '../game/camera';
 import { FixedClock } from '../game/clock';
 import { daylight } from '../game/daylight';
+import { Follower } from '../game/heading';
 import { TickHint } from '../game/hints';
 import { SaveBook, type SaveData } from '../game/save';
 import { Nose } from '../game/senses';
@@ -60,7 +61,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
   try { storage = localStorage; } catch { /* blocked: settings and hints last for this visit */ }
   const direct = params.has('play'), laying = params.has('laying') || undefined, book = direct ? null : new SaveBook(storage), reading = book?.read() ?? { kind: 'none' as const };
   const save = new Save(storage, matchMedia('(prefers-reduced-motion: reduce)').matches), blades = world.blades();
-  const view = new FollowCamera(), clock = new FixedClock(), controls = new Controls(stage.renderer.domElement);
+  const view = new FollowCamera(), clock = new FixedClock(), controls = new Controls(stage.renderer.domElement), follower = new Follower();
   const begins = vec(START.x, ground.terrain(START.x, START.z) + STANCE, START.z), walk = new Locomotion(ground, begins, LOOKS);
   const body = new PlayerBody(walk, ground, () => (view.mode === 'first' || view.auto ? view.direction(0, 1, walk.up) : undefined));
   const lookAhead = () => { view.forward = walk.heading; view.up = walk.up; view.pitch = 0.08; };
@@ -158,7 +159,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     for (let n = playing ? clock.advance(dt) : 0; n > 0; n--) {
       const i = controls.read();
       last = next;
-      run.tick({ move: view.direction(steers ? 0 : i.right, i.ahead, walk.up), sprint: i.sprint, bite: i.bite, drop: i.drop, scent: i.scent, climb: i.climb, acid: i.acid, alarm: i.alarm, track: i.track, wait: i.wait, aim: aim(), eye: view.position });
+      run.tick({ move: follower.step(run, view, i) ?? view.direction(steers ? 0 : i.right, i.ahead, walk.up), sprint: i.sprint, bite: i.bite, drop: i.drop, scent: i.scent, climb: i.climb, acid: i.acid, alarm: i.alarm, track: i.track, wait: i.wait, choose: i.choose, aim: aim(), eye: view.position });
       next = now();
       steps++; walked += Math.min(0.5, len(sub(next.position, last.position)));
       sisters.tick();
@@ -187,7 +188,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     ant.drive({ time: lived, frame, feet: gait.feet, feel: feelTarget(add(frame.position, frame.up, 0), run.food.sources), bite: run.mandibles.progress > 0 || run.combat.biting });
     spray.draw(dt);
     hud.draw(dt, lived, run.enemy.attached !== null || run.dying > 0, first, still);
-    view.drive(dt, steers ? controls.steer : 0, run.sprints, frame.position, frame.up, ground, still, steers && controls.ahead > 0 && Math.hypot(frame.position.x, frame.position.z) < 18 ? world.nest.along(frame.position) : null);
+    view.drive(dt, steers ? controls.steer : 0, run.sprints, frame.position, frame.up, ground, still, steers && controls.ahead > 0 && Math.hypot(frame.position.x, frame.position.z) < 18 ? world.nest.along(frame.position) : null, follower.lead);
     view.update(dt, frame.position, frame.up, boss.seen);
     if (first) behindEyes(ant.root, view);
 

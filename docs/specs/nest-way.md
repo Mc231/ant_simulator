@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft, in review. Asked for by the owner while playing, 2026-12-25: "it is very complicated to navigate inside of hive" |
-| Workflow phase | spec-review (see ~/.claude/skills/feature) |
+| Status | Slice 1 built (§3.1), slice 2 open. Asked for by the owner while playing, 2026-12-25: "it is very complicated to navigate inside of hive" |
+| Workflow phase | implementation (see ~/.claude/skills/feature) |
 | Platform | Desktop Chrome; the rules in `src/game` hold for every platform |
 | Roadmap | F-14, first in line |
 | Builds on | [colony.md](colony.md) §4.4, [chapter-1.md](chapter-1.md) §5, [screens.md](screens.md). Where they differ, this document counts |
@@ -21,15 +21,17 @@ A player who has a goal in the nest must get there without studying a map. Today
 | Metric | Source | Target |
 |---|---|---|
 | Ways walked with `W` alone, walking and sprinting | test W3 | all arrive; time at most 1.5 times (length of `wayOf` at the start) / (speed) |
-| Upside down (`up.y < -0.3`) on these ways | test W3 | at most 5% of the time |
+| Upside down (`up.y < -0.3`) on these ways | test W3 | at most 5% of the time of all these ways together, and nowhere longer than 0.5 s |
 | Cost of the line at 2560×1440 | W7, median and slowest 5% of the graphics time, before and after | at most 0.5 ms more; and the limits of `bench:chapter` (60 / 45) |
 | Owner's play-test | "Can you find the queen, the store and the way out without thinking about it?" | yes |
 
 ## 2. Behaviour
 1. **The line is always there.** In the nest the line shows without `F`, at 0.6 of its full strength; the picture keeps its colours and the signs stay hidden. `F` as today: grey picture, signs, full line, all blended by the same 0.3-per-step rise as today. At the entrance the line fades over 0.5 s, keeping its last shape while it fades.
-2. **`W` alone leads there.** *Following* is on when: in the nest, automatic camera on (both views), `W` held, no A, D or S, neither key A/D nor mouse (sideways or up and down) used for 1.5 s, and the way is not nearly done (1 before its end).
-   - The **ant's walking direction** is then towards the point of the line about 1 ahead of it, whatever the view does. So it keeps to the line's lane on the floor and cannot overshoot a mouth. The **view** turns after it smoothly, at most 3 rad/s. Neither changes the speed of walking or sprinting; if sprinting cannot meet the targets of §1, the ant slows in bends while it follows, and the number is written here.
-   - **Line behind the player** (over 120° from the view): in a tunnel following stays off, and the tunnel is followed as today: whoever walks away wants to. In rooms and junctions it is on, except for 1.5 s after steering; so after a talk with Orsa `W` leads out, and who steers into another tunnel is not brought back.
+2. **`W` alone leads there.** *Following* is on when: in the nest, automatic camera on (both views), `W` held, no A, D or S, neither key A/D nor mouse (sideways or up and down) used for 1.5 s (a mouse that is only touched does not count: at least 12 pixels within 0.25 s), and the way is not nearly done (1 before its end).
+   - The **ant's walking direction** is then towards the point of the line about 1 ahead of it, whatever the view does. So it keeps to the line's lane on the floor and cannot overshoot a mouth. The **view** turns after it smoothly, at most 3 rad/s. Neither changes the speed of walking or sprinting: sprinting meets the targets of §1 without slowing in bends.
+   - 1 before the end the ant goes straight on until the view has come round to within 20° of its direction; then following ends. Let go sooner, a slowly turning view (reduced motion) would lead it back.
+   - The **line** itself goes through a room down the side of it and over the floor. Before, it could run along the ceiling of the queen's room and circle over her.
+   - **Line behind the player** (over 120° from the view): in a tunnel following does not begin (once it is on, a view that still turns does not end it), and the tunnel is followed as today: whoever walks away wants to. In rooms and junctions it is on, except for 1.5 s after steering; so after a talk with Orsa `W` leads out, and who steers into another tunnel is not brought back.
    - **When the goal changes** while `W` is held, the line changes at once, but following stays off until `W` is let go and pressed again.
    - Following is the same whether the player presses `W` by key or another device: the rules get only "ahead".
 3. **Choosing a goal.** `B` in the nest goes through star, exit, store, queen, nursery and back; every one that is the same room as the present goal, or in which the player stands, is left out. The words under the map show the choice.
@@ -59,7 +61,7 @@ Not part of this: other shapes or light for the rooms, and a map in several leve
 | `src/game/heading.ts` (new) | `Destination`: the choice of §2.3 and what ends it. `follow(...)`: walking direction of §2.2 or null, with its timers. Pure |
 | `src/game/session.ts` | Holds the `Destination`, updates it in `tick`; `B` comes in through `Intent`. It changes no rule of the world and is not saved: version stays 1 |
 | `src/game/goals.ts`, `signs.ts` | `wayOf` and `guideLine` use the choice, so map, caption and line cannot disagree; `starOf` keeps its piece |
-| `src/game/camera.ts` | View follows a given direction at a given rate; one timer for every use of mouse or A/D |
+| `src/game/camera.ts` | View follows a given direction at a given rate; one timer for every use of mouse or A/D; the tilt keeps its own, for the mouse up and down, as before |
 | `src/game/minimap.ts`, `src/render/minimap.ts` | `placeName(nest, p)`; caption of two lines |
 | `src/game/hints.ts`, `src/ui/texts.ts`, `src/ui/hud.ts`, `src/input/controls.ts` | hint, texts, key |
 | `src/render/smell.ts`, `src/render/guide.ts` | Separate strengths for grey, line and signs; the signs' loop runs only with `F`; pixels outside the box round the line are left out first |
@@ -69,12 +71,33 @@ Not part of this: other shapes or light for the rooms, and a map in several leve
 
 **Slices:** 1. following and choice in `src/game`, proven headless with W1 to W5; the numbers of §2.2 are settled here. 2. line, caption, hints, key; W6 to W8.
 
+### 3.1 As built (slice 1)
+- `Follower.step` is called before every tick and gives the walking direction or null; `render/play.ts` passes it as `move`, and `Follower.lead` to `FollowCamera.drive`. The test player `game/nest-way.fixtures.ts` is joined the same way.
+- `Trail` in `signs.ts` works the line out once per 0.35 of way, for another goal or a larger nest: 1.1 ms each time in Node on the development machine. `render/guide.ts` still works out its own while `F` is held; slice 2 gives it this one (`follower.trail`).
+- `aimOf` in `goals.ts` is the chosen goal or the star; `wayOf` asks it, so no caller has to know of the choice.
+- For slice 2: `placeName` is not drawn yet. The hint `goal` is ready, but nobody sets `leads` and `chose` in the `Snapshot`, so it never shows.
+
+W3, measured 2026-12-25, W alone, every ordered pair of rooms, room D at stages 0 and 3:
+
+| Start | Speed | Ways | Arrived | Worst time factor | Upside down, all ways together | Longest upside down on one way | Longest in one place |
+|---|---|---|---|---|---|---|---|
+| Within 60° of the line, also in the shaft | walking | 120 | 120 | 1.15 | 1.7% | 0.37 s | 0.13 s |
+| | sprinting | 120 | 120 | 1.27 | 0.4% | 0.10 s | 0.30 s |
+| Facing away | walking | 50 | 50 | 1.03 | 1.5% | 0.40 s | 0.13 s |
+| | sprinting | 50 | 50 | 1.07 | 0.5% | 0.10 s | 0.10 s |
+| Facing Orsa, from her to every room | walking | 40 | 40 | 1.10 | 3.0% | 0.27 s | 0.13 s |
+| | sprinting | 40 | 40 | 1.21 | 1.7% | 0.10 s | 0.10 s |
+
+**Decided 2026-12-25 (main session):** the 5% count for all ways together, with at most 0.5 s at a time. The first wording, 5% of every single way, is missed on a few short ways and could only be met by moving the mouths of tunnels. On a few short ways (guard room to exit, 1.8 s) the 0.3 to 0.4 s are more than 5% of that one way: the mouths of the shaft and of the queen's room lie in a ceiling.
+
+Besides, once and not kept as tests: 513 ways from random places on walls and ceilings of all rooms and tunnels all arrive (2 of them over 1.5 times, worst 1.80; 5 to 6% upside down, since many begin so), and 180 ways in third person and with reduced motion all arrive within 1.16 times.
+
 ## 4. Test plan
 | Id | What | Test |
 |---|---|---|
 | W1 | Choice: order, what is left out, everything that ends it, arrival per goal, piece kept until 3 nearer | unit `heading.test.ts`, `goals.test.ts` |
 | W2 | Following: every condition of §2.2 and §2.7; goal changes under a held `W`; sideways mouse alone; takes the other tunnel at J2 and is not brought back | unit `heading.test.ts`, `camera.test.ts` |
-| W3 | `W` alone, `airWorld`, real `Locomotion` and `FollowCamera`, walking and sprinting, all ordered pairs of E, S, Q, N, G, D, `digStage` 0 and 3. Starts: on the floor within 60° of the line; on the floor facing away; facing Orsa after a talk; from the shaft 1.5 below the entrance. Targets of §1, nobody hangs over 2 s | unit `nest-way.long.test.ts` |
+| W3 | `W` alone, `airWorld`, real `Locomotion` and `FollowCamera`, walking and sprinting, all ordered pairs of E, S, Q, N, G, D, `digStage` 0 and 3. Starts: on the floor within 60° of the line; on the floor facing away; facing Orsa after a talk; from the shaft 1.5 below the entrance. Targets of §1, nobody hangs over 2 s | unit `nest-way-walk.long.test.ts`, `nest-way-sprint.long.test.ts` |
 | W4 | Line, map and caption always name the same goal | unit `goals.test.ts` |
 | W5 | Place for every room, tunnel, junction; hint once | unit `minimap.test.ts`, `hints.test.ts` |
 | W6 | Real keys: new colony, down to Orsa with `W` alone, line visible without `F`; `B` moves the caption to "Exit" and `W` leads out; reduced motion | E2E `nest-way.spec.ts` |

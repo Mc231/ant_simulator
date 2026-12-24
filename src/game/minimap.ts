@@ -1,12 +1,20 @@
 import type { Vec2 } from '../sim/config';
 import type { Load } from '../sim/food';
-import type { Nest, NodeId } from '../sim/nest';
+import { NODE_IDS, type Nest, type NodeId } from '../sim/nest';
 import { len, sub, type Vec3 } from '../sim/vec';
 
 /** How far the map reaches from its middle to its rim, in cm; `high` above ground once S2 is done. */
 export const RANGE = { out: 45, high: 70, nest: 17 };
 /** Rooms with a name on the map. */
 export const ROOMS: readonly (readonly [NodeId, string])[] = [['E', 'Exit'], ['S', 'Store'], ['Q', 'Queen'], ['N', 'Nursery'], ['D', 'New room'], ['G', 'Guards']];
+
+/** What a place in the nest is called for whoever stands there. */
+const HERE: Partial<Record<NodeId, string>> = { G: 'Guard room', S: 'Store', Q: 'Queen\'s room', N: 'Nursery', D: 'New room' };
+/** Where the player is in the nest (nest-way §2.4). Junctions count as tunnels. */
+export function placeName(nest: Nest, p: Vec3): string {
+  const room = NODE_IDS.find((n) => nest.inRoom(n, p));
+  return room ? (HERE[room] ?? 'Tunnel') : nest.axis(p)?.tunnel.from === 'E' ? 'Entrance' : 'Tunnel';
+}
 
 const TURN = 0.12, FLAT = 0.35, OVER = -0.5, UPRIGHT = 0.2, LEVEL = 2.5;
 

@@ -122,13 +122,13 @@ export class Nest {
   /** Direction of the tunnel at a place, from its first room to its second; null in rooms and outside. */
   along(p: Vec3): Vec3 | null { return this.axis(p)?.along ?? null; }
 
-  /** The middle of the tunnel beside a place, and its direction there; null in rooms and outside. */
-  axis(p: Vec3): { at: Vec3; along: Vec3 } | null {
+  /** The middle of the tunnel beside a place, its direction there, and which it is; null in rooms and outside. */
+  axis(p: Vec3): { at: Vec3; along: Vec3; tunnel: Tunnel } | null {
     for (const n of NODE_IDS) { if (this.inRoom(n, p)) return null; }
-    let best: { at: Vec3; along: Vec3 } | null = null, least = Infinity;
+    let best: ReturnType<Nest['axis']> = null, least = Infinity;
     for (const t of this.tunnels) for (let i = 0; i < PIECES; i++) {
       const a = t.points[i], s = sub(t.points[i + 1], a), k = Math.min(1, Math.max(0, dot(sub(p, a), s) / dot(s, s))), d = len(sub(p, add(a, s, k))) - t.radius[i];
-      if (d < least) { least = d; best = { at: add(a, s, k), along: scale(s, 1 / len(s)) }; }
+      if (d < least) { least = d; best = { at: add(a, s, k), along: scale(s, 1 / len(s)), tunnel: t }; }
     }
     return least < 0.1 ? best : null;
   }

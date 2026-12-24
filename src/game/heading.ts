@@ -1,0 +1,107 @@
+import { add, dot, flatten, len, norm, sub, type Vec3 } from '../sim/vec';
+import { CHOICES, starOf, wayOf, type Choice } from './goals';
+import { inReach } from './people';
+import type { Session } from './session';
+import { goalKey, Trail } from './signs';
+
+/** Where the player wants to be led in the nest (nest-way §2.3): to the star, or to a goal chosen by key. */
+export class Destination {
+  /** Null while the star counts. */
+  choice: Choice | null = null;
+  /** The place of the star after the last step, by which `starOf` knows a piece of soil or meat again. */
+  piece: Vec3 | null = null;
+  private before: string | null = null;
+
+  /** The key was pressed: the next goal that leads anywhere else, and after the last the star again. Without effect above ground and while the ant's mandibles or a tick keep it busy. */
+  next(run: Session): void {
+    const { nest, mandibles: { prompt }, body: { position: p } } = run, was = this.choice;
+    if (!nest || !run.inside || run.dialogue.box || prompt === 'digging' || prompt === 'biting' || run.combat.biting || run.enemy.attached) return;
+    this.choice = null;
+    const star = wayOf(run, starOf(run)).goal, from = was ? CHOICES.indexOf(was) + 1 : 0;
+    this.choice = CHOICES.slice(from).find((n) => n !== star && !nest.inRoom(n, p)) ?? null;
+  }
+
+  /** At the end of a tick: whether the choice still holds. */
+  step(run: Session): void {
+    const { quests, mandibles } = run, now = `${mandibles.carrying} ${quests.tracked} ${quests.tracked && quests.state[quests.tracked]}`;
+    if (this.choice && ((this.before !== null && now !== this.before) || run.dying || !run.inside || this.arrived(run, this.choice))) this.choice = null;
+    this.before = now;
+    this.piece = starOf(run)?.at ?? null;
+  }
+
+  private arrived(run: Session, goal: Choice): boolean {
+    if (goal === 'E') return false;
+    if (goal === 'S') return run.atStore;
+    const who = goal === 'Q' ? 'orsa' : 'tilly';
+    return inReach(run.dialogue.people.find((q) => q.who === who)!, run.body.position);
+  }
+}
+
+/** The ant walks towards the point of the line so far ahead, and by itself no nearer to its end than this. */
+const AHEAD = 1, ENDS = 1;
+/** The player walks away from the line when it is farther than this from where they look. */
+const BEHIND = Math.cos((120 * Math.PI) / 180);
+/** The view has come round to the walking direction when it is so near to it. */
+const ROUND = Math.cos(Math.PI / 9);
+/** So many pieces of the line are looked at for the one beside the ant: a later one may pass near behind a wall. */
+const BESIDE = 4;
+
+/** From a place beside the line: the point of it `reach` ahead, and how much of it is left. */
+export function along(line: readonly Vec3[], p: Vec3, reach: number): { to: Vec3; left: number } {
+  let near = Infinity, at = 0, share = 0;
+  for (let i = 0; i < Math.min(BESIDE, line.length - 1); i++) {
+    const s = sub(line[i + 1], line[i]), k = Math.min(1, Math.max(0, dot(sub(p, line[i]), s) / (dot(s, s) || 1))), d = len(sub(p, add(line[i], s, k)));
+    if (d < near) { near = d; at = i; share = k; }
+  }
+  let to = line[line.length - 1], left = 0, open = true;
+  for (let i = at; i < line.length - 1; i++) {
+    const s = sub(line[i + 1], line[i]), l = len(s), begin = i === at ? share : 0, rest = l * (1 - begin);
+    if (open && left + rest >= reach) { to = add(line[i], s, begin + (reach - left) / l); open = false; }
+    left += rest;
+  }
+  return { to, left };
+}
+
+/** What following needs to know of the view: `FollowCamera` has it. */
+export interface Looking { auto: boolean; untouched: boolean; forward: Vec3 }
+
+/**
+ * Following (nest-way §2.2): while the player only walks ahead, the ant keeps to the line by itself. The walking direction
+ * follows the line and the view turns after it, because an ant that walks where a slowly turning view looks circles in tunnels.
+ */
+export class Follower {
+  /** Where the ant walks by itself now, along its surface; null while the player leads. */
+  lead: Vec3 | null = null;
+  readonly trail = new Trail();
+  /** The goal for which the key was pressed. */
+  private goal: string | null = null;
+
+  /** Once before every tick. @param wish the keys, as `PlayerInput` gets them @returns the walking direction, or null */
+  step(run: Session, view: Looking, wish: { right: number; ahead: number }): Vec3 | null {
+    this.lead = this.find(run, view, wish);
+    return this.lead;
+  }
+
+  private find(run: Session, view: Looking, wish: { right: number; ahead: number }): Vec3 | null {
+    const { body, nest } = run, { position: p, up = { x: 0, y: 1, z: 0 } } = body;
+    if (!nest || !run.inside || wish.ahead <= 0) { this.goal = null; return null; }
+    const key = goalKey(run);
+    this.goal ??= key;
+    if (key !== this.goal || wish.right || !view.auto || !view.untouched || run.dying || body.falling) return null;
+    const line = this.trail.update(run, key);
+    if (line.length < 2) return null;
+    const { to, left } = along(line, p, AHEAD), looks = norm(flatten(view.forward, up));
+    if (left <= ENDS) {
+      // Straight on, until the view has come round: an ant that is let go before would turn back to where it still looks.
+      const on = this.lead && norm(flatten(this.lead, up));
+      return on && dot(on, looks) < ROUND ? on : null;
+    }
+    const on = flatten(sub(to, p), up);
+    // Straight above or below there is no direction to it: on as before.
+    if (len(on) < 0.1) return this.lead;
+    const dir = norm(on);
+    // In a tunnel, whoever looks the other way walks away; but not the ant whose view is still turning after it.
+    if (!this.lead && nest.along(p) && dot(dir, looks) < BEHIND) return null;
+    return dir;
+  }
+}

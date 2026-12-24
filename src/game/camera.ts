@@ -18,8 +18,8 @@ const NEUTRAL: Record<ViewMode, number> = { first: 0.08, third: 0.36 };
 const TURN_WALK = 2.7, TURN_SPRINT = 2.1, ANSWER = 0.07, TILT = 0.3;
 /** How far it looks for walls and slopes, and how long it leaves the tilt to the mouse. */
 const WALL_AHEAD = 2.4, SLOPE_AHEAD = 1.3, HANDS_OFF = 1.5, WIDER = 7;
-/** In a tunnel: how eagerly it follows the bends, and its fastest turn. */
-const FOLLOW = 4, FOLLOW_MOST = 2.4;
+/** In a tunnel: how eagerly it follows the bends, and its fastest turn; and behind an ant that follows the line, also with reduced motion. */
+const FOLLOW = 4, FOLLOW_MOST = 2.4, LEAD_MOST = 3, LEAD_CALM = 1.5;
 
 /** Follows the ant in the ant's own frame, so that "forward" also makes sense on a wall or upside down. */
 export class FollowCamera {
@@ -38,6 +38,7 @@ export class FollowCamera {
   auto = true;
   private turning = 0;
   private sinceMouse = HANDS_OFF;
+  private sinceHand = HANDS_OFF;
   private wide = 0;
   private shown = 3.5;
   private lift = 0;
@@ -46,9 +47,13 @@ export class FollowCamera {
   look(dx: number, dy: number, sensitivity: number, invertY: boolean): void {
     const k = RADIANS_PER_PIXEL * sensitivity;
     if (dy) this.sinceMouse = 0;
+    if (dx || dy) this.sinceHand = 0;
     this.forward = norm(rotate(this.forward, this.up, -dx * k));
     this.pitch = Math.min(HIGH, Math.max(this.mode === 'first' ? -1.2 : LOW, this.pitch + dy * k * (invertY ? -1 : 1)));
   }
+
+  /** Neither mouse nor steering keys have turned the view for a while. */
+  get untouched(): boolean { return this.sinceHand >= HANDS_OFF; }
 
   switchTo(mode: ViewMode): void {
     this.mode = mode;
@@ -60,14 +65,19 @@ export class FollowCamera {
 
   /**
    * The automatic part, once per picture before `update`.
-   * @param steer -1 left to 1 right @param calm without the change of the field of view
+   * @param steer -1 left to 1 right @param calm with less motion: no change of the field of view, slower turns behind the line
    * @param tunnel direction of the tunnel the ant walks in, either way round; followed while no key steers
+   * @param lead where the ant walks by itself along the line; the view turns after it, before any tunnel
    */
-  drive(dt: number, steer: number, sprinting: boolean, at: Vec3, antUp: Vec3, world: World, calm = false, tunnel: Vec3 | null = null): void {
+  drive(dt: number, steer: number, sprinting: boolean, at: Vec3, antUp: Vec3, world: World, calm = false, tunnel: Vec3 | null = null, lead: Vec3 | null = null): void {
+    this.sinceHand = steer ? 0 : this.sinceHand + dt;
     this.wide += ((this.auto && sprinting && !calm ? WIDER : 0) - this.wide) * (1 - Math.exp(-dt / 0.35));
     if (!this.auto) { this.turning = 0; return; }
     let want = steer * (sprinting ? TURN_SPRINT : TURN_WALK);
-    if (!steer && tunnel) {
+    if (!steer && lead) {
+      const most = calm ? LEAD_CALM : LEAD_MOST, on = flatten(carry(lead, antUp, this.up), this.up);
+      want = Math.max(-most, Math.min(most, -FOLLOW * angleTo(this.forward, on, this.up)));
+    } else if (!steer && tunnel) {
       const on = flatten(scale(tunnel, dot(this.forward, tunnel) < 0 ? -1 : 1), this.up);
       if (len(on) > 0.3) want = Math.max(-FOLLOW_MOST, Math.min(FOLLOW_MOST, -FOLLOW * angleTo(this.forward, on, this.up)));
     }

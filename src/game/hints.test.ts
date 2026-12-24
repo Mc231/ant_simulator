@@ -20,3 +20,7 @@ it('counts for the tick hint only the time in which it can be read (R4-8)', () =
   let saved: string[] = []; const h = new TickHint([], (d) => { saved = d; }); h.update(1, true, false, false); for (let i = 0; i < 60; i++) h.update(1, false, false, false); expect(h.showing).toBe(true); expect(saved).toEqual([]);
   for (let i = 0; i < 19; i++) h.update(1, false, false, true); expect(h.showing).toBe(true); h.update(1, false, false, true); expect(h.showing).toBe(false); expect(saved).toEqual(['tick']);
 });
+it('tells once where the choice of the goal is: for 10 s, or until the key was pressed (W5)', () => {
+  const q = { ...p, leads: true }, { h, saved } = make(['move', 'scent']); expect(h.step(1, p)).toBe('menu'); for (let i = 0; i < 9; i++) expect(h.step(1, q)).toBe('goal'); expect(h.step(5, { ...q, seen: false })).toBeNull(); expect(h.step(0, { ...q, food: true })).toBe('goal'); expect(saved).toEqual([]); expect(h.step(1, q)).toBe('goal'); expect(saved).toEqual(['goal']); expect(h.step(1, q)).toBe('menu');
+  const k = make(['move', 'scent']); k.h.step(1, { ...p, chose: true, seen: false }); expect(k.saved).toEqual(['goal']); expect(k.h.step(1, q)).toBe('menu'); expect(make(['move', 'scent', 'goal']).h.step(1, q)).toBe('menu'); expect(make(['move']).h.step(1, { ...q, food: true })).toBe('scent');
+});

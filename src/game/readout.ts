@@ -41,7 +41,7 @@ export interface Snapshot {
   talks: boolean;
   notice: boolean; prompt: boolean;
   /** For the hints, see there. */
-  walked: number; carriesFood: boolean; dots: number; mouse: boolean;
+  walked: number; carriesFood: boolean; dots: number; mouse: boolean; leads?: boolean; chose?: boolean;
 }
 
 /** They can stand for minutes. By rank. */
@@ -97,7 +97,7 @@ export class Readout {
       upper, words: calm,
       lower: s.dying ? 'dying' : s.talks ? null : s.notice ? 'notice' : s.prompt ? 'prompt' : null,
       // In a fight nobody reads where the menu is.
-      hint: this.hints.step(dt, { walked: s.walked, food: s.carriesFood, dots: s.dots, mouse: s.mouse, seen: calm && !s.dying && !fights }),
+      hint: this.hints.step(dt, { walked: s.walked, food: s.carriesFood, dots: s.dots, mouse: s.mouse, leads: s.leads, chose: s.chose, seen: calm && !s.dying && !fights }),
     };
   }
 

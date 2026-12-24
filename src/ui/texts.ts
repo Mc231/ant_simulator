@@ -48,7 +48,7 @@ export const KEYS = {
 
 // In all words below keys stand in braces too: they are drawn as caps, and read out without the braces.
 /** First steps, at the lower edge. */
-export const HINTS = { mouse: 'Click to look with the mouse', move: '{W} and {S} walk, {A} and {D} turn', scent: 'Hold {Space} on the way home. Your sisters follow the trail', menu: '{Esc} menu and keys' };
+export const HINTS = { mouse: 'Click to look with the mouse', move: '{W} and {S} walk, {A} and {D} turn', scent: 'Hold {Space} on the way home. Your sisters follow the trail', goal: '{B} chooses where the trail leads', menu: '{Esc} menu and keys' };
 /** Without the braces. */
 export const bare = (text: string): string => text.replace(/[{}]/g, '');
 /** Body and colony. */

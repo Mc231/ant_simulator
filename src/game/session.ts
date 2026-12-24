@@ -24,6 +24,7 @@ import { Ticks, type Tick } from '../sim/tick';
 import { Trail } from '../sim/trail';
 import { dot, len, norm, sub, UP, vec, type Vec3 } from '../sim/vec';
 import { Dialogue } from './dialogue';
+import { Destination } from './heading';
 import { LINES, type Speaker } from './lines';
 import { BARK, BARK_LOOKS, barkBody, BESIDE_BARK, nettleAt, peopleOf, type Person } from './people';
 import type { QuestId } from './quest-data';
@@ -42,6 +43,8 @@ export interface PlayerInput {
   track?: boolean;
   /** Tell Nettle to wait, or to come. */
   wait?: boolean;
+  /** In the nest: lead the player to the next goal. */
+  choose?: boolean;
   /** Where the picture is taken from, if it is not the ant's head: what happens unseen, happens out of its sight. */
   eye?: Vec3;
 }
@@ -171,6 +174,8 @@ export class Session {
   chapterSeen = false;
   /** Nettle, wherever she is. */
   readonly nettle: Companion;
+  /** Where the player is led in the nest. It changes nothing in the world and is not saved. */
+  readonly destination = new Destination();
   combat = new Combat();
   /** Ticks until help can be called again. */
   callWait = 0;
@@ -337,6 +342,7 @@ export class Session {
     const moving = Math.hypot(input.move.x, input.move.y, input.move.z) > 0;
     const sprint = moving && input.sprint && !this.energy.tired;
     this.call(input);
+    if (input.choose) this.destination.next(this);
     const ridden = this.enemy.attached !== null;
     if (input.climb) this.body.climb?.();
     this.body.step(input.move, (sprint ? SPRINT : WALK) * (this.mandibles.carrying ? CARRY_FACTOR : 1) * (ridden ? RIDDEN : 1));
@@ -385,6 +391,7 @@ export class Session {
     this.scent.step();
     this.fate();
     this.advance();
+    this.destination.step(this);
     const born = this.events.filter((e) => e === 'born').length;
     this.births += born;
     this.gap = born || quests.changes !== before ? 0 : this.gap + 1;

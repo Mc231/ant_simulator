@@ -1,5 +1,5 @@
 /** First steps, by rank: the first that applies is shown. */
-export type Hint = 'mouse' | 'move' | 'scent' | 'menu';
+export type Hint = 'mouse' | 'move' | 'scent' | 'goal' | 'menu';
 export interface Progress {
   /** Way walked since the last step. */
   walked: number;
@@ -9,12 +9,16 @@ export interface Progress {
   dots: number;
   /** The mouse steers the view. */
   mouse: boolean;
+  /** In the nest, after the first talk with Orsa: the player may choose where the line leads. Missing: no. */
+  leads?: boolean;
+  /** The key for that was pressed. */
+  chose?: boolean;
   /** A hint can be seen now; otherwise its time stands still. */
   seen: boolean;
 }
 
 const WALKED = 5, DOTS = 10;
-/** Seconds for which the word on the mouse and the one on the menu stand there. */
+/** Seconds for which the words on the mouse, on the goal and on the menu stand there. */
 export const HINTED = 10;
 
 /** What a new player is told at the lower edge, one at a time. One belongs to each visit; what is learned never returns, not even in the next visit. */
@@ -23,6 +27,7 @@ export class Hints {
   private walked = 0;
   /** Seconds that are left for each. */
   private mouse = 0;
+  private goal = HINTED;
   private menu = HINTED;
   constructor(done: readonly string[], private readonly save: (done: string[]) => void) { this.done = new Set(done); }
 
@@ -36,9 +41,10 @@ export class Hints {
     if (p.mouse) this.mouse = 0;
     if (this.walked >= WALKED) this.learned('move');
     if (p.dots >= DOTS) this.learned('scent');
+    if (p.chose) this.learned('goal');
     if (!p.seen) return null;
-    const hint = this.mouse > 0 ? 'mouse' : !this.done.has('move') ? 'move' : p.food && !this.done.has('scent') ? 'scent' : this.menu > 0 ? 'menu' : null;
-    if (hint === 'mouse') this.mouse -= dt; else if (hint === 'menu') this.menu -= dt;
+    const hint = this.mouse > 0 ? 'mouse' : !this.done.has('move') ? 'move' : p.food && !this.done.has('scent') ? 'scent' : p.leads && !this.done.has('goal') ? 'goal' : this.menu > 0 ? 'menu' : null;
+    if (hint === 'mouse') this.mouse -= dt; else if (hint === 'menu') this.menu -= dt; else if (hint === 'goal' && (this.goal -= dt) <= 0) this.learned('goal');
     return hint;
   }
 }

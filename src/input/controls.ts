@@ -1,4 +1,4 @@
-export interface Intent { right: number; ahead: number; sprint: boolean; bite: boolean; drop: boolean; scent: boolean; smell: boolean; climb: boolean; acid: boolean; alarm: boolean; track: boolean; wait: boolean }
+export interface Intent { right: number; ahead: number; sprint: boolean; bite: boolean; drop: boolean; scent: boolean; smell: boolean; climb: boolean; acid: boolean; alarm: boolean; track: boolean; wait: boolean; choose: boolean }
 
 /** Whether letters go into a text there. */
 const writes = (at: EventTarget | null) => at instanceof HTMLElement && (at.isContentEditable || at.matches('textarea, select, input:not([type=range], [type=checkbox], [type=radio], [type=button])'));
@@ -20,6 +20,7 @@ export class Controls {
   private sprayed = false;
   private tracked = false;
   private told = false;
+  private chosen = false;
   /** A short tap counts even if the key is up again before the next tick; two in a row are kept apart by a tick without (`bit`: the last one had it). */
   private bitten = false;
   private bit = false;
@@ -44,6 +45,7 @@ export class Controls {
       if (e.code === 'KeyR' && !e.repeat) this.called = true;
       if (e.code === 'KeyX' && !e.repeat) this.sprayed = true;
       if (e.code === 'KeyG' && !e.repeat) this.told = true;
+      if (e.code === 'KeyB' && !e.repeat) this.chosen = true;
       if (e.code === 'KeyT' && !e.repeat) this.toggled = true;
       if (e.code === 'KeyV' && !e.repeat) this.switched = true;
       if (e.code === 'Space') e.preventDefault();
@@ -80,19 +82,19 @@ export class Controls {
   private clear(): void {
     this.keys.clear();
     this.dx = this.dy = this.wheel = 0;
-    this.button = this.dropped = this.switched = this.toggled = this.climbed = this.called = this.sprayed = this.tracked = this.told = this.bitten = this.bit = false;
+    this.button = this.dropped = this.switched = this.toggled = this.climbed = this.called = this.sprayed = this.tracked = this.told = this.chosen = this.bitten = this.bit = false;
   }
 
   private down(...codes: string[]): number { return codes.some((c) => this.keys.has(c)) ? 1 : 0; }
 
   /** Held keys now. */
   read(): Intent {
-    const drop = this.dropped, climb = this.climbed, alarm = this.called, track = this.tracked, wait = this.told, anew = this.bitten && this.bit, bite = !anew && (this.bitten || !!this.down('KeyE')), acid = this.sprayed || this.button || !!this.down('KeyX');
-    this.dropped = this.climbed = this.called = this.sprayed = this.tracked = this.told = false;
+    const drop = this.dropped, climb = this.climbed, alarm = this.called, track = this.tracked, wait = this.told, choose = this.chosen, anew = this.bitten && this.bit, bite = !anew && (this.bitten || !!this.down('KeyE')), acid = this.sprayed || this.button || !!this.down('KeyX');
+    this.dropped = this.climbed = this.called = this.sprayed = this.tracked = this.told = this.chosen = false;
     this.bitten = anew; this.bit = bite;
     return {
       right: this.down('KeyD', 'ArrowRight') - this.down('KeyA', 'ArrowLeft'), ahead: this.down('KeyW', 'ArrowUp') - this.down('KeyS', 'ArrowDown'),
-      sprint: !!this.down('ShiftLeft', 'ShiftRight'), bite, drop, scent: !!this.down('Space'), smell: !!this.down('KeyF'), climb, acid, alarm, track, wait,
+      sprint: !!this.down('ShiftLeft', 'ShiftRight'), bite, drop, scent: !!this.down('Space'), smell: !!this.down('KeyF'), climb, acid, alarm, track, wait, choose,
     };
   }
 

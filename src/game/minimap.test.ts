@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Nest } from '../sim/nest';
 import { vec } from '../sim/vec';
-import { dangerAt, level, MapView, marksOf, names, REACH, RIM, toRim, wayFor, type Dangers, type Place, type Rank } from './minimap';
+import { dangerAt, level, MapView, marksOf, names, placeName, REACH, RIM, toRim, wayFor, type Dangers, type Place, type Rank } from './minimap';
 
 const UP = vec(0, 1, 0), O = { x: 0, z: 0 };
 const facing = (x: number, z: number, up = UP) => { const m = new MapView(); m.update(0, vec(x, 0, z), up); return m; };
@@ -30,6 +30,12 @@ describe('way', () => {
     const position = nest.at('Q'), out = wayFor({ ...at, position }); expect(out.label).toBe('Exit'); expect(out.points.at(-1)).toEqual(nest.at('E')); expect(out.distance).toBeCloseTo(nest.between('Q', 'E'));
     for (const o of [{ carrying: 'meat' as const }, { hungry: true }]) { const w = wayFor({ ...at, position, ...o }); expect(w.label).toBe('Store'); expect(w.distance).toBeCloseTo(nest.between('Q', 'S')); }
   });
+});
+
+it('names every room, tunnel and junction for whoever is there (W5)', () => {
+  const nest = new Nest(2), here = (n: Parameters<Nest['at']>[0]) => placeName(nest, nest.at(n)); expect((['G', 'S', 'Q', 'N', 'D', 'J1', 'J2', 'J3'] as const).map(here)).toEqual(['Guard room', 'Store', "Queen's room", 'Nursery', 'New room', 'Tunnel', 'Tunnel', 'Tunnel']);
+  for (const t of nest.tunnels) { expect(placeName(nest, t.middle)).toBe(t.from === 'E' ? 'Entrance' : 'Tunnel'); const wall = { ...t.middle, y: t.middle.y - 0.5 }; expect(placeName(nest, wall)).toBe(t.from === 'E' ? 'Entrance' : 'Tunnel'); }
+  expect(placeName(nest, vec(0, 1.3, 0))).toBe('Entrance'); expect(placeName(nest, vec(0, -5, 14))).toBe('Tunnel');
 });
 
 describe('names and marks (U3)', () => {

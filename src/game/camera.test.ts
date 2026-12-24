@@ -52,6 +52,13 @@ describe('automatic camera', () => {
     const go = (tunnel: ReturnType<typeof vec>, steer = 0) => { const c = first(); for (let i = 0; i < 120; i++) c.drive(1 / 60, i < 20 ? steer : 0, false, AT, UP, new Boxes([FLOOR]), false, i < 20 && steer ? null : tunnel); return c.forward; };
     expect(go(vec(0.6, 0, -0.8)).x).toBeCloseTo(0.6, 1); expect(go(vec(-0.6, 0, 0.8)).x).toBeCloseTo(0.6, 1); expect(go(UP).x).toBeCloseTo(0); const c = first(); drive(c, 10, -1); for (let i = 0; i < 10; i++) c.drive(1 / 60, -1, false, AT, UP, new Boxes([FLOOR]), false, vec(1, 0, -1)); expect(c.forward.x).toBeLessThan(-0.3);
   });
+  it('turns after an ant that is led: at most 3 a second, 1.5 with less motion, before any tunnel, and not against a key', () => {
+    const go = (n: number, calm = false, steer = 0) => { const c = first(); for (let i = 0; i < n; i++) c.drive(1 / 60, steer, false, AT, UP, new Boxes([FLOOR]), calm, vec(0, 0, 1), vec(-0.1, 0, 1)); return Math.acos(-c.forward.z); };
+    expect(go(42) - go(30)).toBeCloseTo(0.6, 1); expect(go(42, true) - go(30, true)).toBeCloseTo(0.3, 1); expect(go(240)).toBeGreaterThan(3); const c = first(); for (let i = 0; i < 20; i++) c.drive(1 / 60, 1, false, AT, UP, new Boxes([FLOOR]), false, null, vec(-1, 0, 0)); expect(c.forward.x).toBeGreaterThan(0.3);
+  });
+  it('knows for 1.5 s that mouse or keys were used, sideways too, also when it does not turn by itself (W2)', () => {
+    for (const use of [(c: FollowCamera) => { c.look(1, 0, 1, false); }, (c: FollowCamera) => { c.look(0, 1, 1, false); }, (c: FollowCamera) => { drive(c, 1, -1); }]) for (const auto of [true, false]) { const c = first(); c.auto = auto; expect(c.untouched).toBe(true); use(c); expect(c.untouched).toBe(false); drive(c, 88); expect(c.untouched).toBe(false); drive(c, 4); expect(c.untouched).toBe(true); c.look(0, 0, 1, false); expect(c.untouched).toBe(true); }
+  });
   it('smooths small bumps more than turns onto a wall', () => {
     const turn = (up: ReturnType<typeof vec>, auto: boolean) => { const c = first(); c.auto = auto; c.update(1 / 60, AT, up, new Boxes([])); return Math.hypot(c.up.x, c.up.z); }, bump = vec(0, 0.995, 0.0999), wall = vec(0, 0, 1);
     expect(turn(bump, true)).toBeLessThan(turn(bump, false) * 0.65); expect(turn(wall, true)).toBeCloseTo(turn(wall, false));
