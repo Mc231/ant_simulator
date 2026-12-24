@@ -101,7 +101,7 @@ export async function startNestLife(params: URLSearchParams): Promise<void> {
     queen.draw(dt, now); nurse.draw(dt, now); brood.draw(dt, now, items);
     care.draw(dt, 0, vec(eye.x, eye.y, eye.z), now, walk(now));
     // The light round the player's head, as the game places it.
-    stage.underground(1, head.copy(eye).addScaledVector(stage.camera.up, 0.32).addScaledVector(stage.camera.getWorldDirection(ahead), -0.25), chamber.share(vec(eye.x, eye.y, eye.z)));
+    stage.underground(1, head.copy(eye).addScaledVector(stage.camera.up, 0.32).addScaledVector(stage.camera.getWorldDirection(ahead), -0.25), head, chamber.share(vec(eye.x, eye.y, eye.z)));
     stage.render(aim, true);
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__life = { see, items, queen, nurse, brood, stage, hold, now: () => now };
     document.documentElement.dataset.frames = String(++frames);

@@ -7,6 +7,7 @@ import { len, sub } from '../sim/vec';
 import { rng } from './noise';
 import { simplified, type sceneryKit } from './scenery';
 import { carried } from './sets';
+import { soiled } from './soil';
 import type { N } from './tsl-util';
 
 /** How freshly dug the soil is at a point of the world: 0 from the middle of the tunnel on, 1 in room D. There is no edge where the two walls meet. */
@@ -17,7 +18,7 @@ export function freshness(nest: Nest): N {
 
 /** Room D with its half of the tunnel, in the 4 stages of digging (chapter-1 §4). All are made at load; `show` changes to another. @param lived whether something would lie where the young will be */
 export function createDug(nest: Nest, soil: (x: number, z: number) => number, earth: THREE.Material, kit: Awaited<ReturnType<typeof sceneryKit>>, lived: (centre: THREE.Vector3, radius: number) => boolean): { group: THREE.Group; show(): void } {
-  const group = new THREE.Group(), was = nest.digStage, clod = carried('soil'), crumb = simplified(clod.geometry, 90), chip = simplified(kit.st.geometry, 220), chips = kit.chipMat.clone();
+  const group = new THREE.Group(), was = nest.digStage, clod = carried('soil'), crumb = simplified(clod.geometry, 90), chip = simplified(kit.st.geometry, 220), chips = soiled(kit.chipMat), clods = soiled(clod.material as THREE.Material);
   const stages = DUG.map((_, stage) => {
     nest.digStage = stage;
     const shape = nestShape(nest, soil, 'dug'), g = new THREE.BufferGeometry(), all = new THREE.Group(), rand = rng(31 + stage), count = shape.position.length / 3;
@@ -37,7 +38,7 @@ export function createDug(nest: Nest, soil: (x: number, z: number) => number, ea
     };
     const wide = 1 + stage * 0.35;
     // Crumbs of the same soil lie where they fell, and some hang in the wall.
-    strew(crumb, clod.material as THREE.Material, Math.round(560 * wide), Math.round(430 * wide), () => 0.10 + 0.62 * rand() ** 4, 0.03);
+    strew(crumb, clods, Math.round(1500 * wide), Math.round(1050 * wide), () => 0.08 + 0.55 * rand() ** 5, 0.03);
     strew(chip, chips, Math.round(34 * wide), Math.round(12 * wide), () => 0.9 + 2.6 * rand() ** 2, -0.004);
     all.traverse((o) => { o.castShadow = o.receiveShadow = true; });
     group.add(all);

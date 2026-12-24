@@ -35,17 +35,17 @@ const young = [{ age: 10 }, { age: 40 }, { age: 100 }, { age: 220 }];
 test('Orsa in her room', async ({ game }) => { await begin(game, hunters('open')); await inside(game, 'Q', [2.4, 0.5], [0, 0], 0.12); await step(game, 60); await same(game, 'orsa'); });
 test('Tilly and the brood', async ({ game }) => {
   await begin(game, hunters('open', { brood: young }));
-  await inside(game, 'N', [-1.2, 0], [1.6, 0], -0.1); await step(game, 60); await same(game, 'tilly');
+  await inside(game, 'N', [0.35, 1.45], [0.62, 0], 0.02); await step(game, 60); await same(game, 'tilly');
 });
-test('Old Bark on the mound', async ({ game }) => { await begin(game, hunters('open')); await outside(game, await game.ask((a) => a.run.dialogue.people.find((p) => p.who === 'bark')!.at), 0.7, 0.9); await step(game, 60); await same(game, 'bark'); });
-test('Nettle under the big stone', async ({ game }) => { await begin(game, hunters('open')); await outside(game, await game.ask((a) => a.run.nettle.who.position), 0.9, 1.3); await step(game, 60); await same(game, 'nettle'); });
-for (const [name, loads] of [['before', 0], ['after', 9]] as const) test(`the new room ${name} it is dug`, async ({ game }) => { await begin(game, hunters(loads ? 'open' : 'closed', loads ? {} : { loads, quests: { M1: 'done', M2: 'active' } })); await inside(game, 'D', loads ? [0.2, 0] : [-0.5, 0], [3, 0]); await step(game, 60); await same(game, `room-${name}`); });
+test('Old Bark on the mound', async ({ game }) => { await begin(game, hunters('open')); await outside(game, await game.ask((a) => a.run.dialogue.people.find((p) => p.who === 'bark')!.at), -0.4, -1.0); await step(game, 60); await same(game, 'bark'); });
+test('Nettle under the big stone', async ({ game }) => { await begin(game, hunters('open')); await outside(game, await game.ask((a) => a.run.nettle.who.position), 1.15, -0.55); await step(game, 60); await same(game, 'nettle'); });
+for (const [name, loads] of [['before', 0], ['after', 9]] as const) test(`the new room ${name} it is dug`, async ({ game }) => { await begin(game, hunters(loads ? 'open' : 'closed', loads ? {} : { loads, quests: { M1: 'done', M2: 'active' } })); await inside(game, 'D', [-0.5, 0], [3, 0]); await step(game, 60); await same(game, `room-${name}`); });
 for (const state of ['lifting', 'held'] as const) test(`Longshadow, ${state}`, async ({ game, page }) => {
   test.setTimeout(120_000); await begin(game, hunters('active')); await outside(game, await game.ask((a) => a.run.dialogue.people.find((p) => p.who === 'bark')!.at), 0.7, 0.9); await step(game, 5);
   for (let i = 0; i < 2; i++) { await page.keyboard.press('KeyE'); await step(game, 5); }
   await game.ask((a) => { const { hollow: h } = a.run.boss; a.go(h.x + 11.5, h.z); a.view.up = { x: 0, y: 1, z: 0 }; a.view.forward = { x: -1, y: 0, z: 0 }; a.run.march.marchers.forEach(({ ant }, i) => { ant.x = h.x + 13 + (i % 3); ant.z = h.z - 2 + i * 0.4; }); a.run.march.elder.put({ x: h.x + 13, z: h.z + 3 }, { x: -1, y: 0, z: 0 }); });
   await page.keyboard.down('KeyW'); await step(game, 120, 'on'); await page.keyboard.up('KeyW'); expect(await game.ask((a) => a.run.battle)).toBe('on'); await step(game, 900, state); expect(await game.ask((a) => a.run.boss.state)).toBe(state);
   // From the side of the hollow where nothing grows between.
-  await game.ask((a) => { const { position: p } = a.run.boss; a.go(p.x + 4, p.z - 2.6); }); await step(game, 14); expect(await game.ask((a) => a.run.boss.state)).toBe(state);
-  await game.ask((a) => { const { position: p } = a.run.boss, q = a.run.body.position, l = Math.hypot(p.x - q.x, p.z - q.z); a.view.forward = { x: (p.x - q.x) / l, y: 0, z: (p.z - q.z) / l }; }); await step(game, 1); await same(game, `longshadow-${state}`);
+  await game.ask((a) => { const { position: p } = a.run.boss; a.go(p.x + 4.9, p.z - 3.2); }); await step(game, 14); expect(await game.ask((a) => a.run.boss.state)).toBe(state);
+  await game.ask((a) => { const { position: p } = a.run.boss, q = a.run.body.position, l = Math.hypot(p.x - q.x, p.z - q.z); a.view.forward = { x: (p.x - q.x) / l, y: 0, z: (p.z - q.z) / l }; a.view.pitch = -0.06; }); await step(game, 1); await same(game, `longshadow-${state}`);
 });

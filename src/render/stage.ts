@@ -19,6 +19,9 @@ function sunColor(kelvin: number): THREE.Color {
 /** Daylight that falls in at the entrance, and the faint warmth that lets the queen's outline be seen in her room. */
 const HOLE_LIGHT = { color: 0xcfe0ff, intensity: 5, distance: 7, decay: 1.6 }, ROOM_LIGHT = { color: 0xffc890, intensity: 1.3, distance: 7, decay: 1 };
 
+/** How strong the light for the player's own antennae is. */
+const SPILL = 1.1;
+
 /** Most frames that may wait for the graphics card at a time. */
 const QUEUE = 4;
 
@@ -28,12 +31,14 @@ export interface Stage {
   render(subject: THREE.Vector3, firstPerson?: boolean, reach?: number): void;
   /** Time of day: sun height in degrees, colour temperature, and 0 to 1 from afternoon to dusk. */
   daylight(elevation: number, kelvin: number, progress: number): void;
-  /** 0 in the open, 1 deep in the nest: no daylight, only a dim glow round the ant's head. @param room 0 near the entrance, 1 near the queen's room, see `chamber` */
-  underground(k: number, head: THREE.Vector3, room?: number): void;
+  /** 0 in the open, 1 deep in the nest: no daylight, only a dim glow round the ant's head. @param feelers where the light for its antennae stands @param room 0 near the entrance, 1 near the queen's room, see `chamber` */
+  underground(k: number, head: THREE.Vector3, feelers: THREE.Vector3, room?: number): void;
   /** Where the faint light of the queen's room comes from. */
   chamber(at: THREE.Vector3): void;
   /** Things that the light in the nest falls on. */
   lit(...objects: THREE.Object3D[]): void;
+  /** The same for what is right before the eye. After `lit`. */
+  litNear(...objects: THREE.Object3D[]): void;
   /** Call when the scene is complete; the returned function ends the warm-up after a few frames. */
   warm(): () => void;
   /** Runs the frames. With `?gpu` in the address it also measures their true cost. @param most pictures a second that are enough now; 0: as many as the screen shows @param waits instead of a picture, while the graphics card has not done the last ones yet */
@@ -179,17 +184,19 @@ export async function createStage(params: URLSearchParams, scene: THREE.Scene, f
   };
   // These two shine only on what `lit` names: on every blade of grass they would cost a third of the frame.
   const glow = new THREE.PointLight(0xffe0bd, 0, 8, 1.0), hole = new THREE.PointLight(HOLE_LIGHT.color);
-  const nestLights = lights([sun, glow, hole]) as N;
-  const lit = (...objects: THREE.Object3D[]) => {
-    for (const o of objects) o.traverse((c) => { const m = (c as THREE.Mesh).material as THREE.NodeMaterial | undefined; if (m) { m.lightsNode = nestLights; m.needsUpdate = true; } });
+  // The antennae are so close to the lamp that they would be the brightest thing in the picture: a weaker one before them shows their edges.
+  const spill = new THREE.PointLight(glow.color, 0, 3, 1.0), nestLights = lights([sun, glow, hole]) as N, nearLights = lights([sun, spill, hole]) as N;
+  const under = (all: N, objects: THREE.Object3D[]) => {
+    for (const o of objects) o.traverse((c) => { const m = (c as THREE.Mesh).material as THREE.NodeMaterial | undefined; if (m) { m.lightsNode = all; m.needsUpdate = true; } });
   };
+  const lit = (...objects: THREE.Object3D[]) => { under(nestLights, objects); }, litNear = (...objects: THREE.Object3D[]) => { under(nearLights, objects); };
   const chamberAt = new THREE.Vector3();
   let deep = 0, share = 0, day1 = { sun: sun.intensity, env: scene.environmentIntensity, exposure: renderer.toneMappingExposure };
   const light = () => {
     const open = 1 - deep;
-    sun.intensity = day1.sun * open; scene.environmentIntensity = day1.env * (0.035 + 0.965 * open);
+    sun.intensity = day1.sun * open; scene.environmentIntensity = day1.env * (0.07 + 0.93 * open);
     renderer.toneMappingExposure = day1.exposure * (1 + 0.5 * deep);
-    glow.intensity = 3.4 * deep;
+    glow.intensity = 3.4 * deep; spill.intensity = SPILL * deep;
     // One light serves the entrance and the queen's room, since they are never seen together: on the way it goes out here and on again there.
     const low = share > 0.5, l = low ? ROOM_LIGHT : HOLE_LIGHT;
     hole.color.setHex(l.color); hole.distance = l.distance; hole.decay = l.decay; hole.intensity = l.intensity * deep * Math.abs(2 * share - 1);
@@ -199,7 +206,7 @@ export async function createStage(params: URLSearchParams, scene: THREE.Scene, f
     sun.shadow.autoUpdate = open > 0;
   };
   const chamber = (at: THREE.Vector3) => { chamberAt.copy(at); };
-  const underground = (k: number, head: THREE.Vector3, room = 0) => { deep = k; share = room; glow.position.copy(head); glow.updateMatrixWorld(); light(); };
+  const underground: Stage['underground'] = (k, head, feelers, room = 0) => { deep = k; share = room; glow.position.copy(head); glow.updateMatrixWorld(); spill.position.copy(feelers); spill.updateMatrixWorld(); light(); };
   const daylight = (elevation: number, kelvin: number, progress: number) => {
     const e = THREE.MathUtils.degToRad(elevation);
     offset.set(Math.sin(az) * Math.cos(e), Math.sin(e), Math.cos(az) * Math.cos(e)).multiplyScalar(60);
@@ -207,5 +214,5 @@ export async function createStage(params: URLSearchParams, scene: THREE.Scene, f
     day1 = { sun: 9 - 3.5 * progress, env: 0.6 - 0.16 * progress, exposure: 1 + 0.75 * Math.max(0, progress - 0.4) };
     light();
   };
-  return { renderer, scene, camera, render, daylight, underground, chamber, lit, warm, loop, drawn };
+  return { renderer, scene, camera, render, daylight, underground, chamber, lit, litNear, warm, loop, drawn };
 }

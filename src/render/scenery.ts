@@ -63,8 +63,11 @@ function scatter(geo: THREE.BufferGeometry, mat: THREE.Material, mats: THREE.Mat
 /** Shape of a grass blade one unit long. */
 export const BLADE = { width: 0.016, thick: 0.0016, bend: 0.42, taper: (t: number) => Math.min(1, 0.45 + t * 2.2) * (1 - t) ** 0.55 };
 
+let kit: ReturnType<typeof buildKit> | undefined;
 /** Materials and shapes of everything that lies or grows on the forest floor. */
-export async function sceneryKit() {
+export const sceneryKit = (): ReturnType<typeof buildKit> => (kit ??= buildKit());
+
+async function buildKit() {
   await Promise.all([MeshoptSimplifier.ready, MeshoptEncoder.ready]);
   const [stone, branches, moss, bark, weed] = await Promise.all(['stone_01', 'dry_branches_medium_01', 'moss_01', 'bark_debris_01', 'weed_plant_02'].map(load));
   const cutout = async (id: string) => { const t = await loadTexture(`/assets/models/${id}/textures/alpha.png`); t.flipY = false; return t; };

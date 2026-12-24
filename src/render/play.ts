@@ -19,6 +19,7 @@ import { showFailure } from '../ui/notices';
 import { Shell } from '../ui/shell';
 import { FLASH } from '../ui/texts';
 import { createAnt } from './ant';
+import { behindEyes, dressFeelers } from './feelers';
 import { createHearing } from './hearing';
 import { carried } from './sets';
 import { createLongshadow } from './longshadow';
@@ -50,6 +51,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
   const ground = createClimbWorld(world.terrain, world.solids, HALF + 2, mound, world.stems, world.nest), smell = createSmell(ground.terrain, world.nest, () => run), litter = litterOn(ground);
   let gone = false, /** What a lost graphics card means so far: at first only that there is nothing to be seen. */ onLost = () => { gone = true; showFailure('graphics'); };
   const [stage, ant] = await Promise.all([createStage(params, scene, FOV.first, undefined, smell, () => { onLost(); }), createAnt(world.terrain)]);
+  const feelers = dressFeelers(ant.root);
   scene.add(ant.root);
 
   let storage: Storage | null = null;
@@ -81,6 +83,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
   const holds = () => { ant.hold(run.mandibles.carrying ? pieces[run.mandibles.carrying] : null); };
   holds();
   stage.lit(world.below, ant.root, loose.group, ...Object.values(pieces));
+  stage.litNear(...feelers);
   scene.add(loose.group);
 
   // Behind the main menu extras walk instead of the colony, by a clock of their own: the saved colony stands still.
@@ -132,7 +135,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     return passed;
   };
 
-  const timer = new THREE.Timer(), subject = new THREE.Vector3(), warmed = stage.warm();
+  const timer = new THREE.Timer(), subject = new THREE.Vector3(), before = new THREE.Vector3(), warmed = stage.warm();
   // `lived` stands still with the game; the picture behind the pages goes on by the timer.
   let frames = 0, lived = 0, wasTitle = false;
   /** The first pictures are there. Without a graphics card none comes, and the fault stands there instead. */
@@ -184,6 +187,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     hud.draw(dt, lived, run.enemy.attached !== null || run.dying > 0, first, still);
     view.drive(dt, steers ? controls.steer : 0, run.sprints, frame.position, frame.up, ground, still, steers && controls.ahead > 0 && Math.hypot(frame.position.x, frame.position.z) < 18 ? world.nest.along(frame.position) : null);
     view.update(dt, frame.position, frame.up, boss.seen);
+    if (first) behindEyes(ant.root, view);
 
     // Where the picture is taken from: the ant's eyes, or behind a page.
     const title = shell.state === 'title' || (shell.state === 'loading' && !direct), from = title ? overNest(ground, timer.getElapsed(), still) : !playing ? sway(view, timer.getElapsed(), still) : still ? view : boss.shaken(view), at = title ? from.position : frame.position;
@@ -198,7 +202,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     // The eyes take 1.5 s to get used to the dark or the light.
     const goal = inside ? Math.min(1, depth / 3) : 0;
     dark = title || wasTitle ? goal : dark + Math.max(-dt / 1.5, Math.min(dt / 1.5, goal - dark));
-    stage.underground(dark, subject.copy(from.position as THREE.Vector3).addScaledVector(from.up as THREE.Vector3, 0.32).addScaledVector(view.forward as THREE.Vector3, -0.25), chamber.share(from.position));
+    stage.underground(dark, subject.copy(from.position as THREE.Vector3).addScaledVector(from.up as THREE.Vector3, 0.32).addScaledVector(view.forward as THREE.Vector3, -0.25), before.copy(from.position as THREE.Vector3).addScaledVector(from.up as THREE.Vector3, 0.22).addScaledVector(view.forward as THREE.Vector3, 0.42), chamber.share(from.position));
     world.group.visible = !inside || away < 6; world.below.visible = inside || away < 12; sisters.group.visible = ticks.group.visible = world.group.visible;
     people.draw(dt, a, lived, from.position, world.below.visible, still);
     chapter.draw(dt, a, lived, from.position, inside, title, still, !first);

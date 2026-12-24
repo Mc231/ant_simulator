@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { mix, positionLocal, vec3 } from 'three/tsl';
+import { mix, positionLocal, smoothstep, vec3 } from 'three/tsl';
 import type { Session } from '../game/session';
 import { LOST } from '../sim/companion';
 import { Gait, type Frame, type Plant } from '../sim/gait';
@@ -9,10 +9,9 @@ import { isEye, isHair, meshes, triangles } from './characters';
 import { micro } from './micro';
 import { rng } from './noise';
 import { worn } from './old-bark';
-import { simplified } from './scenery';
+import { sceneryKit, simplified } from './scenery';
 import { carried } from './sets';
-import { chip } from './shapes';
-import { reliefNormal, type N } from './tsl-util';
+import type { N } from './tsl-util';
 
 /** The worker's model (tools/blender/ant.py), larger and in another skin: red, a broad head, thick jaws, old wounds. */
 const SCALE = 0.114, TRIANGLES = 32000, HEAD = [1.22, 1.00, 1.02] as const, JAW = [1.55, 2.0, 1.5] as const, GAPE = 0.34;
@@ -35,17 +34,20 @@ export interface NettleView {
   draw(dt: number, alpha: number, time: number, eye: Vec3, below: boolean, warming: boolean, behind: boolean): void;
 }
 
-/** The stone on her leg. */
-function chipOf(): THREE.Mesh {
-  const m = new THREE.MeshStandardNodeMaterial(), q: N = positionLocal, fine: N = micro(q, 40), broad: N = micro(q, 5), grain: N = micro(q, 15);
-  m.colorNode = mix(vec3(0.085, 0.075, 0.062), vec3(0.235, 0.215, 0.180), broad.g.mul(0.6).add(grain.g.mul(0.4))).mul(fine.r.mul(0.35).add(0.78));
-  m.normalNode = reliefNormal(broad.g.mul(0.030).add(grain.g.mul(0.012)).add(fine.r.mul(0.0022))); m.roughness = 0.88;
-  return new THREE.Mesh(chip(), m);
+/** The stone on her leg: a flat splinter, the scanned stone pressed flat, with soil on its lower edge. */
+async function chipOf(): Promise<THREE.Mesh> {
+  const { st, bigMat } = await sceneryKit(), g = simplified(st.geometry, 9000).clone(), m = bigMat.clone() as THREE.MeshStandardNodeMaterial, size = new THREE.Vector3(), p: N = positionLocal;
+  g.computeBoundingBox(); g.center(); g.boundingBox!.getSize(size);
+  g.scale(0.70 / size.x, 0.27 / size.y, 0.54 / size.z); g.computeBoundingBox(); g.computeBoundingSphere();
+  // Paler where it broke off, dark and moist where it lay in the ground.
+  const damp: N = smoothstep(0.03, -0.07, p.y.add((micro(p, 12) as N).g.sub(0.5).mul(0.10)));
+  m.colorNode = mix(bigMat.colorNode as N, (bigMat.colorNode as N).mul(vec3(0.42, 0.34, 0.27)), damp);
+  return new THREE.Mesh(g, m);
 }
 
 /** What tells of her fight: the chip on her leg, and the soil that she has scraped up round herself. */
-function placeOf(ground: (x: number, z: number) => number, foot: Vec3): THREE.Group {
-  const group = new THREE.Group(), stone = chipOf(), r = rng(41), clod = carried('soil'), COUNT = 34, crumbs = new THREE.InstancedMesh(simplified(clod.geometry, 160), clod.material, COUNT), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+async function placeOf(ground: (x: number, z: number) => number, foot: Vec3): Promise<THREE.Group> {
+  const group = new THREE.Group(), stone = await chipOf(), r = rng(41), clod = carried('soil'), COUNT = 34, crumbs = new THREE.InstancedMesh(simplified(clod.geometry, 160), clod.material, COUNT), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   stone.position.set(foot.x + 0.13, foot.y + 0.060, foot.z + 0.13); stone.rotation.set(0.10, 0.75, -0.26);
   for (let i = 0; i < COUNT; i++) {
     // A low bank on three sides, open towards where she looks.
@@ -79,7 +81,7 @@ export async function createNettle(plant: Plant, soil: (x: number, z: number) =>
   let gait = new Gait(ant.home, base(), plant), who = game().nettle, shown = false, snap = 1, low = 0, struck = 0, turned = 0;
   /** Where her leg is held: behind her on the right. */
   const caught = (() => { const h = norm(vec(-0.6, 0, -0.8)), right = cross(h, vec(0, 1, 0)), p = add(add(vec(LOST.x, 0, LOST.z), h, -0.34), right, 0.42); return vec(p.x, soil(p.x, p.z), p.z); })();
-  const place = placeOf(soil, caught);
+  const place = await placeOf(soil, caught);
 
   const draw: NettleView['draw'] = (dt, alpha, time, eye, below, warming, behind) => {
     const run = game(), n = run.nettle, mix2 = (a: Vec3, b: Vec3) => norm(lerp(a, b, alpha)), stuck = n.errand === 'stuck';

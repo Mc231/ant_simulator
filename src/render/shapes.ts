@@ -1,6 +1,4 @@
 import * as THREE from 'three/webgpu';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { noise2 } from './noise';
 
 /** A bent, tapering tube or blade along +Y, one unit long. */
 export function strand(width: number, thick: number, bend: number, sides: number, rows: number, taper: (t: number) => number): THREE.BufferGeometry {
@@ -31,25 +29,6 @@ export function flake(seed: number): THREE.BufferGeometry {
     const x = (u / l) * m * edge, y = (v / l) * m * edge * 0.75;
     const curl = 0.55 * x * x * (1 + s(4)) + 0.9 * y * y * (0.7 + s(5)) + 0.030 * Math.sin(x * 7 + y * 4 + s(6) * 3) + 0.018 * Math.sin(y * 13 - x * 5 + s(7) * 3);
     p.setXYZ(i, x, curl, y);
-  }
-  g.computeVertexNormals();
-  return g;
-}
-
-/** A flat chip of stone, uneven and split at its edges. */
-export function chip(): THREE.BufferGeometry {
-  const ball = new THREE.IcosahedronGeometry(1, 12), v = new THREE.Vector3();
-  // It comes with three corners of its own for every triangle, which would then be lit as if it were flat.
-  ball.deleteAttribute('normal'); ball.deleteAttribute('uv');
-  const g = mergeVertices(ball, 1e-5), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i).normalize();
-    const cut = Math.min(1.05 / Math.max(0.2, Math.abs(v.x * 0.8 + v.z * 0.6)), 0.95 / Math.max(0.2, Math.abs(v.z * 0.9 - v.x * 0.35)), 1.25), rough = 1 + 0.10 * noise2(v.x * 2.3 + 7, v.z * 2.3 + v.y * 1.7) + 0.035 * noise2(v.x * 9, v.z * 9 + v.y * 7);
-    v.multiplyScalar(cut * rough);
-    // Cut off above and below on the line to the middle: moved straight down, corners would fold over each other at the edge.
-    const top = 0.40 + 0.12 * v.x + 0.13 * noise2(v.x * 3 + 3, v.z * 3), over = v.y > top ? top / v.y : v.y < -0.42 ? -0.42 / v.y : 1;
-    v.multiplyScalar(over);
-    p.setXYZ(i, v.x * 0.34, v.y * 0.30, v.z * 0.25);
   }
   g.computeVertexNormals();
   return g;

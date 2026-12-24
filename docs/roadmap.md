@@ -6,7 +6,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 
 | Id | What | State | Spec |
 |---|---|---|---|
-| F-08 | Designed screens with the full main menu (I-07) | all 6 steps are built; code review 4 and the findings on the screens are answered; open: the look of the nest and the characters (L1 to L4, L8 to L12 in [look-r1](specs/reviews/screens/look-r1.md)), a second look by an independent reviewer, and one full run of `npm run e2e` | [screens](specs/screens.md) §8 |
+| F-08 | Designed screens with the full main menu (I-07) | all 6 steps are built; code review 4 and the findings on the screens are answered; the look of the nest and the characters is changed ([look-r1](specs/reviews/screens/look-r1.md)); open: a second look by an independent reviewer, one full run of `npm run e2e`, and the speed of the fight on a quiet Mac (slowest hundredth 42 to 45, goal 45) | [screens](specs/screens.md) §8 |
 
 ## Next: chapter 1, "The Hungry Queen" (approved)
 
@@ -32,6 +32,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | F-08 New pages | Look at the main menu, Settings, Keys and pause (`Esc`), with keyboard and mouse. Does it look like part of this forest? By hand only: let a colony die out, press `Esc`, change the tab, reload: Continue must still be there. [Pictures](pictures/f-08-pages.jpg) |
 | F-08 Living menu and read-out | Watch the ants behind the main menu for a minute. Then a new colony: do you always know what to do next? Health, energy and acid show only when they matter: do you miss them, or does the energy bar come too often? [Pictures](pictures/f-08-menu-play.jpg) |
 | F-08 Talk, fight and map | Talk to everybody, read the map above ground and in the nest, fight Longshadow. Is it always clear what to do, and can you read the names on the map? [Pictures](pictures/f-08-talk-fight-map.jpg) |
+| F-08 Nest and characters | Walk through the nest: does the soil look like earth, and does it stay calm while you walk? Look at Orsa, Tilly, Old Bark, Nettle under her stone, Longshadow, and your own antennae. [Before and after](pictures/f-08-world.jpg) |
 | Vision | Read [vision](vision.md), correct what is wrong |
 
 ## Later (wanted, no approved spec yet)
@@ -68,7 +69,6 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | B-20 | On 2026-12-24 at 11:23 the display service of the Mac (WindowServer) hung for 40 s during `npm run e2e`, and macOS ended the login session. Two test windows of Chrome used the most processor time then; that they caused it is likely, not proven. The owner allowed test windows again on 2026-12-24, **one at a time**: `--workers=1`, never two browsers or two agents with a browser at once, and stop at the first sign that the display hangs | **first** |
 | B-21 | The note "The saved colony could not be read. A copy was kept" breaks badly over two lines | small |
 | B-18 | Somebody with news has an amber mark in the world, but not on the map as chapter-1 §5 says | small |
-| B-19 | In the undug new room the player sees its own head, because the eye is so close to the wall | small |
 | B-12 | In a pause the eggs and young in sight are still sent to the graphics card in every picture (`render/brood.ts`) | small |
 
 ## Done

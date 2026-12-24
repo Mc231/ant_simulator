@@ -28,6 +28,10 @@ ROWS = [(1.95, -.12, .05, .05, .05), (1.88, -.12, .32, .25, .24), (1.66, -.07, .
         (-1.14, .02, .80, .88, .76), (-1.48, -.04, .64, .60, .60), (-1.76, -.12, .43, .34, .42), (-1.90, -.16, .22, .16, .20), (-1.94, -.16, .05, .05, .05)]
 
 
+# Where along the body the wings sat, and how large their roots were.
+STUMPS = [(.02, .23), (-.68, .15)]
+
+
 def thorax_shape(p, u, a):
     top, side = max(0.0, math.cos(a)), abs(math.sin(a))
     d = .050 * bell(p.y - .20 * math.cos(a), 1.20, .035)                                   # pronotum against scutum
@@ -37,6 +41,8 @@ def thorax_shape(p, u, a):
     d += .035 * bell(p.y - .25 * math.cos(a), -.86, .035) * side ** 4
     if top > .5 and -.4 < p.y < 1.0:
         d += .016 * bell(abs(p.x), .46, .030) + .010 * bell(p.x, 0, .022) * (p.y > .35)       # lines along the scutum
+    for y, size in STUMPS:                                                                 # the wall is hollow where the wings sat
+        d += (.10 + .22 * size) * bell(math.hypot((p.y - y) / size, (p.z - .66) / size / .62), 0, .85) * side
     d -= .045 * bell(p.y, -.74, .13) * top ** 2                                            # the scutellum swells between its grooves
     c = Vector((0, p.y, .05))
     return p + (c - p).normalized() * d
@@ -45,24 +51,27 @@ def thorax_shape(p, u, a):
 def thorax_color(p, u, a):
     c = mix(RED, DARK, .25 + (p.z + .25) * 1.4)
     for y in (.02, -.70):                                                                  # paler, worn cuticle round the scars
-        c = mix(c, (.13, .055, .025), .9 * bell(p.y, y, .20) * bell(p.z, .62, .16) * abs(math.sin(a)))
+        c = mix(c, (.052, .020, .010), .9 * bell(p.y, y, .20) * bell(p.z, .62, .16) * abs(math.sin(a)))
     return c
 
 
-v, f, c = loft(ROWS, thorax_color, 62, 72, thorax_shape)
+v, f, c = loft(ROWS, thorax_color, 96, 100, thorax_shape)
 thorax = make("mesosoma", v, f, CUTICLE, c, queen)
-hairs("mesosoma_hair", thorax, 76, .12, BACK * .5, .0024, thorax)
+hairs("mesosoma_hair", thorax, 640, .075, BACK * .5, .0024, thorax)
 
 
 def scar(name, y, size, side):
     """What is left where a wing broke off: a thick socket with a torn, papery edge and a dark hollow."""
-    n, V, F, C = 18, [], [], []
-    rings = ((1.25, -.05, (.020, .008, .006)), (1.05, .055, (.060, .022, .010)), (.86, .085, (.055, .025, .012)), (.70, .070, (.100, .055, .028)), (.52, -.01, (.030, .012, .007)), (.02, -.03, (.012, .006, .005)))
+    n, V, F, C = 26, [], [], []
+    # Radius and height as shares of its size: the outer rings lie under the cuticle, so that the socket grows out of it.
+    rings = ((1.75, -.80, (.020, .008, .006)), (1.30, -.02, (.022, .009, .006)), (1.02, .07, (.028, .011, .007)), (.88, .15, (.036, .015, .008)), (.80, .10, (.046, .021, .011)), (.66, -.16, (.016, .007, .005)), (.05, -.34, (.008, .004, .003)))
+    lumps = [random.uniform(0, 6.28) for _ in range(3)]
     for k, (r, h, col) in enumerate(rings):
         for j in range(n):
             a = 2 * math.pi * j / n
-            torn = random.uniform(-.035, .075) if k in (2, 3) else 0
-            V.append(Vector((math.cos(a) * r * size * .62, math.sin(a) * r * size, h + torn)))
+            torn = random.uniform(-.13, .13) if k in (3, 4) else 0
+            r1 = r * (1 + .10 * math.sin(2 * a + lumps[0]) + .07 * math.sin(3 * a + lumps[1]) + .05 * math.sin(5 * a + lumps[2]))
+            V.append(Vector((math.cos(a) * r1 * size * .62, math.sin(a) * r1 * size, (h + torn) * size)))
             C.append(col)
     for k in range(len(rings) - 1):
         for j in range(n):
@@ -71,18 +80,19 @@ def scar(name, y, size, side):
     F += [tuple(range(n))[::-1], tuple(range((len(rings) - 1) * n, len(rings) * n))]
     ob = make(name, V, F, CUTICLE, C, queen)
     # On the wall of the thorax, 58 degrees from its top.
-    i = min(range(len(thorax.data.vertices)), key=lambda q: (thorax.data.vertices[q].co - Vector((side * .97, y, .66))).length)
-    at = thorax.data.vertices[i]
     z = Vector((side * .86, 0, .50)).normalized()
+    at = Vector((side * .97, y, .66))
+    ring = [q.co for q in thorax.data.vertices if 1.5 * size < math.hypot(q.co.y - y, (q.co.z - .66) / .62) < 2.1 * size and q.co.x * side > .5]
+    at += z * (sum((q - at).dot(z) for q in ring) / len(ring) + .06 * size)
     m = Matrix.Identity(3)
     yax = Vector((0, 1, 0))
     m.col[0], m.col[1], m.col[2] = yax.cross(z), yax, z
-    ob.matrix_local = Matrix.Translation(at.co) @ m.to_4x4()
+    ob.matrix_local = Matrix.Translation(at) @ m.to_4x4()
 
 
 for s, tag in ((-1, "L"), (1, "R")):
-    scar("scar_fore_" + tag, .02, .25, s)
-    scar("scar_hind_" + tag, -.68, .16, s)
+    scar("scar_fore_" + tag, *STUMPS[0], s)
+    scar("scar_hind_" + tag, *STUMPS[1], s)
 
 # --- Petiole: a high, thick scale ----------------------------------------------------------------------------------
 K = 1.25
@@ -105,7 +115,7 @@ def bare(p, a):
     side = abs(math.sin(a)) ** 3
     y, k = p.y - .07 * math.cos(a) + .012 * math.sin(a * 5 + p.y * 3) + .008 * math.sin(a * 11), 0.0
     for at, half in SKINS:
-        k = max(k, min(1.0, max(0.0, (half * (.45 + 1.05 * side) - abs(y - at)) / .030)))
+        k = max(k, min(1.0, max(0.0, (half * (.45 + 1.05 * side) - abs(y - at) + .012) / .062)))
     if -3.9 < p.y < -.55:
         wide = .034 * math.sin(math.pi * (p.y + .55) / -3.35) ** .5
         k = max(k, min(1.0, max(0.0, (wide - abs(abs(a - math.pi) - 1.38)) / .028)))
@@ -135,7 +145,7 @@ def gaster_color(p, u, a):
 v, f, c = loft(gas_rows, gaster_color, 122, 54, gaster_shape)
 gaster = make("gaster", v, f, CUTICLE, c, queen)
 gaster.location = (0, -2.56, -.24)
-hairs("gaster_hair", gaster, 120, .13, BACK * 1.3, .0024, gaster)
+hairs("gaster_hair", gaster, 900, .080, BACK * 1.3, .0024, gaster)
 
 # --- Head: the worker's, darker, with the three simple eyes that only winged ants have --------------------------------
 head = empty("head", queen, (0, 1.98, .02))
@@ -155,7 +165,7 @@ def head_shape(p, u, a):
 
 v, f, c = loft(head_rows, lambda p, u, a: mix(mix(RED, DARK, .35 + (p.z - .05) * 2.4), (.10, .024, .010), (p.y - 1.25) * 1.6), 56, 58, head_shape)
 skull = make("skull", v, f, CUTICLE, c, head)
-hairs("skull_hair", skull, 44, .10, Vector((0, .5, 0)), .0024, skull, lambda p, n: p.y > .1)
+hairs("skull_hair", skull, 220, .060, Vector((0, .5, 0)), .0024, skull, lambda p, n: p.y > .1)
 
 
 def ball(name, at, size, rot, segs, rings):

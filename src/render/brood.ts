@@ -67,9 +67,9 @@ async function build(): Promise<Kit> {
   // Silk: threads laid round and round, matt, with a little light coming through.
   const cocoon = wet(vec3(0.30, 0.18, 0.08), 0.12), open: N = attribute('open', 'float');
   const around: N = vec3(p.x.add(p.z.mul(0.5)), p.y, p.z.sub(p.x.mul(0.5))), counter: N = vec3(p.x.sub(p.z.mul(0.7)), p.y, p.z.add(p.x.mul(0.7)));
-  const thread = (q: N, d: N): N => (micro(q.mul(d), 150) as N).b.sub(0.5).abs().mul(3.2).clamp(0, 1).oneMinus(), threads: N = thread(around, vec3(1, 1, 0.09)).max(thread(counter, vec3(0.09, 0.8, 1)).mul(0.8)), blot: N = micro(p, 14);
-  cocoon.colorNode = col.rgb.mul(threads.mul(0.75).add(0.55)).mul(blot.g.mul(0.6).add(0.70));
-  cocoon.normalNode = reliefNormal(threads.mul(0.0013).add(blot.g.mul(0.006)));
+  const thread = (q: N, d: N): N => (micro(q.mul(d), 150) as N).b.sub(0.5).abs().mul(3.2).clamp(0, 1).oneMinus(), threads: N = thread(around, vec3(1, 1, 0.09)).max(thread(counter, vec3(0.09, 0.8, 1)).mul(0.8)), strand = (q: N, d: N): N => smoothstep(0.10, 0.02, (micro(q.mul(d), 88) as N).b.sub(0.5).abs()), strands: N = strand(around, vec3(1, 1, 0.035)).max(strand(counter, vec3(0.035, 0.8, 1))).max(strand(p.add(0.31), vec3(0.8, 0.6, 0.06))), blot: N = micro(p, 14);
+  cocoon.colorNode = col.rgb.mul(threads.mul(0.40).add(0.62)).mul(strands.mul(0.26).add(0.90)).mul(blot.g.mul(0.6).add(0.70));
+  cocoon.normalNode = reliefNormal(threads.mul(0.0007).add(strands.mul(0.0006)).add(blot.g.mul(0.006)));
   cocoon.roughnessNode = float(0.78);
   cocoon.sheen = 0.35; cocoon.sheenRoughness = 0.5; cocoon.sheenColor.setRGB(0.8, 0.66, 0.42);
   cocoon.side = THREE.DoubleSide;

@@ -75,22 +75,33 @@ function bare(g: N): N {
   return k.max(run.sqrt().mul(0.034).sub(a.abs().oneMinus().add(Math.PI - 1).sub(1.38).abs()).div(0.028).clamp(0, 1).mul(run.greaterThan(0.01).select(1, 0)));
 }
 
+/** The seams of her thorax, where its plates meet: 1 in the groove. The same places as `thorax_shape` in queen.py. @param wide size of a pixel */
+function seams(p: N, wide: N): N {
+  const h: N = p.y.sub(0.05), top: N = h.div(h.mul(h).add(p.x.mul(p.x)).sqrt().max(0.01)), side: N = p.x.abs().div(h.mul(h).add(p.x.mul(p.x)).sqrt().max(0.01)), s: N = p.z.negate().add((micro(p, 11) as N).g.sub(0.5).mul(0.05));
+  const line = (away: N, half: number, where: N): N => smoothstep(wide.mul(0.8).add(half * 0.7), wide.mul(0.2).add(half * 0.1), away.abs()).mul(where).mul(smoothstep(half * 3, half, wide));
+  return line(s.sub(1.20).sub(top.mul(0.20)), 0.030, float(1))
+    .max(line(s.add(0.50).add(top.max(0).oneMinus().mul(0.10)), 0.028, smoothstep(0.30, 0.55, top)))
+    .max(line(s.add(0.98), 0.030, smoothstep(0.35, 0.6, top)))
+    .max(line(s.sub(0.02).add(top.mul(0.35)), 0.024, smoothstep(0.78, 0.9, side)))
+    .max(line(s.add(0.86).sub(top.mul(0.25)), 0.024, smoothstep(0.7, 0.85, side)))
+    .max(line(p.x.abs().sub(0.46), 0.016, smoothstep(0.55, 0.7, top).mul(smoothstep(-0.42, -0.3, s)).mul(smoothstep(1.05, 0.8, s))).mul(0.6));
+}
+
 /** Near-black, polished cuticle; the pale skin between the plates is softer, wrinkled and wet. */
-function shell(gaster: boolean, breath: N, wave: N, push: N): { cuticle: THREE.NodeMaterial; hair: THREE.NodeMaterial } {
+function shell(part: 'gaster' | 'thorax' | 'rest', breath: N, wave: N, push: N): { cuticle: THREE.NodeMaterial; hair: THREE.NodeMaterial } {
   // The shape before it breathes, so that the pattern does not slide over it.
   const p: N = positionGeometry, col: N = attribute('color', 'vec4'), fine: N = micro(p, 74), broad: N = micro(p, 7), cuticle = new THREE.MeshSSSNodeMaterial();
+  const gaster = part === 'gaster', wide: N = (p as N).fwidth().length(), seam: N = part === 'thorax' ? seams(p, wide) : float(0);
   const skin: N = gaster ? bare(p) : float(0), cells: N = fine.r;
   // Skin lies in the shade of the plate before it and is palest in the middle.
-  cuticle.colorNode = mix(col.rgb.mul(1.6), mix(vec3(0.045, 0.024, 0.013), vec3(0.180, 0.126, 0.080), (skin as N).smoothstep(0.35, 1)), (skin as N).smoothstep(0, 0.3)).mul(broad.g.sub(0.5).mul(0.5).add(1)).mul(cells.mul(0.24).add(0.84)).mul(mix(float(1), (micro(p.mul(vec3(1, 1, 3)), 12) as N).g.mul(0.5).add(0.72), skin));
-  const plates: N = cells.mul(0.0010).add(broad.g.mul(0.0060)).add((micro(p, 22) as N).b.mul(0.0007)), folds: N = (micro(p.mul(vec3(0.5, 0.5, 3.2)), 13) as N).g.mul(0.012).add(cells.mul(0.0006)).sub(0.030);
+  cuticle.colorNode = mix(col.rgb.mul(1.6), mix(vec3(0.045, 0.024, 0.013), vec3(0.180, 0.126, 0.080), (skin as N).smoothstep(0.35, 1)), (skin as N).smoothstep(0, 0.3)).mul(broad.g.sub(0.5).mul(0.5).add(1)).mul(cells.mul(0.24).add(0.84)).mul(gaster ? mix(float(1), (micro(p.mul(vec3(1, 1, 3)), 12) as N).g.mul(0.5).add(0.72), skin) : float(1)).mul(seam.mul(-0.75).add(1));
+  const plates: N = cells.mul(0.0010).add(broad.g.mul(0.0060)).sub(seam.mul(0.014)), folds: N = !gaster ? plates : (micro(p.mul(vec3(0.5, 0.5, 3.2)), 13) as N).g.mul(0.012).add(cells.mul(0.0006)).sub(0.014);
   cuticle.normalNode = reliefNormal((mix(plates, folds, skin) as N).mul(QUEEN.scale));
-  cuticle.roughnessNode = mix(broad.g.sub(0.5).mul(0.24).add(0.34).add(cells.mul(0.10)), float(0.34), skin);
+  cuticle.roughnessNode = mix(broad.g.sub(0.5).mul(0.55).add(0.50).add(cells.mul(0.16)).add((micro(p, 31) as N).g.sub(0.5).mul(0.30)).add(seam.mul(0.3)).clamp(0.26, 0.9), float(0.36), skin);
   cuticle.specularIntensity = 1;
-  // A bloom of the finest down softens the edges against the light.
-  cuticle.sheen = 0.26; cuticle.sheenRoughness = 0.42; cuticle.sheenColor.setRGB(0.42, 0.30, 0.19);
   cuticle.thicknessColorNode = vec3(0.40, 0.22, 0.10).mul(skin);
   cuticle.thicknessAmbientNode = float(0.2);
-  const hair = new THREE.MeshPhysicalNodeMaterial({ color: new THREE.Color(0.24, 0.16, 0.08), roughness: 0.5 });
+  const hair = new THREE.MeshPhysicalNodeMaterial({ color: new THREE.Color(0.34, 0.22, 0.11), roughness: 0.5 });
   if (gaster) {
     // Breathing pulls the plates apart: they stay as they are and only the skin between them is stretched.
     const swell: N = (Fn as N)(() => {
@@ -117,10 +128,10 @@ export interface Queen {
 export async function createQueen(plant?: Plant): Promise<Queen> {
   const ant = await createAnt(FLAT, undefined, QUEEN), root = new THREE.Group(), breath = uniform(0), wave = uniform(0), push = uniform(0);
   root.add(ant.root);
-  const body = shell(false, breath, wave, push), hind = shell(true, breath, wave, push);
+  const body = shell('rest', breath, wave, push), chest = shell('thorax', breath, wave, push), hind = shell('gaster', breath, wave, push);
   for (const m of meshes(ant.root)) {
     if (isEye(m)) continue;
-    const set = /^gaster/.test(m.name) ? hind : body;
+    const set = /^gaster/.test(m.name) ? hind : /^mesosoma/.test(m.name) ? chest : body;
     m.material = isHair(m) ? set.hair : set.cuticle;
     if (isHair(m)) m.castShadow = false;
   }

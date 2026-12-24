@@ -32,6 +32,8 @@ export class FollowCamera {
   forward: Vec3 = vec(0, 0, -1);
   position: Vec3 = vec(0, 0, 0);
   target: Vec3 = vec(0, 0, 0);
+  /** How far a wall in front keeps the ant's eyes back from their place on its head. */
+  kept: Vec3 = vec(0, 0, 0);
   /** Turns with the steering keys and tilts by itself to what lies ahead. */
   auto = true;
   private turning = 0;
@@ -103,6 +105,7 @@ export class FollowCamera {
     if (this.mode === 'first') {
       const reach = add(scale(this.up, EYE_UP), this.forward, EYE_AHEAD), l = len(reach), dir = scale(reach, 1 / l), wall = world.ray(at, dir, l + EYE_MARGIN);
       this.position = add(at, dir, wall ? Math.max(0, wall.distance - EYE_MARGIN) : l);
+      this.kept = sub(this.position, add(at, reach));
       // Climbing upwards, the eyes turn to the surface ahead instead of the empty sky.
       const pitch = Math.min(HIGH, this.pitch + CLIMB_PITCH * Math.max(0, this.forward.y));
       this.target = add(add(this.position, this.forward, Math.cos(pitch)), this.up, -Math.sin(pitch));

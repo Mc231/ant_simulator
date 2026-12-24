@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { float, mix, mx_noise_float, normalWorldGeometry, positionWorld, texture, vec3 } from 'three/tsl';
+import { mix, positionWorld, vec3 } from 'three/tsl';
 import { Brood } from '../sim/brood';
 import type { FoodKind } from '../sim/config';
 import { KINDS, PILE, Store } from '../sim/store';
@@ -13,7 +13,8 @@ import { rng } from './noise';
 import { carve, split, type Parts } from './parts';
 import { simplified, type sceneryKit } from './scenery';
 import { carried } from './sets';
-import { reliefNormal, type N } from './tsl-util';
+import { earth, soiled } from './soil';
+import type { N } from './tsl-util';
 
 export interface NestView {
   group: THREE.Group;
@@ -33,30 +34,6 @@ const SWEPT = 1.5, SMALL = 0.12;
 function homes(nest: Nest): (centre: THREE.Vector3, radius: number) => boolean {
   const spots = [{ at: nest.floor('Q', 0, 0), clear: ORSA }, { at: nest.floor('N', 0, 0), clear: TILLY }, ...new Brood(nest, new Store()).places.map((at) => ({ at, clear: YOUNG }))];
   return (c, r) => spots.some(({ at, clear }) => Math.abs(c.y - at.y) < SWEPT && Math.hypot(c.x - at.x, c.z - at.z) - r < clear[r > SMALL ? 1 : 0]);
-}
-
-/** Packed soil: the forest floor scan laid on from three sides, darker and damper than outside. @param fresh where it has just been dug: darker still, moist, full of crumbs and the marks of mandibles */
-function earth(maps: Awaited<ReturnType<typeof groundMaps>>, fresh?: N): THREE.MeshStandardNodeMaterial {
-  const p: N = positionWorld, n: N = (normalWorldGeometry as N).abs().pow(4), w: N = n.div(n.x.add(n.y).add(n.z));
-  const three = (t: THREE.Texture, size: number): N => (texture(t, p.zy.div(size)) as N).rgb.mul(w.x).add((texture(t, p.xz.div(size)) as N).rgb.mul(w.y)).add((texture(t, p.xy.div(size)) as N).rgb.mul(w.z));
-  const m = new THREE.MeshStandardNodeMaterial(), coarse: N = three(maps.sd, 9), fine: N = three(maps.sd, 2.6), light: N = fine.dot(vec3(0.3, 0.6, 0.1));
-  const damp: N = (mx_noise_float(p.mul(0.35)) as N).mul(0.5).add(0.5), mic: N = micro(p, 20);
-  // Layers of paler sandy and darker humus soil, wavy as roots and digging have left them.
-  const bed: N = (p.y.mul(1.1).add((mx_noise_float(p.mul(0.5)) as N).mul(1.6)).sin() as N).mul(0.5).add(0.5), clay: N = (mx_noise_float(p.mul(1.7).add(9)) as N).smoothstep(0.15, 0.55);
-  const grey: N = (mix(coarse, fine, 0.45) as N).dot(vec3(0.3, 0.6, 0.1));
-  m.colorNode = mix(mix(coarse, fine, 0.45), vec3(grey), 0.45).mul(mix(vec3(1.9, 1.62, 1.30), vec3(0.75, 0.64, 0.54), damp)).mul(mix(float(0.75), float(1.35), bed)).mul(mix(vec3(1), vec3(1.35, 1.12, 0.86), clay)).mul(mic.r.mul(-0.5).add(1.2));
-  const relief: N = light.mul(0.09).add(coarse.g.mul(0.4)).add(mic.g.mul(0.007)).add((micro(p, 4) as N).g.mul(0.10)).add((micro(p, 1.6) as N).g.mul(0.16));
-  m.normalNode = reliefNormal(relief); m.roughnessNode = mix(float(0.95), float(0.62), damp);
-  if (fresh) {
-    // Bites are hollows side by side with ridges between them; round crumbs of three sizes cling to everything.
-    const f: N = (fresh as N).toVar(), q: N = p.add((mx_noise_float(p.mul(1.1)) as N).mul(0.35)), bites: N = (micro(q, 2.3) as N).r.pow(1.5).toVar();
-    const dome = (cells: number): N => (micro(q.add(cells), cells) as N).r.oneMinus().clamp(0, 1).pow(1.4), big: N = dome(7).toVar(), small: N = dome(16).toVar(), dust: N = dome(38).toVar(), dry: N = (micro(p, 2.6) as N).g.toVar();
-    const soil: N = mix(vec3(0.062, 0.038, 0.022), vec3(0.215, 0.140, 0.082), big.mul(0.45).add(small.mul(0.40)).add(dust.mul(0.25)).mul(dry.mul(0.9).add(0.45)).clamp(0, 1)).mul(bites.mul(0.55).add(0.62));
-    m.colorNode = mix(m.colorNode as N, soil.mul(1.25), f.mul(0.88));
-    m.normalNode = reliefNormal(relief.mul(f.mul(-0.7).add(1)).add(bites.mul(0.20).add(big.mul(0.055)).add(small.mul(0.034)).add(dust.mul(0.012)).mul(f)));
-    m.roughnessNode = mix(m.roughnessNode as N, float(0.92), f);
-  }
-  return m;
 }
 
 /** The labyrinth below the mound, with stones, roots and needles stuck in its walls. */
@@ -90,8 +67,8 @@ export function createNest(nest: Nest, soil: (x: number, z: number) => number, m
     group.add(im);
   };
   const turn = () => new THREE.Quaternion().setFromEuler(new THREE.Euler(rand() * 6, rand() * 6, rand() * 6));
-  strew(simplified(kit.st.geometry, 110), kit.crumbMat.clone(), 9000, (p, n) => { const s = 0.12 + 0.6 * rand() ** 4; return new THREE.Matrix4().compose(p.addScaledVector(n, 0.004 * s), turn(), new THREE.Vector3(s, s * (0.8 + rand() * 0.7), s)); });
-  strew(simplified(kit.st.geometry, 350), kit.chipMat.clone(), 1500, (p, n) => { const s = 0.8 + 4.2 * rand() ** 3; return new THREE.Matrix4().compose(p.addScaledVector(n, -0.004 * s), turn(), new THREE.Vector3(s, s, s)); });
+  strew(simplified(kit.st.geometry, 110), soiled(kit.crumbMat), 9000, (p, n) => { const s = 0.12 + 0.6 * rand() ** 4; return new THREE.Matrix4().compose(p.addScaledVector(n, 0.004 * s), turn(), new THREE.Vector3(s, s * (0.8 + rand() * 0.7), s)); });
+  strew(simplified(kit.st.geometry, 350), soiled(kit.chipMat), 1500, (p, n) => { const s = 0.8 + 4.2 * rand() ** 3; return new THREE.Matrix4().compose(p.addScaledVector(n, -0.004 * s), turn(), new THREE.Vector3(s, s, s)); });
   // Pine needles pressed into the walls, nearly flat against them.
   strew(kit.needle, kit.needleMat.clone(), 900, (p, n) => {
     const side = new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).cross(n).normalize(), L = 0.5 + rand() * 1.1;

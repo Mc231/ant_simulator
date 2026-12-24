@@ -72,8 +72,9 @@ def spun(p, u, a):
 
 def paper(p, u, a):
     base = mix((.270, .195, .108), (.335, .252, .150), .5 + .5 * math.sin(p.y * 3 + a * 2))
-    spot = math.exp(-(math.hypot(p.x * 1.0, p.z - 1.02) / .40) ** 4) * (p.y < -2.2)
-    return mix(base, (.020, .012, .008), spot * 2.2)
+    spot = math.exp(-(math.hypot(p.x * 1.0, p.z - 1.02) / .40) ** 4) 
+    end = max(0, min(1, (-2.18 + .10 * math.sin(a * 3 + 1) - p.y) / .30))                        # seen from the side as well, not only from behind
+    return mix(base, (.020, .012, .008), end * 1.1)
 
 
 v, f, c = loft(oval(5.5, 1.0, .07, 13), paper, 34, 24, spun)
