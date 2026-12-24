@@ -2,7 +2,7 @@ import { Brood } from '../sim/brood';
 import { Caretakers } from '../sim/caretakers';
 import { besides, Companion, LOST } from '../sim/companion';
 import { cellOf, DT, HALF, LAYOUT, type FoodKind, type Layout, type SourceDef } from '../sim/config';
-import { Digging } from '../sim/dig';
+import { Digging, HEAP } from '../sim/dig';
 import { Energy, HUNGRY, type Effort } from '../sim/energy';
 import { HomeField } from '../sim/flow';
 import { Food, Mandibles, type Prompt } from '../sim/food';
@@ -22,6 +22,7 @@ import { Ticks, type Tick } from '../sim/tick';
 import { Trail } from '../sim/trail';
 import { dot, len, norm, sub, UP, vec, type Vec3 } from '../sim/vec';
 import { Dialogue } from './dialogue';
+import { LINES, type Speaker } from './lines';
 import { BARK, barkBody, BESIDE_BARK, nettleAt, peopleOf, type Person } from './people';
 import type { QuestId } from './quest-data';
 import { Quests } from './quests';
@@ -67,6 +68,8 @@ export type GameEvent = 'bite' | 'pickup' | 'drop' | 'deliver' | 'nestmate-deliv
   | 'dig' | 'dump' | 'help' | 'grown'
   /** Nettle: is free, is told to wait or to come, bites something, falls and goes home, is back. */
   | 'freed' | 'waits' | 'comes' | 'nettle-bite' | 'nettle-down' | 'nettle-back';
+/** An event as something to be heard: where it happened, if that is not simply at the player's, and who speaks. */
+export interface Heard { id: GameEvent; at?: Vec3; who?: Speaker }
 /** Short answers to a key press that could not do anything. */
 export type Notice = 'empty' | 'full' | 'loaded' | 'no-acid' | 'no-soil' | 'near' | 'nobody' | 'enough' | null;
 
@@ -143,6 +146,8 @@ export class Session {
   /** Ticks until help can be called again. */
   callWait = 0;
   events: GameEvent[] = [];
+  /** The same events with their places. Loads dumped by helpers stand only here. */
+  heard: Heard[] = [];
   private readonly layer = new ScentLayer(0.6);
   private readonly soil: (x: number, z: number) => number;
   private readonly clear: Clear;
@@ -270,7 +275,7 @@ export class Session {
 
   tick(wish: PlayerInput): void {
     const { quests, dialogue } = this, before = quests.changes;
-    this.events = []; quests.news = []; dialogue.said = [];
+    this.events = []; this.heard = []; quests.news = []; dialogue.said = [];
     if (this.ended) return;
     this.ticks++;
     if (this.battle === 'coming') this.battle = 'on';
@@ -310,13 +315,16 @@ export class Session {
     if (!input.scent) this.layer.stop();
     else if (Math.abs(p.x) <= HALF && Math.abs(p.z) <= HALF) { const at = this.inside ? p : this.trail.step(p); if (this.layer.lay(this.scent, at.x, at.z)) this.playerDeposits++; }
     this.colony.enemies = this.enemy.all; this.colony.others = this.nettle.out ? [this.nettle.who.position] : [];
+    const { dumped } = this.digging;
     this.colony.step();
+    for (let n = this.digging.dumped - dumped; n > 0; n--) this.heard.push({ id: 'dump', at: vec(HEAP.x, this.digging.level(HEAP), HEAP.z) });
     // Only now: helpers kill too.
-    for (let n = this.enemy.count(); n > 0; n--) this.events.push('tick-dead');
-    for (const k of this.colony.delivered) { this.store.add(k); this.events.push('nestmate-deliver'); }
+    this.enemy.count();
+    for (const t of this.enemy.died) this.tell('tick-dead', t.position);
+    for (const k of this.colony.delivered) { this.store.add(k); this.tell('nestmate-deliver', this.nest?.at('S') ?? this.home); }
     if (this.digging.grew) this.grown();
     this.brood.step(this.ants, () => this.colony.birth());
-    for (const { kind } of this.brood.events) if (kind !== 'hatched') this.events.push(kind);
+    for (const { kind } of this.brood.events) if (kind !== 'hatched') this.tell(kind);
     this.caretakers.step(p);
     this.scent.step();
     this.fate();
@@ -327,10 +335,13 @@ export class Session {
     this.longestGap = Math.max(this.longestGap, this.gap);
   }
 
+  /** @param at where it is heard, if not simply at the player's */
+  private tell(id: GameEvent, at?: Vec3, who?: Speaker): void { this.events.push(id); this.heard.push({ id, at, who }); }
+
   /** Free eggs laid at once, as the reward of a quest. Belongs inside a tick, or its events are lost. @returns how many had room */
   layFree(count: number): number {
     const laid = this.brood.layFree(count, this.ants);
-    for (let i = 0; i < laid; i++) this.events.push('laid');
+    for (let i = 0; i < laid; i++) this.tell('laid');
     return laid;
   }
 
@@ -367,8 +378,8 @@ export class Session {
     if (this.enemy.guard?.state === 'dead') quests.killGuard();
     const top = body.stem ? this.blades.indexOf(body.stem) : -1;
     if (top >= 0 && !this.dying && closest(body.stem!, body.position).s > TOP * body.stem!.length && quests.climb(top)) dialogue.call('s2.top');
-    for (const n of quests.news) if (n.state === 'open') this.events.push('quest-new'); else if (n.state === 'done') this.events.push('quest-done');
-    if (dialogue.said.length) this.events.push('talk');
+    for (const n of quests.news) if (n.state === 'open') this.tell('quest-new'); else if (n.state === 'done') this.tell('quest-done');
+    if (dialogue.said.length) this.tell('talk', undefined, LINES[dialogue.said[dialogue.said.length - 1]].who);
   }
 
   /** The player is hurt by an enemy, which also ends a talk. */
@@ -380,7 +391,7 @@ export class Session {
     if (!this.digging.wall) { this.say('no-soil'); return; }
     if (!this.colony.dig()) { this.say(this.colony.diggers ? 'enough' : 'nobody'); return; }
     this.callWait = CALL;
-    this.events.push('help');
+    this.tell('help');
   }
 
   /** Room D is larger: what lay on its old floor falls on to the new one. */
@@ -388,7 +399,7 @@ export class Session {
     const moved = (p: Vec3) => this.nest!.inRoom('D', p);
     this.food.settle(moved);
     this.digging.settle(moved);
-    this.events.push('grown');
+    this.tell('grown', this.nest!.at('D'));
   }
 
   /** Calls nestmates for help. */
@@ -397,7 +408,7 @@ export class Session {
     if (!input.alarm || this.callWait > 0 || this.inside) return;
     this.callWait = CALL;
     this.colony.alarm(this.body.position);
-    this.events.push('alarm');
+    this.tell('alarm');
   }
 
   /** Bite and acid of the player. @param pressed the acid key went down in this tick */
@@ -407,21 +418,21 @@ export class Session {
     if (!input.bite) this.fought = false;
     else if (target || combat.biting) this.fought = true;
     combat.stepBite(input.bite && !loaded, all, this.head, this.heading, this.clear);
-    if (combat.struck) this.events.push(combat.struck === 'soft' ? 'strike' : 'clank');
-    if (combat.stepAcid(pressed, this.inside, all, this.head, norm(input.aim ?? this.heading), this.clear)) this.events.push('spray');
+    if (combat.struck) this.tell(combat.struck === 'soft' ? 'strike' : 'clank');
+    if (combat.stepAcid(pressed, this.inside, all, this.head, norm(input.aim ?? this.heading), this.clear)) this.tell('spray');
     else if (pressed && !combat.sprays) this.say('no-acid');
   }
 
   /** Nettle: lost, on her way home, or beside the player (§5 S1, §6). */
   private escort(input: PlayerInput): void {
     const { nettle, body, quests, dialogue } = this, p = body.position, was = nettle.errand;
-    if (input.wait && nettle.tell()) this.events.push(nettle.waiting ? 'waits' : 'comes');
-    if (nettle.errand === 'stuck' && quests.s1Step === 'freed') { nettle.enter('limping'); this.events.push('freed'); }
+    if (input.wait && nettle.tell()) this.tell(nettle.waiting ? 'waits' : 'comes', nettle.who.position, 'nettle');
+    if (nettle.errand === 'stuck' && quests.s1Step === 'freed') { nettle.enter('limping'); this.tell('freed', nettle.who.position, 'nettle'); }
     const grounded = !body.stem && !body.falling && (this.inside || p.y - this.soil(p.x, p.z) < CLIMBED);
     nettle.step({ position: p, up: body.up ?? UP, inside: this.inside, alive: !this.dying, grounded, eye: input.eye ?? this.head, aim: norm(input.aim ?? this.heading) }, this.enemy.all);
-    if (nettle.struck === 0) this.events.push('nettle-bite');
-    if (nettle.fell) { dialogue.call('nettle.down'); this.events.push('nettle-down'); }
-    if (was === 'down' && nettle.errand === 'with') this.events.push('nettle-back');
+    if (nettle.struck === 0) this.tell('nettle-bite', nettle.who.position, 'nettle');
+    if (nettle.fell) { dialogue.call('nettle.down'); this.tell('nettle-down', nettle.who.position, 'nettle'); }
+    if (was === 'down' && nettle.errand === 'with') this.tell('nettle-back', nettle.who.position, 'nettle');
     const { x, z } = nettle.who.position, far = len(sub(nettle.who.position, p));
     if (nettle.errand === 'limping' && Math.hypot(x, z) <= IS_HOME) nettle.enter('home');
     if (nettle.errand === 'home') quests.bring('home');
@@ -435,8 +446,8 @@ export class Session {
     this.enemy.step({ position: b.position, heading: this.heading, up: b.up ?? UP, stem, onGround: !stem && !b.falling && !this.inside, inside: this.inside, alive: !this.dying, landed, sprinting: this.sprinting }, [...this.colony.ants, helper]);
     this.nettle.health = helper.health;
     const rides = this.enemy.attached !== null;
-    if (rides && !ridden) { this.events.push('attached'); this.sprinting = 0; }
-    if (!rides && ridden && !this.dying) this.events.push('shaken');
+    if (rides && !ridden) { this.tell('attached'); this.sprinting = 0; }
+    if (!rides && ridden && !this.dying) this.tell('shaken');
     if (rides) this.wound(RIDE_DAMAGE * DT);
   }
 
@@ -449,7 +460,7 @@ export class Session {
     this.mandibles.step(this.food, p, { bite: input.bite, drop: input.drop, moving }, this.digs ? this.digging : null);
     const has = this.mandibles.carrying;
     const { did } = this.mandibles;
-    if (did && did !== 'refused') this.events.push(did);
+    if (did && did !== 'refused') this.tell(did, did === 'dig' || did === 'dump' ? this.head : undefined);
     if (this.noticeLeft > 0 && --this.noticeLeft === 0) this.notice = null;
     if (did === 'refused') this.say('no-soil');
     if (did === 'drop' && had === 'soil' && !this.inside) this.say('near');
@@ -457,7 +468,7 @@ export class Session {
     if (has) { this.deliver(has); return; }
     if (!pressed || !free || this.mandibles.prompt) return;
     if (this.energy.value > HUNGRY) this.say('full');
-    else if (this.store.take()) { this.energy.eat(); this.events.push('eat'); } else this.say('empty');
+    else if (this.store.take()) { this.energy.eat(); this.tell('eat'); } else this.say('empty');
   }
 
   private deliver(k: FoodKind): void {
@@ -465,7 +476,7 @@ export class Session {
     this.store.add(k);
     this.playerDeliveries++;
     this.firstPlayerDeliveryS ??= this.seconds;
-    this.events.push('deliver');
+    this.tell('deliver');
   }
 
   private say(n: Notice): void { this.notice = n; this.noticeLeft = NOTICE; }
@@ -484,15 +495,15 @@ export class Session {
       this.notice = null;
       this.dialogue.close();
       this.body.release?.();
-      this.events.push('die');
+      this.tell('die');
       return;
     }
     if (++this.dying <= DYING) return;
     this.dying = 0;
     if (!this.colony.giveUp()) {
       // The last hope of the colony hatches early.
-      if (this.brood.hatchOldest()) this.events.push('born');
-      else { this.ended = true; this.events.push('ended'); return; }
+      if (this.brood.hatchOldest()) this.tell('born');
+      else { this.ended = true; this.tell('ended'); return; }
     }
     this.energy = new Energy();
     this.health = new Health();
@@ -502,7 +513,7 @@ export class Session {
     this.body.place(this.home);
     this.inside = isInside(this.depth);
     this.dialogue.mourn();
-    this.events.push('takeover');
+    this.tell('takeover');
   }
 
   /** Short fingerprint of everything that matters, for replay checks. */

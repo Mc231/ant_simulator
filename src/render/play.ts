@@ -16,6 +16,7 @@ import { add, len, lerp, norm, scale, sub, vec, type Vec3 } from '../sim/vec';
 import { Shell } from '../ui/shell';
 import { FLASH } from '../ui/texts';
 import { createAnt } from './ant';
+import { createHearing } from './hearing';
 import { carried } from './sets';
 import { createLoose } from './loose';
 import { createMinimap } from './minimap';
@@ -67,7 +68,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
 
   const now = (): Frame => ({ position: walk.position, up: walk.up, heading: walk.heading, going: walk.going, speed: walk.speed, grip: walk.grip });
   let last = now(), next = last;
-  const gait = new Gait(ant.home, next, (at, f) => (walk.stem ? walk.foothold(walk.stem, at) : ground.plant(at, f))), loose = createLoose(() => run);
+  const gait = new Gait(ant.home, next, (at, f) => (walk.stem ? { at: walk.foothold(walk.stem, at), ground: 'grass' } : ground.plant(at, f))), loose = createLoose(() => run);
   const pieces = { fruit: carried('fruit'), seed: carried('seed'), meat: carried('meat'), soil: carried('soil') };
   /** A loaded colony may begin with something in the mandibles. */
   const holds = () => { ant.hold(run.mandibles.carrying ? pieces[run.mandibles.carrying] : null); };
@@ -91,9 +92,11 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     // Twice, so that nobody is drawn on the way from where they were.
     for (let i = 0; i < 2; i++) { sisters.tick(); people.tick(); }
     hint = hinted(); nose = 0;
+    hearing.begin();
     return run;
   };
   const shell = new Shell({ settings: save, controls, book, reading, run, begin }), { hud } = shell;
+  const hearing = createHearing({ run: () => run, shell, view, up: () => walk.up, soil: ground.terrain, scent: () => nose, touched: gait.touched });
   const map = createMinimap(() => run, world.nest, hud.root);
   const lost = stage.renderer.onDeviceLost.bind(stage.renderer);
   stage.renderer.onDeviceLost = (info) => { lost(info); shell.graphicsLost(); };
@@ -134,6 +137,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
       shell.tick();
       hint.update(1 / 30, run.enemy.all.some((t) => t.open && len(sub(t.position, walk.position)) <= 6), run.enemy.killed > 0);
       nose += ((i.smell ? 1 : 0) - nose) * 0.3;
+      hearing.step();
     }
     if (frames % 6 === 0) {
       world.showFood(run.food.sources);
@@ -147,6 +151,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     const a = clock.alpha, mix = (p: Vec3, q: Vec3) => norm(lerp(p, q, a));
     const frame: Frame = { position: lerp(last.position, next.position, a), up: mix(last.up, next.up), heading: mix(last.heading, next.heading), going: next.going, speed: run.dying ? 0 : next.speed, grip: next.grip };
     gait.update(dt, frame, walk.falling);
+    hearing.frame(dt);
     ant.drive({ time: lived, frame, feet: gait.feet, feel: feelTarget(add(frame.position, frame.up, 0), run.food.sources), bite: run.mandibles.progress > 0 || run.combat.biting });
     spray.draw(dt);
     hud.draw(dt, lived, run.enemy.attached !== null || run.dying > 0, first, still);
@@ -176,7 +181,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     stage.camera.lookAt(from.target.x, from.target.y, from.target.z);
     if (Math.abs(stage.camera.fov - from.fov) > 0.01) { stage.camera.fov = from.fov; stage.camera.updateProjectionMatrix(); }
     stage.render(subject.copy((title ? from.target : frame.position) as THREE.Vector3), first && !title);
-    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__ant = { stage, get run() { return run; }, walk, view, gait, world, ground, people, shell, go: (x: number, z: number, y?: number) => { walk.place(vec(x, (y ?? ground.terrain(x, z)) + STANCE, z), walk.heading); last = next = now(); world.update(x, z, true); } };
+    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__ant = { stage, get run() { return run; }, walk, view, gait, world, ground, people, shell, hearing, go: (x: number, z: number, y?: number) => { walk.place(vec(x, (y ?? ground.terrain(x, z)) + STANCE, z), walk.heading); last = next = now(); world.update(x, z, true); } };
     document.documentElement.dataset.frames = String(++frames);
     if (frames === 4) { warmed(); people.warmed(); chapter.warmed(); shell.ready(); done(); }
   });

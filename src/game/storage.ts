@@ -2,7 +2,7 @@
 export type Reason = 'dusk' | 'exhaustion' | null;
 
 export type Quality = 'low' | 'medium' | 'high';
-export interface Settings { quality: Quality; sensitivity: number; invertY: boolean; volume: number; reducedMotion: boolean; autoCamera: boolean }
+export interface Settings { quality: Quality; sensitivity: number; invertY: boolean; volume: number; music: number; muted: boolean; reducedMotion: boolean; autoCamera: boolean }
 
 export interface RunRecord {
   result: 'won' | 'lost' | 'abandoned' | 'ended'; reason: Reason;
@@ -56,7 +56,7 @@ export class Save {
     const raw = this.read('ant.settings'), v = isObject(raw) ? raw : {};
     return {
       quality: oneOf(v.quality, ['low', 'medium', 'high'] as const, 'high'), sensitivity: inRange(v.sensitivity, 0.2, 3, 1),
-      invertY: flag(v.invertY, false), volume: inRange(v.volume, 0, 100, 70), reducedMotion: flag(v.reducedMotion, this.prefersReducedMotion),
+      invertY: flag(v.invertY, false), volume: inRange(v.volume, 0, 100, 70), music: inRange(v.music, 0, 100, 60), muted: flag(v.muted, false), reducedMotion: flag(v.reducedMotion, this.prefersReducedMotion),
       autoCamera: flag(v.autoCamera, true),
     };
   }

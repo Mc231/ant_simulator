@@ -13,6 +13,7 @@ interface Hook {
   walk: { place(p: object, heading: object): void };
   view: { auto: boolean; pitch: number; forward: object };
   shell: { state: string };
+  hearing: { engine: { state: string; time: number; mixer: { ctx: AudioContext; last: AudioNode; alive: { effects: number; beds: number }; play(cue: object): void } | null } };
   go(x: number, z: number): void;
 }
 declare global { interface Window { __ant: Hook } }

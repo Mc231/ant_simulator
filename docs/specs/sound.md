@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Status | Approved in advance by the owner. Reviewed three times; the answers to round 3 are not reviewed again |
-| Workflow phase | spec-approved (see ~/.claude/skills/feature) |
+| Workflow phase | implementation: steps 1 and 2 of §8 are built, see §10; music, moods, sliders and `M` are open (see ~/.claude/skills/feature) |
 | Platform | Desktop Chrome; the parts are chosen so that phones can follow |
 | Roadmap | F-10, built after F-06 and before the spider (F-07) |
 | Builds on | [colony.md](colony.md), [chapter-1.md](chapter-1.md); replaces the line "Sound" in §7 of [mvp-forager.md](mvp-forager.md) and its criterion A18 |
@@ -44,7 +44,7 @@ Between outside and nest both cross over with depth: `deep` = 0 at the entrance 
 
 | Id | When | Sound |
 |---|---|---|
-| `step` | Feet of the player touch down; those of one drawn frame together are one sound; at most 18 per second | Tiny tick, by ground: `soil` dull, `wood` (branch, stone, bark) hard, `grass` soft |
+| `step` | Feet of the player touch down; those of one drawn frame together are one sound; at most 21 per second | Tiny tick, by ground: `soil` dull, `wood` (branch, stone, bark) hard, `grass` soft |
 | `bite`, `pickup`, `drop`, `eat` | events of the session | Crunch; light tap; soft thud; three small crunches |
 | `deliver`, `nestmate-deliver` | events | Warm two-note signal; the same at a quarter of the level, at most one per 2 s |
 | `spray`, `strike`, `clank` | events | Hiss; wet crack; hard click |
@@ -55,7 +55,18 @@ Between outside and nest both cross over with depth: `deep` = 0 at the entrance 
 | `tick-near` | An unattached living tick within 6 of the player | Slow leg scrape from its direction |
 | `ant-near` | Up to 4 nearest nestmates within 4 | Very soft steps from their direction |
 | `born`, `quest-new`, `quest-done`, `talk` | events of chapter 1 | Small rising chirp; two notes; four notes; soft antenna taps per line, a different pitch for each character |
-| `soil` | a load is dug or dumped | Crumbling |
+| `soil` | a load is dug or dumped (`dig`, `dump`, also by helpers); lower when room D has grown (`grown`) | Crumbling |
+
+Events that came with digging and Nettle use the sounds above:
+
+| Event | Sound |
+|---|---|
+| `help` (call for diggers in the nest) | `alarm` at half level: the same key and the same call, but no danger |
+| `waits`, `comes`, `nettle-back` | `talk` with Nettle's pitch from her place; lower for waiting, higher for coming |
+| `nettle-bite` | `strike` at 0.6 from her place |
+| `nettle-down` | `shaken` at 0.6 from her place |
+| **Silent:** `laid` | Eggs are laid out of sight; the birth is heard |
+| **Silent:** `freed` | Comes with the last line of the talk, which was just heard |
 
 - A sound that comes from a place is panned by its direction in the view and gets quieter with distance `d`: level 1 / (1 + (d / 2)²).
 - Pitch and level of `step`, `bite`, `strike`, `clank` vary by ±12% and ±20%, so that repetitions do not sound like a machine.
@@ -67,7 +78,7 @@ Between outside and nest both cross over with depth: `deep` = 0 at the entrance 
 
   Replacing: the old voice fades in 20 ms, then the new one starts in its place; the pair counts as one voice. A voice that is already being replaced cannot be replaced again, and is not looked at in the search; if nothing is left to replace, the newcomer is left out. "Quietest" is by `level`; ties: the older.
 - **`tick-near`:** state `waiting`, `dropping`, `crawling`, `climbing` or `flipped` (every living tick that is not attached); repeats every 1.2 s while within 6; at most the 2 nearest; ends in 0.2 s when the tick dies, attaches or is beyond 6.5.
-- **`ant-near`:** nestmates that are seen (not `idle`, `resting`, `dead`, `unborn`) and moved in this step; only when player and nestmate are both above ground; the 4 nearest within 4 (ties: lower index); each every 0.18 s; height is that of the ground below them.
+- **`ant-near`:** Nettle counts like a nestmate, moved by her own speed, and is not heard while she is away or in the nest. Nestmates that are seen (not `idle`, `resting`, `dead`, `unborn`) and moved in this step; only when player and nestmate are both above ground; the 4 nearest within 4 (ties: lower index); each every 0.18 s; height is that of the ground below them.
 - **`step`** comes from the drawn legs, see §6.
 
 ### 4.3 Music
@@ -129,7 +140,7 @@ Between outside and nest both cross over with depth: `deep` = 0 at the entrance 
 - **Events with a place:** `session.events` stays a list of words, since the shell and tests use it. Beside it comes `session.heard: { id: GameEvent, at?: Vec3, who?: string }[]`, filled in the same places: `tick-dead` with the tick's position, `nestmate-deliver` with the store's (so it is heard in and near the store only), `soil` with the place of the load, `talk` with the character. Without `at`, as for the player's own `deliver`, it sounds in the middle at full level.
 - **Signals of chapter 1:** `quest-new` when a quest changes from `closed` to `open`, `quest-done` when it becomes `done`; both at most once per step. `talk` when a line appears, call-outs too. `born` at every birth, at most one per second. `soil` when the player gets a load, and at every dumping by player or helper.
 - **Steps of the player:** `Gait.update` runs once per drawn frame and moves the feet; there `touched: { leg, at, ground }[]` is filled anew in each call with the feet that ended their swing in it. After a fall, a takeover, or being placed elsewhere no foot counts as touched in that call. `Plant` returns `{ at, ground }`; `ground` is `grass` on a blade, `wood` when the hit of `World.ray` has `solid: true` (new, optional), else `soil`.
-  All touches of one call make one `step`, with the ground that most of them have (ties: the first). Limit, with remainder: in every call `wait = max(wait − dt, −1/18)`; it sounds when `wait ≤ 0`, then `wait += 1/18`. Three feet land together every 72 ms when walking, so every landing is heard at an even pace. `cues.feet` has a random row of its own, so the number of frames changes no other cue. A group of feet that `Gait` skips because a frame was too long does not count as touched.
+  All touches of one call make one `step`, with the ground that most of them have (ties: the first). Limit, with remainder: in every call `wait = max(wait − dt, −1/21)`; it sounds when `wait ≤ 0`, then `wait += 1/21`. Three feet land together every 72 ms when walking, so every landing is heard at an even pace. `cues.feet` has a random row of its own, so the number of frames changes no other cue. A group of feet that `Gait` skips because a frame was too long does not count as touched.
 - **Two clocks:** effects, beds and moods follow the simulation step. Music follows the clock of the sound system, given in as a plain number `t`, because it goes on while a page is open. Every 0.1 s and at most 0.3 s ahead the engine asks for the tones up to `t`. While suspended this clock stands still, so nothing is made up for; after a gap of more than 1 s the music goes on from the present tone. A change to `danger` drops tones that were asked for but have not begun.
 - Noise buffers are made once (2 s, mono) and shared. No `AudioWorklet`.
 - Last in the chain is a limiter, then a hard bound; the peak of the output never exceeds −1 dBFS.
@@ -159,6 +170,24 @@ Coverage at least 90% per file in `src/game`. New E2E tests run twice. How it *s
 
 1. Generated instead of recorded sounds: no licences, no download, small on phones. If the owner finds them artificial, single recipes can be replaced by CC0 recordings without touching the rules.
 2. Sound comes before the spider (owner approved, 2026-12-23).
+
+## 10. As built (steps 1 and 2)
+
+| What | Differs from the text above | Why |
+|---|---|---|
+| Limit of `step` | 21 per second instead of 18 | A run at speed 9 lands 20.5 times a second. With 18, S6 (every landing is heard, at an even pace) cannot hold |
+| Snapshot | `heard` instead of `events`; of the view only its right side | `heard` holds every event already; only the right side is needed for the direction |
+| `heard` | Loads dumped by helpers stand only there, not in `events` | Helpers had no event so far, and the HUD and quests that read `events` need none |
+| `cues.feet` | Returns one cue or null, not a list | There is never more than one |
+| `Cues.over` | Keys of the sounds that end after a step | The spec names no way back for "ends in 0.2 s" |
+| Scene | Also gives `signals`, the gain for `die`, `takeover` and `ended`, and the levels of the beds with `deep` | One result for all that the engine follows in a frame |
+| Between `ended` and the last fade | The 3 s keep the gains of *dying* | Else everything would swell up once more at the end |
+| First menu with a saved colony | Sounds like "no colony yet": forest at 0.3 | The picture shows the forest over the nest, not the ant in it |
+| Outside | Effects go through a low-pass at 6.5 kHz | Nothing is to be sharp (§3); in the nest it falls to 2.5 kHz as written |
+| Files | `src/audio/mixer.ts` (everything between cues and loudspeaker, can be rendered offline), `kit.ts` (noise, tones), `beds.ts`; `src/render/hearing.ts` joins the parts instead of `play.ts` | `engine.ts` keeps only the life of the sound system; `play.ts` does not grow |
+| Voices | Go by time: a sound says how long it lasts | No calls back from the browser, and it can be tested without one |
+
+**For part 2:** the music plays into `Mixer.music`, whose level already follows the scene and the setting `music`. `Engine.time` is its clock. `Engine.onChange` tells of a new `state`, for "Sound is not available". `Shell.change({ muted })` is heard at the next frame. Moods go into `Cues`; the snapshot has all they need. The counts of S10 are in `Mixer.alive`.
 
 ## Review log
 

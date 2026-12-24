@@ -3,7 +3,11 @@ import { fromAxis, wayOut, type Capsule } from './queen';
 import { closest, grabbable, outward, reachOf, spotAt, type Stem } from './stems';
 import { add, angleTo, carry, dot, flatten, len, lerp, norm, rotate, scale, sub, towards, UP, vec, type Vec3 } from './vec';
 
-export interface Hit { point: Vec3; normal: Vec3; distance: number }
+export interface Hit {
+  point: Vec3; normal: Vec3; distance: number;
+  /** A stone, a branch or bark, and not the soil. */
+  solid?: boolean;
+}
 /** Climbable surfaces only. */
 export interface World {
   ray(origin: Vec3, direction: Vec3, max: number): Hit | null;

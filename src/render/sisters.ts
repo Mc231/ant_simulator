@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Gait, LEGS, type Frame } from '../sim/gait';
+import { Gait, LEGS, type Frame, type Plant } from '../sim/gait';
 import { STANCE } from '../sim/locomotion';
 import type { Nestmate } from '../sim/nestmates';
 import { add, cross, lerp, norm, scale, vec, type Vec3 } from '../sim/vec';
@@ -50,7 +50,7 @@ export async function createSisters(ground: Surface, all: () => readonly Nestmat
 
   const hidden = (a: Nestmate) => a.state === 'idle' || a.state === 'resting' || a.state === 'unborn' || (a.state === 'dead' && !(a.body && a.time < 600));
   const place = (x: number, z: number): Vec3 => vec(x, soft(x, z) + STANCE, z);
-  const plant = (p: Vec3): Vec3 => vec(p.x, soft(p.x, p.z) + 0.004, p.z);
+  const plant: Plant = (p) => ({ at: vec(p.x, soft(p.x, p.z) + 0.004, p.z), ground: 'soil' });
   const slope = (x: number, z: number): Vec3 => norm(vec(soft(x - 0.3, z) - soft(x + 0.3, z), 0.6, soft(x, z - 0.3) - soft(x, z + 0.3)));
   const facing = (h: number, up: Vec3): Vec3 => { const x = Math.cos(h), z = Math.sin(h); return norm(vec(x, -(x * up.x + z * up.z) / up.y, z)); };
   const walkers: Walker[] = all().map((a) => {

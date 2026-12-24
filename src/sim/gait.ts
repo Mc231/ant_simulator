@@ -12,8 +12,13 @@ export interface Frame {
   /** Half the width of a narrow thing the feet must hold on to. */
   grip?: number;
 }
+/** What a foot stands on. */
+export type Footing = 'soil' | 'wood' | 'grass';
+export interface Stand { at: Vec3; ground: Footing }
 /** Finds the surface for a foot that wants to stand at `at`. */
-export type Plant = (at: Vec3, frame: Frame) => Vec3;
+export type Plant = (at: Vec3, frame: Frame) => Stand;
+/** A foot that has just come down. */
+export interface Touch extends Stand { leg: Leg }
 
 /** How far the body travels while one tripod is in the air. */
 export const stride = (speed: number): number => 0.26 + 0.02 * speed;
@@ -31,6 +36,8 @@ export class Gait {
   phase = 0;
   readonly feet: Record<Leg, Vec3>;
   readonly lifted: Record<Leg, boolean>;
+  /** The feet that ended their swing in the last `update`; the same list is filled anew each time. */
+  readonly touched: Touch[] = [];
   private readonly from: Record<Leg, Vec3>;
   /** Progress of an extra step, 0 when there is none. */
   private readonly hop: Record<Leg, number>;
@@ -43,7 +50,7 @@ export class Gait {
   constructor(private readonly home: Record<Leg, Vec3>, frame: Frame, private readonly plant: Plant) {
     const all = <T>(f: (l: Leg) => T) => Object.fromEntries(LEGS.map((l) => [l, f(l)])) as Record<Leg, T>;
     this.last = frame;
-    this.feet = all((l) => plant(this.rest(l, frame), frame));
+    this.feet = all((l) => plant(this.rest(l, frame), frame).at);
     this.from = all((l) => this.feet[l]);
     this.lifted = all(() => false);
     this.hop = all(() => 0);
@@ -55,9 +62,10 @@ export class Gait {
   }
 
   update(dt: number, f: Frame, falling = false): void {
+    this.touched.length = 0;
     if (falling || LEGS.some((l) => len(sub(this.feet[l], f.position)) > LOST)) {
       // In the air, or put somewhere else: the legs hang where they would stand.
-      for (const l of LEGS) { this.feet[l] = this.from[l] = falling ? this.rest(l, f) : this.plant(this.rest(l, f), f); this.lifted[l] = falling; this.hop[l] = 0; }
+      for (const l of LEGS) { this.feet[l] = this.from[l] = falling ? this.rest(l, f) : this.plant(this.rest(l, f), f).at; this.lifted[l] = falling; this.hop[l] = 0; }
       this.last = f; this.phase = 0; this.resting = true;
       return;
     }
@@ -87,7 +95,7 @@ export class Gait {
       this.take(now % 2);
     }
     const t = (this.phase * 2) % 1, group = Math.floor(this.phase * 2);
-    for (const l of LEGS) if (TRIPOD[l] === group) this.feet[l] = add(lerp(this.from[l], this.target(l, f), ease(t)), f.up, LIFT * Math.sin(Math.PI * t));
+    for (const l of LEGS) if (TRIPOD[l] === group) this.feet[l] = add(lerp(this.from[l], this.target(l, f).at, ease(t)), f.up, LIFT * Math.sin(Math.PI * t));
   }
 
   /** Extra steps for standing feet that sharp turns and corners have pulled out of place. */
@@ -100,16 +108,17 @@ export class Gait {
       }
       this.hop[l] = Math.min(1, this.hop[l] + dt / HOP_SECONDS);
       const t = this.hop[l], to = this.target(l, f);
-      this.feet[l] = t < 1 ? add(lerp(this.from[l], to, ease(t)), f.up, LIFT * 0.7 * Math.sin(Math.PI * t)) : to;
-      if (t === 1) { this.hop[l] = 0; this.lifted[l] = false; }
+      if (t < 1) this.feet[l] = add(lerp(this.from[l], to.at, ease(t)), f.up, LIFT * 0.7 * Math.sin(Math.PI * t));
+      else { this.hop[l] = 0; this.down(l, to); }
     }
   }
 
   /** Where a foot in the air will come down: half a stride ahead of its resting place. */
-  private target(l: Leg, f: Frame): Vec3 { return this.plant(this.rest(l, f, f.speed > 0.05 ? stride(f.speed) / 2 : 0), f); }
+  private target(l: Leg, f: Frame): Stand { return this.plant(this.rest(l, f, f.speed > 0.05 ? stride(f.speed) / 2 : 0), f); }
 
   private take(group: number): void { for (const l of LEGS) if (TRIPOD[l] === group) { this.from[l] = this.feet[l]; this.lifted[l] = true; this.hop[l] = 0; } }
-  private land(group: number, f: Frame): void { for (const l of LEGS) if (TRIPOD[l] === group) { this.feet[l] = this.target(l, f); this.lifted[l] = false; } }
+  private land(group: number, f: Frame): void { for (const l of LEGS) if (TRIPOD[l] === group) this.down(l, this.target(l, f)); }
+  private down(leg: Leg, { at, ground }: Stand): void { this.feet[leg] = at; this.lifted[leg] = false; this.touched.push({ leg, at, ground }); }
 }
 
 /** Sideways and vertical swing of an antenna, each about -1 to 1. Two unrelated rhythms, so it never stops. */

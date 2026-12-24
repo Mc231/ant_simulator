@@ -43,7 +43,7 @@ export const floorBy = (root: THREE.Object3D, height: number, plant?: Plant) => 
     if (!plant) return vec(at.x, at.y, at.z);
     up.setFromMatrixColumn(root.matrixWorld, 1).normalize(); ahead.setFromMatrixColumn(root.matrixWorld, 2).normalize().negate();
     const p = new THREE.Vector3().setFromMatrixPosition(root.matrixWorld);
-    return plant(vec(at.x, at.y, at.z), { position: vec(p.x, p.y, p.z), up: vec(up.x, up.y, up.z), heading: vec(ahead.x, ahead.y, ahead.z), speed: 0 });
+    return plant(vec(at.x, at.y, at.z), { position: vec(p.x, p.y, p.z), up: vec(up.x, up.y, up.z), heading: vec(ahead.x, ahead.y, ahead.z), speed: 0 }).at;
   };
 };
 

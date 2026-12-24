@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { MeshBVH } from 'three-mesh-bvh';
-import type { Frame } from '../sim/gait';
+import type { Frame, Plant } from '../sim/gait';
 import { airWorld } from '../sim/airworld';
 import { NEST_RADIUS } from '../sim/config';
 import type { World } from '../sim/locomotion';
@@ -10,8 +10,8 @@ import type { Surface } from './ground';
 import { simplified } from './scenery';
 
 export interface ClimbWorld extends World {
-  /** Where a foot stands that wants to be at `at`. */
-  plant(at: Vec3, frame: Frame): Vec3;
+  /** Where a foot stands that wants to be at `at`, and on what. */
+  plant: Plant;
 }
 
 const CELL = 0.22, SOLE = 0.004;
@@ -63,18 +63,18 @@ export function createClimbWorld(ground: Surface, solids: THREE.Mesh[], half: nu
     // The buried part of a stone or branch is out of reach.
     if (!h?.face || h.point.y < soft(h.point.x, h.point.z) - 0.03) return floor;
     const { x, y, z } = h.face.normal;
-    return { point: vec(h.point.x, h.point.y, h.point.z), normal: vec(x, y, z), distance: h.distance };
+    return { point: vec(h.point.x, h.point.y, h.point.z), normal: vec(x, y, z), distance: h.distance, solid: true };
   };
   const exact = (p: Vec3, normal: Vec3): Vec3 => {
     if (nest && Math.hypot(p.x, p.z) < 18 && nest.distance(p) < 0.15) return add(p, normal, SOLE);
     const y = ground.height(p.x, p.z) + cover(p.x, p.z);
     return normal.y > 0.4 && Math.abs(y - p.y) < 0.3 ? vec(p.x, y + SOLE, p.z) : add(p, normal, SOLE);
   };
-  const plant: ClimbWorld['plant'] = (want, f) => {
+  const plant: Plant = (want, f: Frame) => {
     // First whatever lies between the body and the foot, such as a wall; then the surface below the foot.
     const from = add(f.position, f.up, 0.12), reach = sub(want, from), side = ray(from, norm(reach), len(reach) * 1.05);
     const hit = side ?? ray(add(want, f.up, 0.4), scale(f.up, -1), 0.4 + DROP);
-    return hit ? exact(hit.point, hit.normal) : want;
+    return { at: hit ? exact(hit.point, hit.normal) : want, ground: hit?.solid ? 'wood' : 'soil' };
   };
   return { ray, plant, terrain: soft, depth: air.depth, stems };
 }

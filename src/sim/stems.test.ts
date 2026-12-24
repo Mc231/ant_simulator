@@ -61,7 +61,7 @@ describe('climbing grass', () => {
     const l = make(), m = blade(); l.climb(); crawl(l, 30, UP);
     const homes = Object.fromEntries(LEGS.map((k) => [k, vec(k[1] === 'L' ? -0.45 : 0.45, -STANCE, k[0] === 'F' ? 0.35 : k[0] === 'M' ? 0 : -0.4)])) as Record<Leg, Vec3>;
     const frame = () => ({ position: l.position, up: l.up, heading: l.heading, going: l.going, speed: l.speed, grip: l.grip });
-    const g = new Gait(homes, frame(), (p) => l.foothold(m, p));
+    const g = new Gait(homes, frame(), (p) => ({ at: l.foothold(m, p), ground: 'grass' }));
     for (let i = 0; i < 40; i++) { l.step(UP, 5); g.update(1 / 30, frame()); }
     for (let i = 0; i < 40; i++) { l.step(STILL, 5); g.update(1 / 30, frame()); }
     for (const k of LEGS) { const c = closest(m, g.feet[k]); expect(c.distance).toBeLessThan(spotAt(m, c.s).half + 0.03); expect(g.lifted[k]).toBe(false); }

@@ -6,7 +6,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 
 | Id | What | State | Spec |
 |---|---|---|---|
-| F-10 | Sound and music: steps, wind, nest, fights | being built: first effects and surroundings, then music and settings | [sound](specs/sound.md) |
+| F-10 | Sound and music: steps, wind, nest, fights | effects and surroundings are done; music, sliders and `M` are being built | [sound](specs/sound.md) |
 
 ## Next: chapter 1, "The Hungry Queen" (approved)
 
@@ -28,6 +28,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | F-04 First quests | New colony, follow the star down to Orsa, do "A Hungry Queen"; then Old Bark on the mound and his three tall blades. Hold F over a trail. Is it always clear where to go? [Pictures](pictures/f-04-quests.jpg) |
 | F-05 Digging | After "A Hungry Queen" talk to Tilly. Dig with E, press R for helpers, drop the soil outside. Hold F in the nest: does the line always show the way? [Pictures](pictures/f-05-digging.jpg) |
 | F-06 Nettle | After "A Hungry Queen" talk to Old Bark, find Nettle at the big stone, bring her home. She then follows and fights; `G` tells her to wait or come. Then "Meat for the Young" (20 ants): is it too long? [Pictures](pictures/f-06-nettle.jpg) |
+| F-10 Sound, first half | Play with sound on, or listen: [forest](sounds/f-10-forest.m4a), [nest](sounds/f-10-nest.m4a), [fight](sounds/f-10-fight.m4a). Nobody has listened yet. Does any sound annoy you? Are the steps too loud after some minutes? |
 | Vision | Read [vision](vision.md), correct what is wrong |
 
 ## Later (wanted, no approved spec yet)

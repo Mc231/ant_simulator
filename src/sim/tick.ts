@@ -241,6 +241,8 @@ export class Ticks {
   /** The one that crawls round a post, beyond the usual number; it does not come back. */
   readonly guard: Tick | null = null;
   private readonly places: Stem[];
+  /** Those that `count` has just found. */
+  died: readonly Tick[] = [];
   private readonly waits: number[] = [];
   private nextId = 0;
 
@@ -256,7 +258,7 @@ export class Ticks {
 
   /** Counts those that have died, once everybody who can kill one has had its turn, so that no save falls between a death and its count. @returns how many are new */
   count(): number {
-    const died = this.all.filter((t) => t.state === 'dead' && !this.counted.has(t.id));
+    const died = this.died = this.all.filter((t) => t.state === 'dead' && !this.counted.has(t.id));
     for (const t of died) { this.counted.add(t.id); this.killed++; if (t.helped) this.killedWithHelp++; if (t !== this.guard) this.waits.push(AGAIN); }
     return died.length;
   }

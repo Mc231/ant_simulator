@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { feelTarget, Gait, LEGS, stepRate, stride, sweep, TRIPOD, type Frame, type Leg } from './gait';
+import { feelTarget, Gait, LEGS, stepRate, stride, sweep, TRIPOD, type Footing, type Frame, type Leg, type Plant } from './gait';
 import { len, rotate, sub, vec, type Vec3 } from './vec';
 
 const HOME: Record<Leg, Vec3> = { FL: vec(-0.2, -0.155, 0.27), FR: vec(0.2, -0.155, 0.27), ML: vec(-0.3, -0.155, 0), MR: vec(0.3, -0.155, 0), HL: vec(-0.25, -0.155, -0.33), HR: vec(0.25, -0.155, -0.33) };
 const frame = (z: number, speed: number, heading = vec(0, 0, -1)): Frame => ({ position: vec(0, 0.155, -z), up: vec(0, 1, 0), heading, speed });
-const flat = (p: Vec3) => vec(p.x, 0, p.z);
+const flat: Plant = (p) => ({ at: vec(p.x, 0, p.z), ground: 'soil' });
 const DT = 1 / 60;
 
 describe('walking', () => {
@@ -50,6 +50,32 @@ describe('walking', () => {
     g.update(DT, frame(30, 0)); expect(g.feet.FL.y).toBe(0); expect(g.feet.FL.z).toBeCloseTo(-30.27); g.update(0, frame(30, 0)); expect(g.lifted.FL).toBe(false);
   });
   it('has three legs in each tripod', () => { expect(LEGS.filter((l) => TRIPOD[l] === 0)).toHaveLength(3); });
+});
+
+describe('feet that come down', () => {
+  /** Walks for some seconds, and notes every foot whose swing ends. */
+  const walk = (fps: number, v: number) => {
+    const at = (t: number): Frame => frame(v * t, v);
+    const g = new Gait(HOME, at(0), flat); let given = 0, twice = 0, wrong = 0, missed = 0, cycles = 0;
+    for (let i = 1; i <= 4 * fps; i++) {
+      const was = { ...g.lifted }, phase = g.phase; g.update(1 / fps, at(i / fps)); const legs = g.touched.map((t) => t.leg);
+      given += legs.length; twice += legs.length - new Set(legs).size; cycles += (g.phase - phase + 1) % 1;
+      for (const t of g.touched) if (!g.lifted[t.leg] && g.feet[t.leg] !== t.at) wrong++;
+      for (const l of LEGS) if (was[l] && !g.lifted[l] && !legs.includes(l)) missed++;
+    }
+    return { given, twice, wrong, missed, cycles };
+  };
+  it.each([[20, 3.5], [20, 5], [60, 5], [60, 9], [144, 5], [144, 9]])('are each given once at %d frames per second and speed %d', (fps, v) => {
+    const r = walk(fps, v); expect(r).toMatchObject({ twice: 0, wrong: 0, missed: 0 }); expect(Math.abs(r.given - 6 * r.cycles)).toBeLessThanOrEqual(6);
+  });
+  it('include those that a sharp turn has pulled along', () => { const g = new Gait(HOME, frame(0, 0), flat), legs: Leg[] = []; for (let i = 0; i < 6; i++) { g.update(DT, frame(0.5, 0)); legs.push(...g.touched.map((t) => t.leg)); } expect(legs.length).toBeGreaterThanOrEqual(3); expect(new Set(legs).size).toBe(legs.length); expect(legs.every((l) => !g.lifted[l])).toBe(true); });
+  it('leave out a group that a long frame has skipped', () => { const g = new Gait(HOME, frame(0, 0), flat); g.update(1 / 60, frame(0.1, 9)); g.update(0.1, frame(0.3, 9)); expect(g.touched).toHaveLength(3); expect(new Set(g.touched.map((t) => TRIPOD[t.leg])).size).toBe(1); });
+  it.each<Footing>(['soil', 'wood', 'grass'])('tell that they stand on %s', (ground) => { const g = new Gait(HOME, frame(0, 0), (p) => ({ at: p, ground })), seen: Footing[] = []; for (let i = 1; i < 60; i++) { g.update(DT, frame(i * DT * 5, 5)); seen.push(...g.touched.map((t) => t.ground)); } expect(seen.length).toBeGreaterThan(20); expect(new Set(seen)).toEqual(new Set([ground])); });
+  it('are none in a fall, after it, or after being put somewhere else, and none while standing', () => {
+    const g = new Gait(HOME, frame(0, 0), flat); for (let i = 1; g.touched.length === 0; i++) g.update(DT, frame(i * DT * 5, 5));
+    g.update(DT, { ...frame(1, 0), position: vec(0, 5, -1) }, true); expect(g.touched).toHaveLength(0); g.update(DT, frame(1, 0)); expect(g.touched).toHaveLength(0); g.update(DT, frame(40, 5)); expect(g.touched).toHaveLength(0);
+    for (let i = 0; i < 60; i++) g.update(DT, frame(40, 0)); g.update(DT, frame(40, 0)); expect(g.touched).toHaveLength(0);
+  });
 });
 
 describe('antennae', () => {
