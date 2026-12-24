@@ -203,7 +203,8 @@ Everything else stays in force.
 - Only one tick can be attached; others keep crawling round the player.
 - **Keeps away:** a crawling tick does not enter the circle of 6 round the entrance; it stops at its edge. One that finds itself inside
   (after letting go there) first walks straight outwards until it is out, and does not attach on the way.
-- A crawling tick with a helping ant within 0.6 bites it once per 2 s for 5, and follows the player meanwhile. Other nestmates are left alone.
+- A crawling tick with a helping ant within 0.6 bites it once per 2 s for 5, and follows the player meanwhile. Other nestmates are left alone. A helper at 0 health is bitten no more and shakes nothing off.
+- **A death counts** (`ticksKilled`, with help) in the tick in which it happens, also when a helper bites after the ticks have moved.
 
 ### 5.6 What the player is told (step 2, plain text for now)
 - Always: health, energy, store, ants alive, and sprays from step 2 on.
@@ -231,8 +232,9 @@ Everything else stays in force.
 
 - The moment damage or starvation brings health to 0, death is certain: no healing or eating later in the same tick undoes it.
 - At 0 health the player is **dying** for 2.5 s: it drops what it carries, lets go of grass, starts no action and ignores input;
-  a started bite is cancelled, an attached tick drops off. Everything else goes on: nestmates, enemies, an alarm, daylight.
-- Then **takeover**: the player becomes an ant in the centre of G with 100 health, 100 energy, 3 sprays, no immunity.
+  a started bite is cancelled, an attached tick drops off. This begins with the blow itself: hands, scent and call for help rest already in the rest of that tick.
+  Everything else goes on: nestmates, enemies, an alarm, daylight.
+- Then **takeover**: the player becomes an ant in the centre of G with 100 health, 100 energy, 3 sprays, no immunity. The acid key is watched all the time: held since before, it sprays only when pressed again; let go meanwhile, its first press counts.
 - It uses up one of the 40: the lowest-index idle ant; else the lowest-index resting; else the living one nearest to the
   origin (ties: lowest index), whose carried piece drops where it was. That ant no longer exists.
 - If none is left, the session ends at the end of those 2.5 s: "The colony has died out", with time, units brought in and ticks killed,

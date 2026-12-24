@@ -6,13 +6,12 @@ The one list of everything we build, plan or might build. Order = priority. How 
 
 | Id | What | State | Spec |
 |---|---|---|---|
-| B-10 | Six faults from [code review 1](specs/reviews/code/r1-fighting-saving-quests.md); 9 loads instead of 12 ([decision 12](decisions.md)); B-09 nestmates walk through Old Bark | being built | [chapter-1](specs/chapter-1.md) §4 |
+| F-06 | "Meat for the Young"; "Nettle Is Missing" and Nettle as companion | being built | [chapter-1](specs/chapter-1.md) §5, §6, slice 5 |
 
 ## Next: chapter 1, "The Hungry Queen" (approved)
 
 | Id | What | You get | Spec |
 |---|---|---|---|
-| F-06 | "Meat for the Young", Nettle as companion | Playable up to here | chapter-1 §5, §6 |
 | F-10 | Sound and music: steps, wind, nest, fights | The forest can be heard | [sound](specs/sound.md) |
 | F-07 | Longshadow, the spider; end of the chapter | Pictures first, then the fight | chapter-1 §7, §8 |
 | F-08 | Designed screens, among them the main menu (I-07), tests with real keys, code review, play-test | Chapter 1 finished | chapter-1 §11, §12 |
@@ -79,6 +78,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | B-06 Growth: brood takes 4 minutes, helpers fetch dropped food; with 10 places 2.5 instead of 1.0 births a minute | 2026-12-24 |
 | F-04 Talking, quests "A Hungry Queen" and "The High View", Old Bark; B-08 trails glow with F | 2026-12-24 |
 | F-05 Digging, quest "Room to Grow", second nursery; B-03 signs and guiding line in the nest | 2026-12-24 |
+| B-10 Six faults of the first code review, 9 loads instead of 12, nobody walks through Old Bark (B-09), messages wait for each other | 2026-12-24 |
 
 ## How to use it
 

@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, mix, normalView, positionLocal, positionViewDirection, smoothstep, vec3 } from 'three/tsl';
 import type { Speaker } from '../game/lines';
+import { BARK_LOOKS } from '../game/people';
 import type { Session } from '../game/session';
 import { outward, reachOf, spotAt, type Stem } from '../sim/stems';
 import { add, len, sub, type Vec3 } from '../sim/vec';
@@ -85,7 +86,7 @@ function earOf(stem: Stem): THREE.Mesh {
 export async function createQuestWorld(ground: ClimbWorld, game: () => Session): Promise<QuestWorld> {
   const group = new THREE.Group(), bark = await createOldBark(ground.plant), { dialogue: { people }, blades } = game(), his = people.find((p) => p.who === 'bark')!.at;
   // He stands upright on the slope and looks past the entrance.
-  const h = (x: number, z: number) => ground.terrain(his.x + x, his.z + z), up = new THREE.Vector3(h(-0.4, 0) - h(0.4, 0), 0.8, h(0, -0.4) - h(0, 0.4)).normalize(), back = new THREE.Vector3(his.x + 1.2, 0, his.z - 0.6).normalize();
+  const h = (x: number, z: number) => ground.terrain(his.x + x, his.z + z), up = new THREE.Vector3(h(-0.4, 0) - h(0.4, 0), 0.8, h(0, -0.4) - h(0, 0.4)).normalize(), back = new THREE.Vector3().copy(BARK_LOOKS as THREE.Vector3).negate();
   back.addScaledVector(up, -back.dot(up)).normalize();
   bark.root.position.set(his.x, his.y, his.z);
   bark.root.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(up, back), up, back));

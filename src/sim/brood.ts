@@ -72,8 +72,7 @@ export class Brood {
       if (next) { y.stage = next; y.time = y.progress = 0; this.tell('hatched', y); }
       else if (birth()) { ants++; this.leave(y); }
     }
-    if (this.laying) this.rested++;
-    if (this.rested >= RHYTHM && this.room(ants) && this.store.payEgg()) { this.lay(); this.rested = 0; }
+    if (this.laying && ++this.rested >= RHYTHM && this.room(ants) && this.store.payEgg()) { this.lay(); this.rested = 0; }
     this.needed = this.starves(ants) ? this.needed + 1 : 0;
     if (this.needed >= FREE) { this.lay(); this.needed = 0; }
   }
@@ -120,7 +119,8 @@ export class Brood {
     });
     const net = this.starves(ants);
     this.needed = net ? Math.min(secs(timer), FREE - 1) : 0;
-    this.rested = net ? RHYTHM : Math.min(secs(timer), RHYTHM);
+    // Her rhythm begins when she begins to lay for food.
+    this.rested = !this.laying ? 0 : net ? RHYTHM : Math.min(secs(timer), RHYTHM);
   }
 
   /** Numbers that decide what happens next, for the fingerprint of the session. */

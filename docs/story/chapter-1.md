@@ -42,7 +42,7 @@ Something large hunts near the seeds. The old scout has seen its shadow and nobo
 | m2.start.1 | Tilly | Eggs? Now? I have four places. Four! And she is only starting. |
 | m2.start.2 | Tilly | There is a hole behind the guard room. Somebody began it and gave up. |
 | m2.start.3 | Tilly | Dig it out and carry the soil outside. Outside, please, not my floor. |
-| m2.start.4 | Tilly | Call the others with you. Twelve loads alone is a long day. |
+| m2.start.4 | Tilly | Call the others with you. Nine loads alone is a long day. |
 | m2.wait | Tilly | Still soil in it. I looked. Twice. |
 | m2.done.1 | Tilly | Dry. Round. Quiet. Oh, this is a good room. |
 | m2.done.2 | Tilly | Ten places now. Go, go, I have to carry them over. |

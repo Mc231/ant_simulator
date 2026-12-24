@@ -174,7 +174,7 @@ export class Tick {
     const hunting = p.alive && !p.inside && len(sub(p.position, this.position)) <= NEAR;
     if (!leaving && hunting && free && p.onGround && len(sub(p.position, this.position)) <= 0.4 && dot(norm(sub(this.position, p.position)), p.heading) < BESIDE) { this.enter('attached'); this.hold(p); return; }
     if (!leaving && !hunting && flat(root, this.position) < 0.3) { this.enter('climbing'); this.rise = 0.3; this.perch(true); return; }
-    const victim = helpers.find((h) => h.state === 'helping' && flat(h, this.position) <= REACH);
+    const victim = helpers.find((h) => h.health > 0 && h.state === 'helping' && flat(h, this.position) <= REACH);
     if (victim && this.clock - this.lastBite >= BITE) { this.lastBite = this.clock; victim.health = Math.max(0, victim.health - BITE_DAMAGE); }
     const goal = leaving ? { x: this.position.x * 1e3 + 1, z: this.position.z * 1e3 } : hunting ? add(p.position, p.heading, -0.3) : root;
     this.walk(goal, leaving);
@@ -207,7 +207,8 @@ export class Tick {
   }
 }
 
-const outside = (h: Helper) => isOut(h.state);
+/** One without health is dead, though its state changes only when the nestmates' turn comes. */
+const outside = (h: Helper) => h.health > 0 && isOut(h.state);
 
 const APART = 20, FAR_FROM_PLAYER = 30, LONG = 9, HOME = 20, SIDE = 90, AGAIN = secs(180), RETRY = secs(5);
 /** Blades of grass on which a tick can live. */
@@ -230,11 +231,15 @@ export class Ticks {
 
   get attached(): Tick | null { return this.all.find((t) => t.state === 'attached') ?? null; }
 
-  /** @returns ticks that died since the last step */
-  step(p: Prey, helpers: readonly Helper[]): Tick[] {
-    for (const t of this.all) t.step(p, !this.attached, helpers);
+  /** Counts those that have died, once everybody who can kill one has had its turn, so that no save falls between a death and its count. @returns how many are new */
+  count(): number {
     const died = this.all.filter((t) => t.state === 'dead' && !this.counted.has(t.id));
     for (const t of died) { this.counted.add(t.id); this.killed++; if (t.helped) this.killedWithHelp++; this.waits.push(AGAIN); }
+    return died.length;
+  }
+
+  step(p: Prey, helpers: readonly Helper[]): void {
+    for (const t of this.all) t.step(p, !this.attached, helpers);
     for (const t of this.all) if (t.gone) { if (t.carcass) this.food.remove(t.carcass); this.counted.delete(t.id); }
     this.all = this.all.filter((t) => !t.gone);
     for (let i = this.waits.length - 1; i >= 0; i--) {
@@ -242,7 +247,6 @@ export class Ticks {
       const m = this.shuffled().find((b) => this.apart(b) && flat(b.points[0], p.position) > FAR_FROM_PLAYER);
       if (m) { this.put(m); this.waits.splice(i, 1); } else this.waits[i] = RETRY;
     }
-    return died;
   }
   private readonly counted = new Set<number>();
 

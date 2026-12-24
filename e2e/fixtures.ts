@@ -25,8 +25,11 @@ export class Game {
 
   async open(query = ''): Promise<void> {
     await this.page.goto(`/?${SMALL}${query}`);
-    await expect(this.page.getByTestId('loading')).toHaveCount(0, { timeout: 40_000 });
+    await this.ready();
   }
+  async reload(): Promise<void> { await this.page.reload(); await this.ready(); }
+  /** Until the first pictures are drawn. The sign of loading is no sign of that: it comes only after the browser has answered about the graphics card, so that a look too early finds none and takes the page for loaded. */
+  private async ready(): Promise<void> { await this.page.waitForFunction(() => (window.__ant as Hook | undefined)?.shell.state.match(/title|play/), null, { timeout: 40_000 }); await expect(this.id('loading')).toHaveCount(0); }
   /** Puts a saved colony there before the page opens. */
   async keep(data: object): Promise<void> { const text = JSON.stringify({ version: 1, data }); await this.page.addInitScript((t) => { if (!localStorage.getItem('ant.save')) localStorage.setItem('ant.save', t); }, text); }
   id(name: string) { return this.page.getByTestId(name); }

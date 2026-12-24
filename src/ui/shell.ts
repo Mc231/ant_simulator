@@ -101,7 +101,7 @@ export class Shell {
     this.play();
   }
 
-  private renew(): void { this.auto = null; this.run = this.o.begin(); }
+  private renew(): void { this.auto = null; this.run = this.o.begin(); this.hud.forget(); }
 
   /** The colony has died out. */
   private over(): void {

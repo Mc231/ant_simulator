@@ -20,7 +20,7 @@ describe('signs', () => {
 
 describe('the line', () => {
   it('leads from every room towards the goal of the star, on the walls, without gaps', () => {
-    for (const [quests, more] of [[{ M1: 'open' }, {}], [{ M1: 'active' }, {}], [{ M1: 'done' }, {}], [{ M1: 'done', M2: 'active' }, {}], [{ M1: 'done', M2: 'active' }, { loads: 11 }]] as const) for (const room of ['S', 'Q', 'N', 'D', 'G'] as const) {
+    for (const [quests, more] of [[{ M1: 'open' }, {}], [{ M1: 'active' }, {}], [{ M1: 'done' }, {}], [{ M1: 'done', M2: 'active' }, {}], [{ M1: 'done', M2: 'active' }, { loads: 8 }]] as const) for (const room of ['S', 'Q', 'N', 'D', 'G'] as const) {
       const run = game(quests, at(room, 0.9), more), { goal } = wayOf(run, starOf(run)), line = guideLine(run), end = line[line.length - 1]; expect(line.length).toBeLessThanOrEqual(LINE_POINTS); expect(len(sub(line[0], run.body.position))).toBeLessThan(0.3);
       line.slice(1).forEach((p, i) => { expect(len(sub(p, line[i]))).toBeLessThan(LINE_STEP * 1.4); expect(Math.abs(nest.distance(p))).toBeLessThan(0.12); });
       // It really gets nearer, as an ant walks.

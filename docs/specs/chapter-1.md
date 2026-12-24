@@ -71,7 +71,7 @@ Added 2026-12-24 ([decision 11](../decisions.md)). Replaces "`Q` drops the piece
 - **Scent from above:** on the branch and on stones, and within 1.2 beside them, the player's scent used to land in cells that no nestmate can enter, so trails from the beetle were followed only by luck. It now runs down to the ground at their foot and goes along there without a gap, on the side on which it began (on the beetle: the side of the food).
   If the player climbs down more than 7 from it, on the other side, the trail begins anew there.
 - **How many, how long:** 40 at most, one more removes the oldest (as before). They do not spoil. The player can pick each one up again with `E` within 1.5.
-- **Saved** as `loose` (§9.2). What an ant carries at that moment is saved as a loose piece at its place, so that nothing is lost by loading.
+- **Saved** as `loose` (§9.2). What an ant carries at that moment lies nowhere and does not count for the 40: it is saved apart (`carried`, `load`), and whoever carried it goes on carrying it after loading. So no save ever loses food (until 2026-12-24 it was added to the loose pieces and could push out the oldest).
 - **Whose delivery:** of whoever brings it home. A piece thrown down by the player and fetched by a nestmate counts for the nestmates; every delivery counts for M1.
 
 **As built and measured (2026-12-24):** `sim/rest.ts` (where a piece lies), `sim/trail.ts` (where scent lands), `Food.drop` and `flying`, state `fetching` in `sim/nestmates.ts`, `render/loose.ts`. Loose pieces above ground are dots on the mini map.
@@ -93,30 +93,30 @@ Added 2026-12-24 ([decision 11](../decisions.md)). Replaces "`Q` drops the piece
 
 ## 4. Digging
 
-- Room D starts as today with half axes 1.4. Quest M2 widens it in 3 stages, after 4, 8 and 12 loads, to 1.9 × 1.4 × 1.9, 2.4 × 1.5 × 2.4 and 3.0 × 1.6 × 2.8 around the same centre.
+- Room D starts as today with half axes 1.4. Quest M2 widens it in 3 stages, after 3, 6 and 9 loads (12 in all until 2026-12-24, [decision 12](../decisions.md)), to 1.9 × 1.4 × 1.9, 2.4 × 1.5 × 2.4 and 3.0 × 1.6 × 2.8 around the same centre.
   `Nest` gets `digStage` 0 to 3; `distance` follows it. The walls of D and the tunnel G–D up to its middle are a mesh of their own, built in 4 stages at load; the rest of the nest is built once. The change shows one of them and throws crumbs. Together at most 15% more triangles and 0.5 s more loading than today.
   A body that the new wall would hold is impossible, since rooms only grow.
 - **A load:** while M2 is `active`, in D, body centre within 0.9 of the wall, not carrying: holding `E` for 1.5 s gives a piece of `soil`. Releasing `E`, moving, being hurt or dying cancels it. It is carried like food (speed × 0.7).
 - **Dumping:** `Q` anywhere above ground at least 5 from the entrance counts the load; the crumb stays as decoration (the last 40). Dropped elsewhere it lies there and can be picked up again. Soil is never
   food: it cannot be stored or eaten, and nestmates leave it alone.
-- **Help:** `R` inside the nest during M2 calls up to 4 idle nestmates to dig. Each takes 20 s per load, unseen on the way, and stops when 12 loads are reached. The wait of 15 s between calls stays. Above ground `R` is the alarm as before.
-- **12 loads exist in all.** Each is in the wall, reserved by a helper, carried, lying loose, or dumped. Digging and helpers take only from the wall; when it has none left, `E` and `R` give "Nothing left to dig". A helper
+- **Help:** `R` inside the nest during M2 calls up to 4 idle nestmates to dig. Each takes 20 s per load, unseen on the way, and stops when 9 loads are reached. The wait of 15 s between calls stays. Above ground `R` is the alarm as before.
+- **9 loads exist in all.** Each is in the wall, reserved by a helper, carried, lying loose, or dumped. Digging and helpers take only from the wall; when it has none left, `E` and `R` give "Nothing left to dig". A helper
   reserves its load when it starts and dumps it at the end of its 20 s. If it dies, is taken over by the player or is called to an alarm, its load is in the wall again. Diggers that find no load left become idle. A dying player drops its load loose. Loose soil has a list of its own: the limit of 40 loose food pieces does not touch it.
   In one tick the player takes first, then helpers by index. The stage follows the dumped loads.
 
 ### 4.1 As built (slice 4)
 
-- **Where:** `sim/dig.ts` keeps the 12 loads and sets `nest.digStage`; `sim/food.ts` holds the act of digging (`Mandibles.did`, `DIG_SECONDS`); `sim/nestmates.ts` has the state `digging`; `Session` joins them. `nest.half(room)` gives the present half axes; nothing else may read the size of a room from the table.
+- **Where:** `sim/dig.ts` keeps the 9 loads and sets `nest.digStage`; `sim/food.ts` holds the act of digging (`Mandibles.did`, `DIG_SECONDS`); `sim/nestmates.ts` has the state `digging`; `Session` joins them. `nest.half(room)` gives the present half axes; nothing else may read the size of a room from the table.
 - **Star with soil:** inside to the entrance, above ground to a "Soil heap" at (6.6, 0.9), because the entrance itself is too near to count. With no load left in the wall it leads to loose soil. Without soil: "Dig here" in room D, which the map calls "New room".
 - **Soil above ground nearer than 5** lies there and says so; `Q` further away counts it.
 - **Helpers** are shown walking in, digging and carrying out while the player could see them (`sim/diggers.ts`). That is a picture only: the rules count the 20 s. An alarm takes diggers only when the idle ones are not enough.
 - **`R`** says "They come to dig", "Nobody is free to help" or "They are digging already"; the last two start no wait of 15 s.
 - **After M2** the brood uses places 4 to 9 and the caretakers walk to D.
-- **Measured** (`growth-chapter.long.test.ts`, walking only, seed of the test): M2 alone 212 s, with helpers 102 to 119 s. The longest gap without progress is 212 to 216 s with helpers but **307 s alone**, above the 300 s of §1: during M2 the player brings no meat, and an egg takes 240 s. No number was changed; the test holds the gap below 310 until this is decided.
+- **Measured** (`growth-chapter.long.test.ts`, walking only, seed of the test): M2 alone 165 s, with helpers 99 s. The longest gap without progress is 254 to 267 s alone and 203 to 211 s with helpers, below the 300 s of §1. 20 ants after 600 to 612 s alone, 548 to 556 s with helpers. With 12 loads it was 212 s alone, 102 to 119 s with helpers, and a gap of 307 s alone: during M2 the player brings no meat, and an egg takes 240 s ([decision 12](../decisions.md)).
 
 ## 5. Talking and quests
 
-- **Where they are:** characters stand on the floor below the point given, body centre at their own standing height (Orsa 0.5, others 0.155). Only Orsa blocks (decided 2026-12-24, since one looked into her hollow body): the player's centre stays out of a capsule along her body, from 1.6 behind to 1.3 in front of her centre, radius 0.7, and slides along it. The others do not block. Distances are to that centre.
+- **Where they are:** characters stand on the floor below the point given, body centre at their own standing height (Orsa 0.5, others 0.155). Orsa blocks (decided 2026-12-24, since one looked into her hollow body): the player's centre stays out of a capsule along her body, from 1.6 behind to 1.3 in front of her centre, radius 0.7, and slides along it. Old Bark blocks too, in the same way (since 2026-12-24, [decision 13](../decisions.md)): 0.3 behind to 0.3 in front, radius 0.5, for the player and for nestmates above ground. Tilly and Nettle do not block. Distances are to that centre.
 - **Talk:** within 1.5 (Orsa 2.2) of a character, the prompt says "E to talk to Orsa". `E` opens the box, `E` shows the next line, the last `E` closes it. Carrying does not matter.
 - **Order of `E`** on pressing: finish a started bite → bite an enemy that is a target → next line of an open box → talk → pick up → bite food → dig → eat. A press does one thing; the key must be released before the next, except where holding is asked for. The world does not stop. Moving more than 2.5 away or being hurt closes it; the lines start again at the next talk, and only the last line changes the quest.
 - **Box:** name and one line, bottom centre, at most 90 characters, at least 20 px, contrast 4.5:1, text at once. Who has something new carries an amber mark above the head and on the mini map.
@@ -124,13 +124,13 @@ Added 2026-12-24 ([decision 11](../decisions.md)). Replaces "`Q` drops the piece
   Several quests of one character: the order of the table below. A character without `idle` or `wait` lines for a case says nothing and shows no prompt.
 - **Call-outs** are lines shown for 4 s without a key and without holding the player up: `s1.found.1`, `s2.top`, `nettle.down`, and `m4.done.1` when the boss dies with Old Bark within 20, otherwise at the next talk with him. No quest depends on a call-out.
 - **States of a quest:** `closed` → `open` → `active` → `ready` (goal reached) → `done`. No quest can fail. Goals count from the start of the quest unless said otherwise.
-- **Read-out:** below the status line the tracked quest with its count, for example "Room to Grow: 7 / 12 loads". `Tab` tracks the next one that is open, active or ready, in the order of the table; a newly opened main quest is tracked by itself, and so is one that becomes ready. The star on the mini map, an arrow on the rim when far, shows: open and ready → who gives or ends it; active →
+- **Read-out:** below the status line the tracked quest with its count, for example "Room to Grow: 7 / 9 loads". `Tab` tracks the next one that is open, active or ready, in the order of the table; a newly opened main quest is tracked by itself, and so is one that becomes ready. The star on the mini map, an arrow on the rim when far, shows: open and ready → who gives or ends it; active →
   M1 the nearest source with food, or the store when carrying; M2 room D, or the entrance when carrying soil; M3 the nearest source of meat; M4 Old Bark, on the march the hollow; S1 the big stone, then Nettle, then the entrance; S2 the nearest blade not yet climbed. In the nest the dotted way leads towards the same goal.
 
 | Quest | Opens | Goal | Given / ended by | On `done` |
 |---|---|---|---|---|
 | M1 A Hungry Queen | at the start | 5 units delivered by anybody | Orsa / Orsa | Laying begins; 3 eggs at once, free |
-| M2 Room to Grow | M1 done | 12 loads dumped | Tilly / Tilly | 6 more brood places |
+| M2 Room to Grow | M1 done | 9 loads dumped | Tilly / Tilly | 6 more brood places |
 | M3 Meat for the Young | M2 done | 20 ants at one moment, all counted | Tilly / Tilly | Helpers per alarm 6 → 8 |
 | M4 Longshadow | M3 done | boss dead, whoever helped | Old Bark / Orsa (`m4.done.2`, `m4.done.3`) | Chapter end (§8), exactly once |
 | S1 Nettle Is Missing | M1 done | Nettle is home | Old Bark / Old Bark | Nettle goes with the player (§6) |
@@ -153,6 +153,8 @@ Added 2026-12-24 ([decision 11](../decisions.md)). Replaces "`Q` drops the piece
 - **Tracking is not saved:** after loading, a quest that is ready comes first, then the first in the table that is not done.
 - **S2:** if the forest has not got three such blades, there are none (only in tests). A marked blade is golden above a third of its length and carries a ripe ear beyond its tip; both vanish once it is climbed. Against the low sun the ear is hard to see from afar; the star leads there.
 - **Added after playing:** whoever comes into a room along its ceiling did not find the queen: "Orsa is on the floor of this room. Walk down a wall". Old Bark's place is kept free of needles, or he would stand in the thatch.
+- **Old Bark's body:** `barkBody` in `game/people.ts`; `Session` gives it to the player's body and to `Colony.solid`. A nestmate takes no step that leads deeper into it, but any that leads out; its usual search for a free direction then takes it round him. Who comes out of the nest where he stands begins beside him. The field of the ways home does not know him: it has whole cells, and he would close half the mound.
+  Measured with a trail from 12 directions, 20 seeds each: never nearer than 0.5; the way home straight behind him takes 6.60 s instead of 6.45 s; as many deliveries within 1%.
 - **Laying in tests and scripts:** `SessionOptions.laying`, in the browser `?play&laying`.
 - **What later slices do:** set `made`; report progress with `quests.add(id, n)` or `reach(id, n)` in `Session.advance`; put a lasting reward into `Session.reward` **and** into the constructor (`quests.has(...)`); give the star its goals in `starOf`; add people in `peopleOf`; say lines in passing with `dialogue.call`; add their fields to `QuestRecord`, `repairQuests` and `Quests.numbers`. M2: `quests.has('places')` already switches `brood.second` and the 10 places in `save.ts` on. M4: `m4.done.1` is not part of the queen's lines; `Dialogue` has no rule yet for a line depending on the number of ants (`m4.few`).
 
@@ -210,7 +212,7 @@ After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, a
 | Case | Text | Test id |
 |---|---|---|
 | dialogue | name, line, "E" | `talk`, `talk-name`, `talk-line` |
-| tracked quest | "Room to Grow: 7 / 12 loads" | `quest` |
+| tracked quest | "Room to Grow: 7 / 9 loads" | `quest` |
 | prompts | "E to talk to Orsa", "Hold E to dig", "Q to drop the soil here", "Carry the soil outside", "Too close to the entrance", "Nothing left to dig" | `prompt` |
 | Nettle | "Nettle waits here", "Nettle comes with you", "Nettle 34 / 60" | `companion` |
 | events | "A new ant is born", "Quest done: Room to Grow", "The colony is saved" (first time only) | `message` |
@@ -231,21 +233,23 @@ After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, a
 | `brood` | list of `{ age }`, 0 to 240 s, oldest first. Saves from before 2026-12-24 keep their seconds | empty |
 | `eggTimer`, `energy`, `health` | 0–30; 0–100; 20–100, decimals allowed | 0; 100; 100 |
 | `quests` | per id a state of §5 | `closed`; M1 `open` |
-| `m1Units`, `loads`, `s2` | 0–5; dumped 0–12; three yes or no | 0; 0; no |
+| `m1Units`, `loads`, `s2` | 0–5; dumped 0–9, more (up to 12 in saves from before 2026-12-24) counts as 9; three yes or no | 0; 0; no |
 | `s1Step`, `s1TickDead` | `searching`, `freed`, `home`; yes or no | `searching`; no |
 | `sources` | per F1 to F3 `{ left, empty }`: 0 to its units; ticks since empty, 0 to 3600 | full |
 | `loose` | up to 40 `{ kind, x, y, z }`, oldest first, decimals allowed; x and z −100 to 100; what has no kind, `x` or `z` is left out, without `y` it lies above ground | empty |
+| `carried` | what nestmates carry, `{ kind, x, z }`, ranges as in `loose`, at most one for each of `nestmates`; what has no kind, `x` or `z` is left out | empty |
+| `load` | kind of food the player carries, or null; never soil | null |
 | `end` | null, or the frozen figures of §9.3: `playS`, `longestGapS`, `sideDone`, `births`, `deaths` | null; with M4 `done`: the present figures |
 | `counters` | births, deaths, player and nestmate deliveries, ticks killed, with help, `chapterSeen` | 0, no |
 
 - **Store:** the counts decide; `pile` only says how the visible heap is laid. After loading, the units beyond it follow in the order fruit, seed, meat; a `pile` that has more of a kind than its count loses the surplus from its end, and a short one is filled up in that order. `Store` keeps counts and pile instead of one long list, so it has no limit.
 - **Worked out, not saved,** so that it cannot contradict: `digStage` from `loads`; brood places from M2; helpers per alarm from M3; map reach from S2; Nettle as companion from S1; the boss being dead from M4 `ready` or `done`.
-- **Repair,** in this order, after bringing numbers into range: main quests: after the first that is not `done`, all later ones are `closed`, **even if they were `done`** (this rule comes before all others); a quest that should be open by §5 and is `closed` becomes `open`; M2 `ready` or `done` sets `loads` to 12; a quest that is **`active`** and whose goal is reached becomes `ready`, one that is `done` after the first rule stays `done`; S1 `ready` or `done` sets `s1Step` to `home`, and `freed` or `home` sets `s1TickDead` to yes;
+- **Repair,** in this order, after bringing numbers into range: main quests: after the first that is not `done`, all later ones are `closed`, **even if they were `done`** (this rule comes before all others); a quest that should be open by §5 and is `closed` becomes `open`; M2 `ready` or `done` sets `loads` to 9; a quest that is **`active`** and whose goal is reached becomes `ready`, one that is `done` after the first rule stays `done`; S1 `ready` or `done` sets `s1Step` to `home`, and `freed` or `home` sets `s1TickDead` to yes;
   S1 not yet `active` sets `s1Step` to `searching` and keeps `s1TickDead`: her tick can be killed before the quest, and stays dead;
   brood beyond the places or beyond 60 with the nestmates is cut, youngest first.
   Repairing a repaired save changes nothing. Rewards are never given by loading: those that last are worked out from the states, and M1's 3 free eggs are laid only in the tick in which M1 turns `done`.
 - **Reject** only: text that is no JSON, not this version, `data` no object, or `nestmates` missing or not a number. A number out of range is brought into range, a fraction rounded down. A save is written only while the player lives, so 0 nestmates and no brood is a valid colony of one ant.
-- **Loading:** the player starts in G; a third of the nestmates (rounded down) searching at radius 8, the rest idle, **all at full health**; Nettle by `s1Step`: `searching` at her place by the stone, with her tick unless `s1TickDead`; `freed` beside Old Bark, and the step becomes `home` in the first tick (she found the way while you slept); S1 `ready`: beside Old Bark; S1 `done`: beside the player at 60; ticks placed anew; carcasses and scent are gone; loose food lies where it lay (§3.1); soil that was not dumped is in the wall again; the hit timers and the alarm wait are 0; an open dialogue starts again.
+- **Loading:** the player starts in G; with what it carried (`load`); a third of the nestmates (rounded down) searching at radius 8, the rest idle, **all at full health**; the first of them, one for each entry of `carried`, are `returning` with that piece from its place instead (from where they begin, if nobody can stand there); Nettle by `s1Step`: `searching` at her place by the stone, with her tick unless `s1TickDead`; `freed` beside Old Bark, and the step becomes `home` in the first tick (she found the way while you slept); S1 `ready`: beside Old Bark; S1 `done`: beside the player at 60; ticks placed anew; carcasses and scent are gone; loose food lies where it lay (§3.1); soil that was not dumped is in the wall again; the hit timers and the alarm wait are 0; an open dialogue starts again.
   The random numbers continue from `seed` + `playS` in ticks. From there the game is deterministic.
 - **A rejected save** is first copied to `ant.save.broken`, or to `ant.save.broken2` if the first exists (the second may be overwritten). Only when the copy was written may `ant.save` be replaced. If no copy can be written, the start screen says so and New colony asks "The old save cannot be kept. Start anyway?". Text otherwise: "The saved colony could not be read. A copy was kept".
 - A write that fails leaves the old save as it is and shows "Saving does not work in this browser" once per visit; the game goes on.
@@ -259,8 +263,8 @@ After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, a
 ### 9.4 As built (slice 2)
 
 **Save (`game/save.ts`)**
-- In it now: `seed`, `playS`, `gapS`, `longestGapS`, `store`, `nestmates`, `brood`, `eggTimer`, `energy`, `health`, `sources`, `counters`. Since slice 3 also `quests`, `m1Units`, `s2` (see 5.1), since slice 4 `loads` (only the dumped ones; the others are in the wall again after loading). **Not yet:** `s1Step`, `s1TickDead`, `end`, `counters.chapterSeen`, and their repair rules. Each slice adds its fields to `SaveData`, `repair` and `snapshot` with the defaults of §9.2; the version stays 1, and saves written now load. Until M2 is `done` the brood is cut to 4 places. `loose` was added on 2026-12-24 (§3.1).
-- `eggTimer` is one number for two clocks: while the safety net is needed the time it has waited, otherwise the time since the last paid egg. Ages of the young are whole seconds, so a reload takes less than a second from each.
+- In it now: `seed`, `playS`, `gapS`, `longestGapS`, `store`, `nestmates`, `brood`, `eggTimer`, `energy`, `health`, `sources`, `counters`. Since slice 3 also `quests`, `m1Units`, `s2` (see 5.1), since slice 4 `loads` (only the dumped ones; the others are in the wall again after loading). **Not yet:** `s1Step`, `s1TickDead`, `end`, `counters.chapterSeen`, and their repair rules. Each slice adds its fields to `SaveData`, `repair` and `snapshot` with the defaults of §9.2; the version stays 1, and saves written now load. Until M2 is `done` the brood is cut to 4 places. `loose` was added on 2026-12-24 (§3.1), `carried` and `load` later that day; saves without them load.
+- `eggTimer` is one number for two clocks: while the safety net is needed the time it has waited, otherwise the time since the last paid egg. While she does not lay for food (before M1 is done) that second clock stands at 0, also after loading, and starts with M1. Ages of the young are whole seconds, so a reload takes less than a second from each.
 - `counters.deaths` counts nestmates and ants of the player. `longestGapS` is at least `gapS`. A source that has food has `empty` 0. The random numbers go on from `seed` + `playS` in ticks, + 1 for the ticks, + 2 for the caretakers.
 - `Store`: while more than 60 units are there, a gap on the pile is filled with fruit, then seed, then meat, no longer in the order in which they came in. Otherwise nothing changed.
 - `Autosave` decides when. A birth or death that happens while saving is not allowed is saved as soon as it is. After a failed write it tries again 30 s later. The same broken text is not copied twice.
@@ -274,6 +278,7 @@ After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, a
 - Behind the first page stands the saved colony, or the new one, seen from beside a searching nestmate; behind `Esc` what the player saw. The simulation stands still.
 - `Esc` is noticed as a key and as the loss of the mouse; within 0.25 s after the start screen has opened it does not close it again. Losing the mouse in another way, such as changing windows, opens the start screen too.
 - "The colony is saved" is told once per browser, stored in `ant.hints`. When this happens on leaving play, it stands on the start screen.
+- **Messages** (`ui/messages.ts`): each stands for 3 s, the next waits. What happened in the game ("A new ant is born", "The room is larger now", quests) comes before what the page says ("The colony is saved", the mouse, storage), which steps back for it and is told afterwards. The same words wait only once. A new colony forgets them.
 - Settings: automatic camera, mouse sensitivity, invert, reduced motion. Quality is stored but changes nothing yet, and there is no sound, so neither is shown.
 - Failed files give the message with **Retry** (loads the page again); there are no silent retries. The bar counts files, not bytes. A lost graphics card saves and offers **Reload**.
 - `?play` starts a new colony with seed 1 at once and neither reads nor writes a save.
@@ -321,7 +326,7 @@ Each slice is tested, committed and playable.
 |---|---|---|
 | Q18 | Loose food (§3.1): resting places, fall, fetching, trail beside obstacles, saving; growth of the table with 4 and 10 places; nothing lost or doubled when carriers die or the game is loaded | unit `rest.test.ts`, `trail.test.ts`, `food.test.ts`, `nestmates.test.ts`, `save.test.ts`; `loose.long.test.ts`, `growth-*.long.test.ts`, `carcass.long.test.ts` |
 | Q1 | Growth: more than 60 births and deaths in one game, places given back; cost, order of kinds, last 2 units, places, stages, 60 limit, free eggs, last brood becomes the player (§3) | unit `brood.test.ts`, `session.test.ts` |
-| Q2 | Digging: stages, distance, loads, dumping by place, helpers, never more than 12, helper dies, is taken over or called away; soil is no food (§4) | unit `dig.test.ts`, `nest.test.ts` |
+| Q2 | Digging: stages, distance, loads, dumping by place, helpers, never more than 9, helper dies, is taken over or called away; soil is no food (§4) | unit `dig.test.ts`, `nest.test.ts` |
 | Q3 | An ant can walk through D in every stage; soil to other parts ≥ 0.8 | unit `airworld.test.ts` |
 | Q17 | The player cannot enter Orsa's capsule from any side, slides along it, is pushed out gently when placed inside, and never gets stuck between her and a wall (§5) | unit `session.test.ts` or beside the code |
 | Q4 | Talking: distance, order of `E`, next, closing by distance and hurt, only the last line counts (§5) | unit `dialogue.test.ts` |

@@ -60,6 +60,12 @@ describe('crawling', () => {
   it('stays put when there is no way at all', () => { const { t } = crawler(40, 0, { soil: () => 0, blocked: () => true }); run(t, prey(44, 0), 5); expect(t.position.x).toBe(40); });
   it('bites a helper once in two seconds, others not', () => { const { t } = crawler(), h = helper(40, 0.5), o = helper(40, 0.5, 'searching'); t.position = vec(40, 0.1, 0); for (let i = 0; i < 61; i++) { h.x = o.x = t.position.x; h.z = o.z = t.position.z; t.step(AWAY, true, [o, h]); } expect(h.health).toBe(10); expect(o.health).toBe(20); });
 });
+describe('a helper without health', () => {
+  it('is bitten by nobody any more', () => {
+    const a = crawler().t, b = crawler().t, h = { ...helper(40, 0.3), health: 5 }, next = helper(40, 0.3); a.step(AWAY, true, [h, next]); expect(h.health).toBe(0); b.step(AWAY, true, [h, next]); expect(next.health).toBe(15);
+  });
+  it('pulls no tick off', () => { const { t } = make(); t.enter('attached'); run(t, prey(50, 0), 40, false, [{ ...helper(50.5, 0), health: 0 }]); expect(t.state).toBe('attached'); });
+});
 describe('armour', () => {
   it('is soft only within 50° of straight behind', () => {
     const { t } = crawler(), from = (deg: number) => t.softTo(add(t.position, vec(-Math.cos((deg * Math.PI) / 180), 0.4, Math.sin((deg * Math.PI) / 180))));
@@ -86,12 +92,12 @@ describe('places', () => {
     expect(all(3).all.map((t) => t.blade)).toEqual(all(3).all.map((t) => t.blade)); expect(suits(grass(50, 0, 8))).toBe(false); expect(suits(grass(91, 0))).toBe(false); expect(all(1, field, { soil: () => 0, blocked: () => true }).all).toHaveLength(0);
   });
   it('counts a death, gives the meat back and sends a new one 180 s later, far from the player', () => {
-    const food = new Food([]), w = new Ticks(field, ground, food, new Rng(1)), t = w.all[0]; t.health = 1; t.position = vec(40, 0.1, 0); t.state = 'flipped'; t.bitten(vec(40, 0, 0), 4, true); expect(w.step(AWAY, [])).toEqual([t]); expect(w.step(AWAY, [])).toEqual([]);
+    const food = new Food([]), w = new Ticks(field, ground, food, new Rng(1)), t = w.all[0]; t.health = 1; t.position = vec(40, 0.1, 0); t.state = 'flipped'; t.bitten(vec(40, 0, 0), 4, true); expect([w.count(), w.count()]).toEqual([1, 0]); w.step(AWAY, []); expect(w.count()).toBe(0);
     expect([w.killed, w.killedWithHelp, food.sources.length]).toEqual([1, 1, 1]); for (let i = 0; i < 3700; i++) w.step(AWAY, []); expect(food.sources).toHaveLength(0); expect(w.all).toHaveLength(5);
     for (let i = 0; i < 1800; i++) w.step(AWAY, []); expect(w.all).toHaveLength(6); const n = w.all[5].blade.points[0]; expect(Math.hypot(n.x + 80, n.z + 80)).toBeGreaterThan(30);
   });
   it('tries again every 5 s when no blade is free', () => {
-    const w = all(1, [grass(40, 0)]); w.all[0].sprayed(40); const p = prey(60, 0); for (let i = 0; i < 180 / DT + 10; i++) w.step(p, []); expect(w.all).toHaveLength(0); for (let i = 0; i < 151; i++) w.step(AWAY, []); expect(w.all).toHaveLength(1);
+    const w = all(1, [grass(40, 0)]); w.all[0].sprayed(40); w.count(); const p = prey(60, 0); for (let i = 0; i < 180 / DT + 10; i++) w.step(p, []); expect(w.all).toHaveLength(0); for (let i = 0; i < 151; i++) w.step(AWAY, []); expect(w.all).toHaveLength(1);
   });
   it('lets only one ride', () => { const w = all(1), p = prey(50, 0); w.all.slice(0, 2).forEach((t) => { t.state = 'crawling'; t.position = vec(49.8, 0.1, 0); }); for (let i = 0; i < 30; i++) w.step(p, []); expect(w.all.filter((t) => t.state === 'attached')).toHaveLength(1); expect(w.attached).not.toBeNull(); });
 });

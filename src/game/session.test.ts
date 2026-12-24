@@ -105,6 +105,18 @@ describe('fighting', () => {
   it('shakes it off by letting go of a blade', () => { const { r, t } = duel(49.7), b = r.body as FlatBody; r.tick(NO_INPUT); b.stem = grass(50, 0); r.tick(NO_INPUT); b.stem = null; b.falling = true; r.tick(NO_INPUT); expect(t.state).toBe('attached'); b.falling = false; r.tick(NO_INPUT); expect(t.state).toBe('flipped'); });
   it('dies of it: the tick drops off, and the next ant has a full tank', () => { const { r, t } = duel(49.7); r.tick(NO_INPUT); r.combat.sprays = 0; r.health.value = 0.05; r.tick(NO_INPUT); expect(r.events).toContain('die'); expect(r.target).toBeNull(); r.tick(NO_INPUT); expect(t.state).toBe('crawling'); ticks(r, 75); expect(r.combat.sprays).toBe(3); expect(r.health.value).toBe(100); });
   it('calls for help once in 15 s, and not from inside', () => { const { r } = duel(80), R = { ...NO_INPUT, alarm: true }; r.tick(R); expect(r.events).toContain('alarm'); expect(r.colony.ants.filter((a) => a.state === 'helping').length).toBeGreaterThanOrEqual(3); ticks(r, 449, R); expect(r.events).not.toContain('alarm'); r.tick(R); expect(r.events).toContain('alarm'); const n = inStore(); n.tick(R); expect(n.events).toEqual([]); });
+  it('does nothing more in the tick in which it dies of it', () => {
+    const { r } = duel(49.7); r.tick(NO_INPUT); r.food.drop(vec(50, 0, 0), 'seed', true); r.health.value = 0.05; r.tick({ ...E, scent: true }); expect(r.events).toEqual(['die']); expect(r.food.loose).toHaveLength(1); expect(r.playerDeposits).toBe(0);
+    const b = duel(49.7).r; b.tick(NO_INPUT); b.mandibles.carrying = 'meat'; b.health.value = 0.05; b.tick({ ...NO_INPUT, drop: true }); expect(b.events).toEqual(['die']); expect(b.food.loose.map((l) => l.kind)).toEqual(['meat']);
+  });
+  it('counts a tick that a helper has killed in that same tick', () => {
+    const { r, t } = duel(70); t.state = 'flipped'; t.health = 1; Object.assign(r.colony.ants[0], { state: 'searching', x: 69.5, z: 0 }); r.body.position = vec(66, 0, 0); r.tick({ ...NO_INPUT, alarm: true });
+    for (let i = 0; i < 60 && t.health > 0; i++) r.tick(NO_INPUT); expect(t.state).toBe('dead'); expect([r.enemy.killed, r.enemy.killedWithHelp]).toEqual([1, 1]); expect(r.events).toContain('tick-dead'); r.tick(NO_INPUT); expect(r.enemy.killed).toBe(1); expect(r.events).not.toContain('tick-dead');
+  });
+  it('knows whether the acid key is held from one ant to the next', () => {
+    const A = { ...NO_INPUT, acid: true }, die = (dying: PlayerInput) => { const { r } = duel(80); r.tick(A); r.health.value = 0; r.tick(A); ticks(r, 40, A); while (r.dying) r.tick(dying); return r; };
+    const r = die(NO_INPUT); r.tick(A); expect(r.events).toContain('spray'); const b = die(A); b.tick(A); expect(b.combat.sprays).toBe(3); b.tick(NO_INPUT); b.tick(A); expect(b.combat.sprays).toBe(2);
+  });
   it('counts the dead and lets the player take the meat', () => { const { r, t } = duel(50.9); t.health = 1; ticks(r, 9, E); expect(r.events).toContain('tick-dead'); expect(r.enemy.killed).toBe(1); ticks(r, 3); expect(r.prompt).toBe('take'); ticks(r, 30, E); expect(r.mandibles.carrying).toBe('meat'); });
 });
 

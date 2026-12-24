@@ -69,6 +69,9 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
   let last = now(), next = last;
   const gait = new Gait(ant.home, next, (at, f) => (walk.stem ? walk.foothold(walk.stem, at) : ground.plant(at, f))), loose = createLoose(() => run);
   const pieces = { fruit: carried('fruit'), seed: carried('seed'), meat: carried('meat'), soil: carried('soil') };
+  /** A loaded colony may begin with something in the mandibles. */
+  const holds = () => { ant.hold(run.mandibles.carrying ? pieces[run.mandibles.carrying] : null); };
+  holds();
   stage.lit(world.below, ant.root, loose.group, ...Object.values(pieces));
   scene.add(loose.group);
 
@@ -84,7 +87,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
   const begin = (from?: SaveData): Session => {
     run = colony(from);
     last = next = now();
-    clock.clear(); ticks.clear(); ant.hold(null);
+    clock.clear(); ticks.clear(); holds();
     // Twice, so that nobody is drawn on the way from where they were.
     for (let i = 0; i < 2; i++) { sisters.tick(); people.tick(); }
     hint = hinted(); nose = 0;
@@ -101,7 +104,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
   const show = () => {
     if (run.events.includes('spray')) spray.fire(add(headOf(walk.position, walk.heading), walk.up, 0.02), aim());
     if (run.events.includes('takeover')) { last = next; lookAhead(); }
-    if (run.events.length) ant.hold(run.mandibles.carrying ? pieces[run.mandibles.carrying] : null);
+    if (run.events.length) holds();
   };
 
   const timer = new THREE.Timer(), subject = new THREE.Vector3(), warmed = stage.warm();

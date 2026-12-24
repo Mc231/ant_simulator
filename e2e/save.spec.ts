@@ -11,7 +11,7 @@ test('a colony is saved, goes on after a reload, and is replaced only after the 
   const saved = await game.colony(); expect(saved).toMatchObject({ nestmates: 12, store: { fruit: 3 }, counters: { playerDeliveries: 1 } }); expect(saved.brood).toHaveLength(2);
   expect(JSON.parse((await game.kept('ant.chapter'))!).data).toMatchObject({ chapterDone: false, playS: saved.playS });
 
-  await page.reload(); await game.focused('start-continue'); await expect(game.id('start-continue')).toContainText('13 ants'); await game.press('Enter'); await game.playing();
+  await game.reload(); await game.focused('start-continue'); await expect(game.id('start-continue')).toContainText('13 ants'); await game.press('Enter'); await game.playing();
   await expect(game.id('status')).toContainText('Food in the nest 6'); await expect(game.id('status')).toContainText('Young 2'); expect(await game.ask((a) => a.run.seed)).toBe(saved.seed); expect(await game.ask((a) => a.run.ticks / 30)).toBeGreaterThanOrEqual(saved.playS); expect(await game.ask((a) => a.run.food.loose.map((l) => [l.kind, Math.round(l.x), Math.round(l.z)]))).toEqual([['seed', 50, -8]]);
 
   // Cancel has the focus, and leads back to where it was asked.
@@ -27,7 +27,7 @@ test('a broken save is copied and reported; one that cannot be copied is lost on
     const put = Storage.prototype.setItem; Storage.prototype.setItem = function (k: string, v: string) { if (sessionStorage.length && k.startsWith('ant.save.broken')) throw new Error('full'); put.call(this, k, v); };
   });
   await game.open(); await game.focused('start-new'); await expect(game.id('start-note')).toHaveText('The saved colony could not be read. A copy was kept'); expect(await game.kept('ant.save.broken')).toBe('broken'); expect(await game.kept('ant.save')).toBe('broken');
-  await page.evaluate(() => { localStorage.setItem('ant.save', 'worse'); sessionStorage.setItem('full', '1'); }); await page.reload();
+  await page.evaluate(() => { localStorage.setItem('ant.save', 'worse'); sessionStorage.setItem('full', '1'); }); await game.reload();
   await game.focused('start-new'); await expect(game.id('start-note')).toContainText('no copy'); await game.press('Enter'); await game.focused('replace-no'); await expect(game.id('page-replace')).toContainText('The old save cannot be kept. Start anyway?');
   await game.press('Escape'); expect(await game.kept('ant.save')).toBe('worse'); await game.press('Enter', 'Tab', 'Enter'); await game.playing(); await game.run(5); await game.press('Escape'); await game.focused('start-continue'); expect((await game.colony()).nestmates).toBe(12);
 });

@@ -52,7 +52,7 @@ describe('repair', () => {
   it('closes quests that are not made yet; they open by themselves once they are', () => { const now = states(record({ M1: 'done', M2: 'done', M3: 'active', S1: 'done' }), QUESTS as QuestDef[]); expect(now.quests).toMatchObject({ M2: 'done', M3: 'closed', S1: 'closed', S2: 'open' }); expect(states(now).quests).toMatchObject({ M3: 'open', S1: 'open' }); });
   it('fits the loads to quest M2', () => {
     const loads = (state: QuestState, n: number) => { const d = states(record({ M1: 'done', M2: state }, { loads: n })); return [d.quests.M2, d.loads]; };
-    expect(loads('open', 5)).toEqual(['open', 0]); expect(loads('active', 5)).toEqual(['active', 5]); expect(loads('active', 12)).toEqual(['ready', 12]); expect(loads('ready', 0)).toEqual(['ready', 12]); expect(loads('done', 3)).toEqual(['done', 12]); expect(states(record({ M1: 'active', M2: 'active' }, { loads: 7 }))).toMatchObject({ quests: { M2: 'closed' }, loads: 0 }); expect(new Quests(record({ M1: 'done', M2: 'active' }, { loads: 7 })).record.loads).toBe(7);
+    expect(loads('open', 5)).toEqual(['open', 0]); expect(loads('active', 5)).toEqual(['active', 5]); expect(loads('active', 9)).toEqual(['ready', 9]); expect(loads('ready', 0)).toEqual(['ready', 9]); expect(loads('done', 3)).toEqual(['done', 9]); expect(states(record({ M1: 'active', M2: 'active' }, { loads: 7 }))).toMatchObject({ quests: { M2: 'closed' }, loads: 0 }); expect(new Quests(record({ M1: 'done', M2: 'active' }, { loads: 7 })).record.loads).toBe(7);
   });
 });
 

@@ -3,10 +3,11 @@ import type { GameEvent, Session } from '../game/session';
 import type { Locomotion } from '../sim/locomotion';
 import { HEALTH } from '../sim/tick';
 import { h } from './dom';
+import { Messages } from './messages';
 import { TalkHud } from './talk';
 import { DYING, ENDED, FLASH, HINT, MESSAGE, NOTICE, PROMPT, QUEST, SOIL, WARNING } from './texts';
 
-const SHORT = 0.7, LONG = 3, HINTED = 10;
+const SHORT = 0.7, HINTED = 10;
 /** What the player is told at once about something that happened. */
 const FLASHES: Partial<Record<GameEvent, keyof typeof FLASH>> = { strike: 'strike', clank: 'clank', alarm: 'alarm', shaken: 'shaken', help: 'help', dump: 'dump', 'tick-dead': 'dead' };
 
@@ -24,8 +25,9 @@ export class Hud {
   /** For screen readers; it stays there while pages are open. */
   private readonly live = h('p', { class: 'sr', role: 'status', 'aria-live': 'polite', testid: 'live' });
   private readonly talk: TalkHud;
+  private readonly messages = new Messages();
+  private told = 0;
   private blowLeft = 0;
-  private wordsLeft = 0;
   private hintLeft = HINTED;
   private hurt = 0;
 
@@ -42,17 +44,20 @@ export class Hud {
 
   /** A short word on what the player just did. */
   flash(text: string, bright = true): void { this.blow.textContent = text; this.blow.style.color = bright ? 'var(--amber)' : '#d6d0c0'; this.blowLeft = SHORT; }
-  /** Something that happened to the colony. */
-  tell(text: keyof typeof MESSAGE | { text: string }): void { this.words.textContent = this.live.textContent = typeof text === 'string' ? MESSAGE[text] : text.text; this.wordsLeft = LONG; }
+  /** Something about the colony. @param game it happened in the game, and is not a word of the page round it, which waits */
+  tell(text: keyof typeof MESSAGE | { text: string }, game = false): void { this.messages.tell(typeof text === 'string' ? MESSAGE[text] : text.text, game); this.speak(); }
+  /** Another colony begins: what was still to be told of the last one is not. */
+  forget(): void { this.messages.clear(); this.speak(); }
+  private speak(): void { const { text, turn } = this.messages; if (turn !== this.told) { this.told = turn; this.words.textContent = this.live.textContent = text; } }
 
   /** After every tick of the rules. */
   tick(run: Session): void {
     for (const e of run.events) { const f = FLASHES[e]; if (f) this.flash(FLASH[f], f !== 'clank'); }
-    if (run.events.includes('born')) this.tell('born');
-    if (run.events.includes('grown')) this.tell('grown');
+    if (run.events.includes('born')) this.tell('born', true);
+    if (run.events.includes('grown')) this.tell('grown', true);
     for (const { id, state } of run.quests.news) {
       const { name, ender } = run.quests.def(id);
-      if (state === 'done') this.tell({ text: QUEST.done(name) }); else if (state === 'ready') this.tell({ text: QUEST.ready(NAMES[ender]) });
+      if (state === 'done') this.tell({ text: QUEST.done(name) }, true); else if (state === 'ready') this.tell({ text: QUEST.ready(NAMES[ender]) }, true);
     }
     this.talk.tick(run);
   }
@@ -70,9 +75,10 @@ export class Hud {
 
   /** Every picture. @param fed a tick feeds on the player @param aims shows the dot to aim with */
   draw(dt: number, time: number, fed: boolean, aims: boolean, still: boolean): void {
-    this.blowLeft -= dt; this.wordsLeft -= dt; this.hintLeft -= dt;
+    this.blowLeft -= dt; this.hintLeft -= dt;
+    this.messages.step(dt); this.speak();
     this.blow.style.opacity = String(Math.max(0, Math.min(1, this.blowLeft * 4)));
-    this.words.style.opacity = String(Math.max(0, Math.min(1, this.wordsLeft * 4)));
+    this.words.style.opacity = String(Math.max(0, Math.min(1, this.messages.left * 4)));
     this.hint.classList.toggle('hidden', this.hintLeft <= 0);
     this.hurt += ((fed ? 1 : 0) - this.hurt) * (1 - Math.exp(-dt / 0.12));
     this.edge.style.opacity = String(this.hurt * (still ? 0.8 : 0.8 + 0.2 * Math.sin(time * 6)));

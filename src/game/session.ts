@@ -20,7 +20,7 @@ import { Ticks, type Tick } from '../sim/tick';
 import { Trail } from '../sim/trail';
 import { norm, UP, vec, type Vec3 } from '../sim/vec';
 import { Dialogue } from './dialogue';
-import { peopleOf, type Person } from './people';
+import { barkBody, peopleOf, type Person } from './people';
 import type { QuestId } from './quest-data';
 import { Quests } from './quests';
 import type { SaveData } from './save';
@@ -170,7 +170,9 @@ export class Session {
     this.brood.second = this.quests.has('places');
     this.caretakers = new Caretakers(nest, new Rng(lot + 2), this.brood.places);
     if (this.brood.second) this.caretakers.open('D');
-    if (o.nest) this.body.avoid?.([queenBody(o.nest)]);
+    const bark = barkBody(this.soil);
+    this.colony.solid = [bark];
+    this.body.avoid?.(o.nest ? [queenBody(o.nest), bark] : [bark]);
     if (from) this.restore(from);
     this.inside = isInside(this.depth);
   }
@@ -185,6 +187,7 @@ export class Session {
     this.enemy.killed = c.ticksKilled; this.enemy.killedWithHelp = c.ticksKilledWithHelp;
     for (const s of this.food.sources) if (d.sources[s.id]) Object.assign(s, d.sources[s.id]);
     for (const l of d.loose) this.food.drop(l, l.kind, true);
+    this.colony.carryOn(d.carried); this.mandibles.carrying = d.load;
     this.brood.restore(d.brood.map((y) => y.age), d.eggTimer, this.ants);
     this.body.place(this.home);
   }
@@ -203,6 +206,8 @@ export class Session {
   get seconds(): number { return this.ticks * DT; }
   /** Ants alive, the player's own included. */
   get ants(): number { return this.colony.alive + (this.dying || this.ended ? 0 : 1); }
+  /** The player's ant lives and can do something. At 0 health its death is certain, though `dying` begins at the end of the tick. */
+  private get acts(): boolean { return !this.dying && !this.health.dead; }
   /** Sprinting now. */
   get sprints(): boolean { return this.sprinting > 0; }
   private get depth(): number { const p = this.body.position; return this.nest ? this.soil(p.x, p.z) - p.y : 0; }
@@ -223,7 +228,10 @@ export class Session {
     if (this.ended) return;
     this.ticks++;
     if (this.battle === 'coming') this.battle = 'on';
-    const input = this.speak(this.dying ? NO_INPUT : wish);
+    // The key is watched while nobody lives to use it, too.
+    const sprays = !!wish.acid && !this.acidHeld;
+    this.acidHeld = !!wish.acid;
+    let input = this.speak(this.dying ? NO_INPUT : wish);
     const moving = Math.hypot(input.move.x, input.move.y, input.move.z) > 0;
     const sprint = moving && input.sprint && !this.energy.tired;
     this.call(input);
@@ -236,11 +244,13 @@ export class Session {
     const landed = this.offBlade && !this.body.falling;
     if (landed || this.body.stem) this.offBlade = false;
     this.onBlade = !!this.body.stem;
-    if (!this.dying) this.fight(input);
+    if (this.acts) this.fight(input, sprays);
     this.enemies(landed, ridden);
+    // Whoever an enemy has just killed does nothing more.
+    if (!this.acts) input = NO_INPUT;
 
     this.digging.step();
-    if (!this.dying) { this.hands(input, moving); this.muster(input); }
+    if (this.acts) { this.hands(input, moving); this.muster(input); }
     this.food.step(this.body.position);
     if (!this.dying) {
       const effort: Effort = !moving ? 'idle' : sprint ? 'sprint' : 'walk';
@@ -254,6 +264,8 @@ export class Session {
     else if (Math.abs(p.x) <= HALF && Math.abs(p.z) <= HALF) { const at = this.inside ? p : this.trail.step(p); if (this.layer.lay(this.scent, at.x, at.z)) this.playerDeposits++; }
     this.colony.enemies = this.enemy.all;
     this.colony.step();
+    // Only now: helpers kill too.
+    for (let n = this.enemy.count(); n > 0; n--) this.events.push('tick-dead');
     for (const k of this.colony.delivered) { this.store.add(k); this.events.push('nestmate-deliver'); }
     if (this.digging.grew) this.grown();
     this.brood.step(this.ants, () => this.colony.birth());
@@ -337,24 +349,21 @@ export class Session {
     this.events.push('alarm');
   }
 
-  /** Bite and acid of the player. */
-  private fight(input: PlayerInput): void {
+  /** Bite and acid of the player. @param pressed the acid key went down in this tick */
+  private fight(input: PlayerInput, pressed: boolean): void {
     const { combat } = this, all = this.enemy.all, loaded = this.mandibles.carrying !== null, target = this.target;
     if (loaded) { combat.cancel(); if (input.bite && !this.held && target) this.say('loaded'); }
     if (!input.bite) this.fought = false;
     else if (target || combat.biting) this.fought = true;
     combat.stepBite(input.bite && !loaded, all, this.head, this.heading, this.clear);
     if (combat.struck) this.events.push(combat.struck === 'soft' ? 'strike' : 'clank');
-    const pressed = !!input.acid && !this.acidHeld;
-    this.acidHeld = !!input.acid;
     if (combat.stepAcid(pressed, this.inside, all, this.head, norm(input.aim ?? this.heading), this.clear)) this.events.push('spray');
     else if (pressed && !combat.sprays) this.say('no-acid');
   }
 
   private enemies(landed: boolean, ridden: boolean): void {
     const b = this.body, stem = b.stem ?? null;
-    const died = this.enemy.step({ position: b.position, heading: this.heading, up: b.up ?? UP, stem, onGround: !stem && !b.falling && !this.inside, inside: this.inside, alive: !this.dying, landed, sprinting: this.sprinting }, this.colony.ants);
-    for (let i = 0; i < died.length; i++) this.events.push('tick-dead');
+    this.enemy.step({ position: b.position, heading: this.heading, up: b.up ?? UP, stem, onGround: !stem && !b.falling && !this.inside, inside: this.inside, alive: !this.dying, landed, sprinting: this.sprinting }, this.colony.ants);
     const rides = this.enemy.attached !== null;
     if (rides && !ridden) { this.events.push('attached'); this.sprinting = 0; }
     if (!rides && ridden && !this.dying) this.events.push('shaken');

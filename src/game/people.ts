@@ -1,12 +1,16 @@
 import type { Nest } from '../sim/nest';
-import { QUEEN_HEIGHT } from '../sim/queen';
-import { add, len, sub, UP, vec, type Vec3 } from '../sim/vec';
+import { QUEEN_HEIGHT, type Capsule } from '../sim/queen';
+import { add, len, norm, scale, sub, UP, vec, type Vec3 } from '../sim/vec';
 import type { Speaker } from './lines';
 
 /** Height of the body centre of everybody but the queen over the floor. */
 export const PERSON_HEIGHT = 0.155;
 /** Old Bark's place on the mound. */
 export const BARK = { x: 2.6, z: 3 };
+/** Where he looks: past the entrance. */
+export const BARK_LOOKS = norm(vec(-BARK.x - 1.2, 0, 0.6 - BARK.z));
+/** His solid body, as long as he is from head to gaster, and as wide as his legs keep others away. */
+const HALF_BARK = 0.3, BARK_RADIUS = 0.5;
 /** How near one must be to talk, and how far away the talk ends. */
 const REACH = 1.5, QUEEN_REACH = 2.2, LEAVES = 2.5;
 
@@ -27,6 +31,12 @@ export function peopleOf(nest: Nest, soil: (x: number, z: number) => number): Pe
     { who: 'tilly', at: add(nest.floor('N', 0, 0), UP, PERSON_HEIGHT), reach: REACH, inside: true },
     { who: 'bark', at: vec(BARK.x, soil(BARK.x, BARK.z) + PERSON_HEIGHT, BARK.z), reach: REACH, inside: false },
   ];
+}
+
+/** Old Bark as something that nobody walks through; he stands where everybody comes past. @param soil as for `peopleOf` */
+export function barkBody(soil: (x: number, z: number) => number): Capsule {
+  const at = vec(BARK.x, soil(BARK.x, BARK.z) + PERSON_HEIGHT, BARK.z), end = scale(BARK_LOOKS, HALF_BARK);
+  return { a: sub(at, end), b: add(at, end), radius: BARK_RADIUS };
 }
 
 export const inReach = (p: Person, from: Vec3): boolean => len(sub(p.at, from)) <= p.reach;

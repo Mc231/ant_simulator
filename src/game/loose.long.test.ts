@@ -34,6 +34,6 @@ it.each([1, 2, 3])('nothing is lost or doubled when carriers die, seed %i', (see
 it.each([1, 2, 3])('nothing is lost or doubled when the game is saved and loaded on the way, seed %i', (seed) => {
   let r = start(seed); errand(r, 6, 21); let i = 0;
   while (r.colony.ants.filter((a) => a.carrying).length < 3 && i++ < 3000) r.tick(NO_INPUT);
-  const kept = JSON.parse(JSON.stringify(snapshot(r))) as SaveData; expect(kept.loose.length + kept.store.meat).toBe(7);
+  const kept = JSON.parse(JSON.stringify(snapshot(r))) as SaveData; expect(kept.loose.length + kept.carried.length + kept.store.meat).toBe(7); expect(kept.carried.length).toBeGreaterThanOrEqual(2);
   r = start(seed, kept); expect(meat(r)).toBe(21); errand(r, 0, 21); wait(r, 120, 21); expect(r.store.count('meat')).toBe(7);
 });

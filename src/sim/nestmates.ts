@@ -1,9 +1,11 @@
 import { cellCentre, DT, HALF, NEST_RADIUS, REACH, type FoodKind, type Vec2 } from './config';
 import type { HomeField } from './flow';
 import { landed, type Food, type Piece, type Source } from './food';
+import { fromAxis, wayOut, type Capsule } from './queen';
 import type { Rng } from './rng';
 import type { Tick } from './tick';
 import { ScentLayer, TRAIL_THRESHOLD, type ScentField } from './scent';
+import { len, UP, vec } from './vec';
 
 export const STATES = ['idle', 'searching', 'following', 'lost', 'biting', 'fetching', 'returning', 'resting', 'helping', 'digging', 'dead', 'unborn'] as const;
 export type State = (typeof STATES)[number];
@@ -57,6 +59,8 @@ const CALLABLE: readonly State[] = ['searching', 'following', 'lost', 'fetching'
 
 const lives = (a: Nestmate) => a.state !== 'dead' && a.state !== 'unborn';
 const fresh = (state: State): Nestmate => ({ state, x: 0, z: 0, heading: 0, carrying: null, time: 0, noScent: 0, source: null, piece: null, layer: new ScentLayer(0.15), health: FULL, body: false, struck: 0, place: 0 });
+/** How far a place is from the line in a solid body, seen from above. */
+const beside = (c: Capsule, x: number, z: number) => len(fromAxis(c, vec(x, c.a.y, z)));
 const wrap = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
 export class Colony {
@@ -70,6 +74,8 @@ export class Colony {
   enemies: readonly Tick[] = [];
   /** Where there is something to dig. */
   site: Site | null = null;
+  /** Bodies above ground that nestmates go round. They are too small for the field of the ways home, which knows whole cells. */
+  solid: readonly Capsule[] = [];
   private alarmAt: Vec2 = { x: 0, z: 0 };
   private alarmTime = 0;
   private clock = 0;
@@ -91,6 +97,15 @@ export class Colony {
     const a = this.ants.find((b) => b.state === 'unborn');
     if (a) Object.assign(a, fresh('idle'));
     return !!a;
+  }
+
+  /** Those who carried food when the game was saved go on home with it, each from its place, or from where it begins if nobody can stand there. @param loads not more than there are living ants, in a colony that has just begun */
+  carryOn(loads: readonly (Vec2 & { kind: FoodKind })[]): void {
+    loads.forEach(({ kind, x, z }, i) => {
+      const a = this.ants[i], d = this.home.direction(this.home.at(x, z) < Infinity ? Object.assign(a, { x, z }) : a);
+      Object.assign(a, { carrying: kind, heading: Math.atan2(d.z, d.x) });
+      this.enter(a, 'returning');
+    });
   }
 
   /** Gives one ant away to the player: idle, else resting, else the one nearest to the nest. */
@@ -117,7 +132,7 @@ export class Colony {
       if (called.length >= AT_LEAST) break;
       if (a.state !== state) continue;
       a.heading = way + (called.length - 1) * 0.35;
-      a.x = Math.cos(a.heading) * NEST_RADIUS; a.z = Math.sin(a.heading) * NEST_RADIUS;
+      Object.assign(a, this.free({ x: Math.cos(a.heading) * NEST_RADIUS, z: Math.sin(a.heading) * NEST_RADIUS }));
       called.push(a);
     }
     for (const a of called) { this.enter(a, 'helping'); a.struck = 0; }
@@ -162,8 +177,14 @@ export class Colony {
     let best = -1, v = TRAIL_THRESHOLD;
     for (const c of this.entrance) if (this.scent.cells[c] > v || (best < 0 && this.scent.cells[c] >= v)) { best = c; v = this.scent.cells[c]; }
     if (best < 0) return;
-    Object.assign(ant, cellCentre(best));
+    Object.assign(ant, this.free(cellCentre(best)));
     this.follow(ant);
+  }
+
+  /** The nearest place outside all solid bodies, for whoever comes out of the nest. */
+  private free({ x, z }: Vec2): Vec2 {
+    for (const c of this.solid) if (beside(c, x, z) < c.radius) { const out = wayOut(c, vec(x, c.a.y, z), UP, c.radius); x += out.x; z += out.z; }
+    return { x, z };
   }
 
   /** Joins a trail facing away from the nest. */
@@ -332,6 +353,8 @@ export class Colony {
   private shift(a: Nestmate, heading: number, step: number): boolean {
     const x = a.x + Math.cos(heading) * step, z = a.z + Math.sin(heading) * step, edge = HALF - 0.01;
     if (Math.abs(x) > edge || Math.abs(z) > edge || this.home.isBlocked(x, z)) return false;
+    // Never deeper into a solid body; away from it always, so that nobody can be caught in one.
+    for (const c of this.solid) { const d = beside(c, x, z); if (d < c.radius && d < beside(c, a.x, a.z)) return false; }
     a.x = x; a.z = z;
     return true;
   }

@@ -5,7 +5,7 @@ import type { Rest } from './rest';
 import { vec, type Vec3 } from './vec';
 
 /** Loads of soil in room D in all, and after how many of them it grows. */
-export const LOADS = 12, STAGE = 4;
+export const LOADS = 9, STAGE = 3;
 /** How far the room is dug once so many loads are out. */
 export const stageOf = (dumped: number): number => Math.floor(dumped / STAGE);
 /** From how near the wall one can dig. */
@@ -19,7 +19,7 @@ const DEEP = 0.5;
 export const HEAP: Vec2 = { x: 6.6, z: 0.9 };
 
 /**
- * The soil of room D (chapter-1 §4). Each of the 12 loads is in exactly one place: in the wall, taken by a helper who
+ * The soil of room D (chapter-1 §4). Each of the 9 loads is in exactly one place: in the wall, taken by a helper who
  * works on it, in the player's mandibles, lying loose, or dumped.
  */
 export class Digging implements Soil {

@@ -17,12 +17,12 @@ A layer imports only from the layers below it. `npm run lint` checks this.
 - Plain TypeScript without libraries. Vectors are plain `{ x, y, z }` (`vec.ts`), y up, 1 unit = 1 cm.
 - `Session` (`game/session.ts`) is the whole game. Once per step (30 per second) the shell calls `tick(input)`, then reads the state and the `events` of that step.
 - `sim/brood.ts` (queen's laying, young) changes the game; `sim/caretakers.ts` only supplies walkers to draw, but runs in the core with its own `Rng`, so that a port shows the same nest.
-- Digging: `sim/dig.ts` keeps the 12 loads and sets `nest.digStage`. The nest changes its shape during play: ask `nest.half(room)`, never the table. `sim/diggers.ts` says where helpers would be seen; `sim/walkway.ts` holds how anyone walks in the nest for the picture.
+- Digging: `sim/dig.ts` keeps the 9 loads and sets `nest.digStage`. The nest changes its shape during play: ask `nest.half(room)`, never the table. `sim/diggers.ts` says where helpers would be seen; `sim/walkway.ts` holds how anyone walks in the nest for the picture.
 - `game/signs.ts`: scent signs and the guiding line in the nest while F is held; a shell only draws them.
 - `sim/rest.ts` works out where loose food comes to rest, `sim/trail.ts` where the player's scent lands beside obstacles. `Food.loose` holds the place of rest at once; `flying` gives the shell the way there.
 - `game/save.ts`: what is kept of a colony (`SaveData`, `repair`, `snapshot`), the one place it is kept in (`SaveBook`), and when (`Autosave`). `SessionOptions.from` builds a session from it. A new system adds its fields with a default, so that older saves load.
 - Talking and quests: `game/quests.ts` (states) reads the table `quest-data.ts`; `dialogue.ts` chooses lines from `lines.ts` and reports a finished talk to `Quests`; `goals.ts` says where the star stands. `Session` feeds both and gives the rewards. A new quest is a row in the table with its switch `made`.
-- Solid bodies that nobody climbs (the queen) are capsules in `sim/queen.ts`; `Locomotion` slides along them.
+- Solid bodies that nobody climbs (the queen, Old Bark) are capsules (`sim/queen.ts`, `barkBody` in `game/people.ts`); `Locomotion` slides along them, and nestmates go round those in `Colony.solid`. A character that moves must move its capsule with it.
 - Nothing in it reads a clock, the screen or an unseeded random number. Same seed and inputs give the same game.
 
 ## What a shell must provide
@@ -50,6 +50,7 @@ Plain DOM and one style sheet, no framework.
 | `shell.ts` | Leads from page to page and into the game, saves, holds the settings in use. States: `loading`, `title`, `paused`, `play`; the rules run only in `play` |
 | `menu.ts` | Start screen, question, settings; keyboard and focus |
 | `hud.ts` | What is written over the picture in play, and the live region |
+| `messages.ts` | Which message about the colony is shown, one after the other; the game before the page |
 | `talk.ts` | Quest line, dialogue box, call-outs, first hint |
 | `notices.ts` | Loading, no WebGPU, failed files, lost graphics |
 | `texts.ts` | Every text |
@@ -61,7 +62,7 @@ Plain DOM and one style sheet, no framework.
 
 - `/` start screen. **`/?play`** a new colony (seed 1) at once, without reading or writing a save: for scripts and measurements, also `/?play&gpu`, and `/?play&laying` for a queen that lays without quest M1. `scale=`, `taps=` lighten the picture. `?view=`, `?set=` and `?scene=nest-life` are the look tests.
 - The dev server offers `window.__ant` (session, body, camera, world, shell); a build does not.
-- `npm run e2e` runs `e2e/` in the installed Chrome with a window, so that the real graphics card draws. It starts its own server on a free port with its own cache; `E2E_URL=http://localhost:5199 npm run e2e` uses a running one. A window steered by a test does not get the mouse lock, so that is played in the test.
+- `npm run e2e` runs `e2e/` in the installed Chrome with a window, so that the real graphics card draws. It starts its own server on a free port with its own cache; `E2E_URL=http://localhost:5199 npm run e2e` uses a running one. Its own server does not watch the files, so that a file saved meanwhile loads no page anew in a test; one at `E2E_URL` does. A test waits for the first pictures with `game.open()` and `game.reload()`, never with `page.reload()` alone. A window steered by a test does not get the mouse lock, so that is played in the test.
 
 ## How the forest stays fast
 

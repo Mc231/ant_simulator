@@ -23,6 +23,8 @@ export interface SaveData extends QuestRecord {
   sources: Record<string, { left: number; empty: number }>;
   /** Food on the ground and on the floors of the nest, oldest first. */
   loose: { kind: FoodKind; x: number; y: number; z: number }[];
+  /** What nestmates were carrying, each at its place, and the player. It is not lying anywhere, so the limit of loose pieces does not touch it. */
+  carried: { kind: FoodKind; x: number; z: number }[]; load: FoodKind | null;
   /** `deaths` counts nestmates and ants of the player. */
   counters: { births: number; deaths: number; playerDeliveries: number; nestmateDeliveries: number; ticksKilled: number; ticksKilledWithHelp: number };
 }
@@ -58,7 +60,7 @@ export function repair(v: unknown): SaveData | null {
   const store = fields(v.store), counts = { fruit: whole(store.fruit, 0, MOST, 0), seed: whole(store.seed, 0, MOST, 0), meat: whole(store.meat, 0, MOST, 0) };
   const pile = (Array.isArray(store.pile) ? store.pile : []).slice(0, PILE).filter((k): k is FoodKind => KINDS.includes(k as FoodKind));
   const ages = (Array.isArray(v.brood) ? v.brood : []).map((y: unknown) => fields(y).age).filter(isNumber).map((a) => whole(a, 0, GROWS, 0)).sort((a, b) => b - a);
-  const loose = (Array.isArray(v.loose) ? v.loose : []).map(fields).filter((l) => KINDS.includes(l.kind as FoodKind) && isNumber(l.x) && isNumber(l.z)).slice(-MOST_LOOSE);
+  const pieces = (l: unknown) => (Array.isArray(l) ? l : []).map(fields).filter((p) => KINDS.includes(p.kind as FoodKind) && isNumber(p.x) && isNumber(p.z)), loose = pieces(v.loose).slice(-MOST_LOOSE);
   const sources = fields(v.sources), counters = fields(v.counters), n = (k: string) => whole(counters[k], 0, MOST, 0);
   const quests = questsOf(v, ages.length > 0 || n('births') > 0 || n('playerDeliveries') + n('nestmateDeliveries') >= 5), places = PLACES + (quests.quests.M2 === 'done' ? MORE_PLACES : 0);
   return {
@@ -74,6 +76,8 @@ export function repair(v: unknown): SaveData | null {
       return [id, { left, empty: left ? 0 : whole(s.empty, 0, EMPTY, 0) }];
     })),
     loose: loose.map((l) => ({ kind: l.kind as FoodKind, x: real(l.x, -HALF, HALF, 0), y: real(l.y, -HIGH, HIGH, HIGH), z: real(l.z, -HALF, HALF, 0) })),
+    // Nobody carries more than one piece.
+    carried: pieces(v.carried).slice(0, nestmates).map((l) => ({ kind: l.kind as FoodKind, x: real(l.x, -HALF, HALF, 0), z: real(l.z, -HALF, HALF, 0) })), load: KINDS.includes(v.load as FoodKind) ? (v.load as FoodKind) : null,
     counters: { births: n('births'), deaths: n('deaths'), playerDeliveries: n('playerDeliveries'), nestmateDeliveries: n('nestmateDeliveries'), ticksKilled: n('ticksKilled'), ticksKilledWithHelp: n('ticksKilledWithHelp') },
   };
 }
@@ -81,15 +85,15 @@ export function repair(v: unknown): SaveData | null {
 /** What is to be kept of a running game. */
 export function snapshot(run: Session): SaveData {
   const { store, colony, brood, enemy } = run;
-  // What is being carried would be gone after loading: it is kept as if it lay there. Soil is in the wall of room D again.
-  const carried = [...colony.ants.map((a) => ({ kind: a.carrying, x: a.x, y: HIGH, z: a.z })), { kind: run.mandibles.carrying, ...run.body.position }].filter((l) => l.kind && l.kind !== 'soil');
   return repair({
     ...run.quests.record,
     seed: run.seed, playS: run.seconds, gapS: run.gap * DT, longestGapS: run.longestGap * DT,
     store: { fruit: store.count('fruit'), seed: store.count('seed'), meat: store.count('meat'), pile: store.shown },
     nestmates: colony.alive, brood: brood.ages.map((age) => ({ age })), eggTimer: brood.timer(run.ants), energy: run.energy.value, health: run.health.value,
     sources: Object.fromEntries(run.food.sources.map((s) => [s.id, { left: s.left, empty: s.empty }])),
-    loose: [...run.food.loose.map(({ kind, x, y, z }) => ({ kind, x, y, z })), ...carried],
+    loose: run.food.loose.map(({ kind, x, y, z }) => ({ kind, x, y, z })),
+    // Soil is no food and left out: it is in the wall of room D again.
+    carried: colony.ants.filter((a) => a.carrying).map(({ carrying: kind, x, z }) => ({ kind, x, z })), load: run.mandibles.carrying,
     counters: { births: run.births, deaths: run.lost, playerDeliveries: run.playerDeliveries, nestmateDeliveries: colony.deliveries, ticksKilled: enemy.killed, ticksKilledWithHelp: enemy.killedWithHelp },
   } satisfies { [K in keyof SaveData]: unknown })!;
 }
