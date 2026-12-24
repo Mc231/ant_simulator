@@ -6,13 +6,12 @@ The one list of everything we build, plan or might build. Order = priority. How 
 
 | Id | What | State | Spec |
 |---|---|---|---|
-| F-04 | Talking and quests: Old Bark, "A Hungry Queen", "The High View"; first B-08 | being built | [chapter-1](specs/chapter-1.md) §5, slice 3 |
+| F-05 | Digging: "Room to Grow", a second nursery; with it B-03: scent signs and the guiding line on `F` in the nest | being built | [chapter-1](specs/chapter-1.md) §4, slice 4 |
 
 ## Next: chapter 1, "The Hungry Queen" (approved)
 
 | Id | What | You get | Spec |
 |---|---|---|---|
-| F-05 | Digging: "Room to Grow" | A second nursery | chapter-1 §4 |
 | F-06 | "Meat for the Young", Nettle as companion | Playable up to here | chapter-1 §5, §6 |
 | F-10 | Sound and music: steps, wind, nest, fights | The forest can be heard | [sound](specs/sound.md) |
 | F-07 | Longshadow, the spider; end of the chapter | Pictures first, then the fight | chapter-1 §7, §8 |
@@ -28,6 +27,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | F-02 Queen Orsa, nurse Tilly, eggs and young | Go down into the nest, follow the map to Queen and Nursery. Bring meat from the beetle: she lays, after 4 minutes a new ant is born. [Pictures](pictures/f-02-nest-lives.jpg) |
 | F-03 Saving and main menu | Start the game, play, press Esc, close the page, open it again and press Continue. By hand only: click to look with the mouse, then Esc and Continue. [Pictures](pictures/f-03-menu.jpg) |
 | B-06 Meat thrown down | Climb the branch to the beetle, hold E, press Q, several times. Go home laying a trail (Space): your helpers fetch the pieces. [Pictures](pictures/b-06-growth.jpg) |
+| F-04 First quests | New colony, follow the star down to Orsa, do "A Hungry Queen"; then Old Bark on the mound and his three tall blades. Hold F over a trail. Is it always clear where to go? [Pictures](pictures/f-04-quests.jpg) |
 | Vision | Read [vision](vision.md), correct what is wrong |
 
 ## Later (wanted, no approved spec yet)
@@ -57,9 +57,8 @@ The one list of everything we build, plan or might build. Order = priority. How 
 |---|---|---|
 | B-01 | Loading takes 4 to 5 seconds | medium |
 | B-02 | Files are 185 MB; goal 120 MB | medium, needed for F-11 |
-| B-03 | Scent signs and the guiding line on `F` do not work in the nest yet | medium |
 | B-04 | View rolls a lot when walking over stones with the automatic camera | small |
-| B-08 | Scent vision (F) turns the picture grey, but trails above ground do not glow | **with F-04** |
+| B-09 | Nestmates can walk through Old Bark | small |
 | B-07 | One frame in twenty takes 16 to 17 ms in the queen's room and the nursery (goal 16.6); it was so before the characters came in, cause unknown | small |
 | B-05 | Code of the nest and the fighting has had no independent review yet | medium, in F-08 at the latest |
 
@@ -78,6 +77,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | F-02 The nest lives: queen, nurse, brood, caretakers; the colony grows | 2026-12-24 |
 | F-03 Saving, simple main menu, settings; the queen has a solid body; browser tests with real keys | 2026-12-24 |
 | B-06 Growth: brood takes 4 minutes, helpers fetch dropped food; with 10 places 2.5 instead of 1.0 births a minute | 2026-12-24 |
+| F-04 Talking, quests "A Hungry Queen" and "The High View", Old Bark; B-08 trails glow with F | 2026-12-24 |
 
 ## How to use it
 

@@ -2,8 +2,8 @@ import type { FoodKind, Vec2 } from '../sim/config';
 import type { Nest, NodeId } from '../sim/nest';
 import { len, sub, type Vec3 } from '../sim/vec';
 
-/** How far the map reaches from its middle to its rim, in cm. */
-export const RANGE = { out: 45, nest: 17 };
+/** How far the map reaches from its middle to its rim, in cm; `high` above ground once S2 is done. */
+export const RANGE = { out: 45, high: 70, nest: 17 };
 /** Rooms with a name on the map. */
 export const ROOMS: readonly (readonly [NodeId, string])[] = [['E', 'Exit'], ['S', 'Store'], ['Q', 'Queen'], ['N', 'Nursery'], ['G', 'Guards']];
 
@@ -46,12 +46,18 @@ export const level = (room: Vec3, player: Vec3): '' | '▲' | '▼' => (room.y -
 
 export interface Way { goal: 'nest' | NodeId; label: string; points: Vec3[]; distance: number }
 
-/** The way that the map marks: home with food, to the store when hungry or loaded, else out. */
-export function wayFor(o: { nest: Nest; position: Vec3; inside: boolean; carrying: FoodKind | null; hungry: boolean }): Way {
-  const p = o.position;
+/** What the star marks: a place above ground, or in a room of the nest. */
+export interface Goal { at: Vec3; label: string; room?: NodeId }
+
+/**
+ * The way that the map marks. Above ground it leads home. In the nest it leads to the star; if the star is above ground,
+ * first to the store for whoever is hungry or has food to bring there, then out.
+ */
+export function wayFor(o: { nest: Nest; position: Vec3; inside: boolean; carrying: FoodKind | null; hungry: boolean; star?: Goal | null }): Way {
+  const p = o.position, room = o.star?.room;
   if (!o.inside) { const e = o.nest.at('E'); return { goal: 'nest', label: 'Nest', points: [p, e], distance: Math.hypot(e.x - p.x, e.z - p.z) }; }
-  const goal = o.carrying || o.hungry ? 'S' : 'E', points = [p, ...o.nest.path(p, goal)];
+  const goal = room ?? (o.carrying || o.hungry ? 'S' : 'E'), points = [p, ...o.nest.path(p, goal)];
   let distance = 0;
   for (let i = 1; i < points.length; i++) distance += len(sub(points[i], points[i - 1]));
-  return { goal, label: goal === 'S' ? 'Store' : 'Exit', points, distance };
+  return { goal, label: room ? o.star!.label : goal === 'S' ? 'Store' : 'Exit', points, distance };
 }

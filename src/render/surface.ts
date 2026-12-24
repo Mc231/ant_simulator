@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { MeshBVH } from 'three-mesh-bvh';
 import type { Frame } from '../sim/gait';
 import { airWorld } from '../sim/airworld';
+import { NEST_RADIUS } from '../sim/config';
 import type { World } from '../sim/locomotion';
 import type { Nest } from '../sim/nest';
 import { add, len, norm, scale, sub, vec, type Vec3 } from '../sim/vec';
@@ -16,6 +17,9 @@ export interface ClimbWorld extends World {
 const CELL = 0.22, SOLE = 0.004;
 /** How far below its resting height a foot can reach. */
 const DROP = 0.2;
+
+/** The thatch of the nest carries the ants a little above the soil. */
+export const mound = (x: number, z: number): number => { const r = Math.hypot(x, z); return 0.25 * Math.min(1, Math.max(0, (NEST_RADIUS - r) / 0.8)) * Math.min(1, Math.max(0, (r - 0.8) / 0.3)); };
 
 /**
  * Everything the ant can walk on. The body follows a softened copy of the ground, worked out only where it is needed;

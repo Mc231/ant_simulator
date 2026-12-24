@@ -132,6 +132,20 @@ Added 2026-12-24 ([decision 11](../decisions.md)). Replaces "`Q` drops the piece
   those already taken (ties: nearer to the point, then catalogue order); if there is none, widen 15 by 5 until there is. Ticks are never placed on them. A blade counts when the player holds it above 85% of its length; what is climbed stays climbed.
 - **Old Bark** stands at (2.6, 3.0) on the mound, Orsa at the centre of Q, Tilly at the centre of N. Characters cannot be hurt, except Nettle and Old Bark in §6 and §7 as stated there.
 
+### 5.1 As built (slice 3: talking, M1, S2)
+
+- **Where:** `game/lines.ts` (every line, compared with the story file by a test), `quest-data.ts` (table), `quests.ts` (states, counts, repair, tracking), `people.ts` (who stands where), `dialogue.ts`, `goals.ts` (star and way), `sim/lookouts.ts` (blades of S2). `render/quest-world.ts` draws Old Bark, the amber drops and the ripe blades; `ui/talk.ts` box, call-outs, quest line and hint.
+- **Not offered before it can be finished:** each quest has a switch `made` in `quest-data.ts`, true for M1 and S2 only. An unmade quest stays `closed`, also in a save; once `made` is true, `repairQuests` opens it in old colonies by itself.
+- **After M1, until M2 is made,** Tilly says `tilly.idle`, Orsa `orsa.idle`, and Old Bark offers S2. `m1.done.2` already sends the player to Tilly.
+- **A save without `quests`** comes from a time when the queen laid from the start. If it shows young, a birth or 5 deliveries, M1 counts as `done` and she goes on laying; otherwise M1 is `open`. No reward is given again.
+- **Order of `E`:** a press that goes to a talk does nothing else until the key is let go. "Hurt" means by an enemy; hunger does not close the box. A short tap between two steps counts.
+- **In the nest** the dotted way leads to the star. If the star is above ground, it leads first to the store for whoever carries food or is hungry, then out. If star and player are on different sides of the ground, the star stands at the entrance.
+- **Tracking is not saved:** after loading, a quest that is ready comes first, then the first in the table that is not done.
+- **S2:** if the forest has not got three such blades, there are none (only in tests). A marked blade is golden above a third of its length and carries a ripe ear beyond its tip; both vanish once it is climbed. Against the low sun the ear is hard to see from afar; the star leads there.
+- **Added after playing:** whoever comes into a room along its ceiling did not find the queen: "Orsa is on the floor of this room. Walk down a wall". Old Bark's place is kept free of needles, or he would stand in the thatch.
+- **Laying in tests and scripts:** `SessionOptions.laying`, in the browser `?play&laying`.
+- **What later slices do:** set `made`; report progress with `quests.add(id, n)` or `reach(id, n)` in `Session.advance`; put a lasting reward into `Session.reward` **and** into the constructor (`quests.has(...)`); give the star its goals in `starOf`; add people in `peopleOf`; say lines in passing with `dialogue.call`; add their fields to `QuestRecord`, `repairQuests` and `Quests.numbers`. M2: `quests.has('places')` already switches `brood.second` and the 10 places in `save.ts` on. M4: `m4.done.1` is not part of the queen's lines; `Dialogue` has no rule yet for a line depending on the number of ants (`m4.few`).
+
 ## 6. Nettle, the companion
 
 - From S1 `done` on she follows 1.2 behind and beside the player, above and below ground, at up to 9.5 units/s; if she is more than 15 away or cannot get there for 3 s she reappears behind the player out of view.
@@ -235,13 +249,13 @@ After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, a
 ### 9.4 As built (slice 2)
 
 **Save (`game/save.ts`)**
-- In it now: `seed`, `playS`, `gapS`, `longestGapS`, `store`, `nestmates`, `brood`, `eggTimer`, `energy`, `health`, `sources`, `counters`. **Not yet:** `quests`, `m1Units`, `loads`, `s2`, `s1Step`, `s1TickDead`, `end`, `counters.chapterSeen`, and their repair rules. Each slice adds its fields to `SaveData`, `repair` and `snapshot` with the defaults of §9.2; the version stays 1, and saves written now load. Until M2 exists the brood is cut to 4 places. `loose` was added on 2026-12-24 (§3.1).
+- In it now: `seed`, `playS`, `gapS`, `longestGapS`, `store`, `nestmates`, `brood`, `eggTimer`, `energy`, `health`, `sources`, `counters`. Since slice 3 also `quests`, `m1Units`, `s2` (see 5.1). **Not yet:** `loads`, `s1Step`, `s1TickDead`, `end`, `counters.chapterSeen`, and their repair rules. Each slice adds its fields to `SaveData`, `repair` and `snapshot` with the defaults of §9.2; the version stays 1, and saves written now load. Until M2 exists the brood is cut to 4 places. `loose` was added on 2026-12-24 (§3.1).
 - `eggTimer` is one number for two clocks: while the safety net is needed the time it has waited, otherwise the time since the last paid egg. Ages of the young are whole seconds, so a reload takes less than a second from each.
 - `counters.deaths` counts nestmates and ants of the player. `longestGapS` is at least `gapS`. A source that has food has `empty` 0. The random numbers go on from `seed` + `playS` in ticks, + 1 for the ticks, + 2 for the caretakers.
 - `Store`: while more than 60 units are there, a gap on the pile is filled with fruit, then seed, then meat, no longer in the order in which they came in. Otherwise nothing changed.
 - `Autosave` decides when. A birth or death that happens while saving is not allowed is saved as soon as it is. After a failed write it tries again 30 s later. The same broken text is not copied twice.
 - **For the boss:** call `Session.startBattle()` inside the tick before the fight: that tick is still saved, from the next one on nothing is, until `endBattle()`. The start screen then shows its text by itself.
-- `ant.chapter`: `chapterDone` false and `sideDone` 0 until there are quests; progress is so far only a birth.
+- `ant.chapter`: `chapterDone` false and `sideDone` 0 until slice 3; now `sideDone` counts, `chapterDone` comes with M4, and a step of a quest is progress like a birth.
 - A write of 60 ants takes 0.6 ms at most (836 bytes).
 
 **Pages (`src/ui`)**
@@ -254,7 +268,7 @@ After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, a
 - Failed files give the message with **Retry** (loads the page again); there are no silent retries. The bar counts files, not bytes. A lost graphics card saves and offers **Reload**.
 - `?play` starts a new colony with seed 1 at once and neither reads nor writes a save.
 
-**Still missing:** the quest line in Continue, the hint about the queen after New colony, `Tab` for quests, chapter page, dialogue, companion and boss texts (with their slices); the designed read-out in play with a sure contrast on bright ground (F-08).
+**Still missing:** chapter page, companion and boss texts (with their slices); the designed read-out in play with a sure contrast on bright ground (F-08).
 
 **Tests:** `save.test.ts` covers Q11, `queen.test.ts` Q17, as far as the systems exist. `e2e/menu.spec.ts` and `e2e/save.spec.ts` cover the parts of Q13 and Q14 about the start screen, question, reload, broken and blocked storage.
 

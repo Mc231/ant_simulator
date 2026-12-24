@@ -1,4 +1,7 @@
-/** Every text of the screens and the read-out. */
+import { NAMES } from '../game/lines';
+import type { Quests } from '../game/quests';
+
+/** Every text of the screens and the read-out. Spoken lines are in `game/lines.ts`. */
 export const NAME = 'Ant Simulator';
 
 export const START = { continue: 'Continue', fresh: 'New colony', settings: 'Settings', keys: 'Keys' };
@@ -21,18 +24,31 @@ export const FAILED = {
 export const LOADING = 'Loading the forest';
 
 export const KEYS: readonly (readonly [readonly string[], string])[] = [
-  [['W', 'S'], 'Walk'], [['A', 'D'], 'Turn'], [['Shift'], 'Run'], [['Mouse'], 'Look, after a click'], [['E'], 'Bite, take food, eat'], [['Q'], 'Put down'], [['C'], 'Climb grass, let go'],
-  [['Space'], 'Lay a scent trail'], [['F'], 'Smell trails'], [['R'], 'Call for help'], [['X', 'Right mouse'], 'Spray acid'], [['V'], 'View from behind'], [['T'], 'Automatic camera'], [['Esc'], 'This menu'],
+  [['W', 'S'], 'Walk'], [['A', 'D'], 'Turn'], [['Shift'], 'Run'], [['Mouse'], 'Look, after a click'], [['E'], 'Talk, bite, take food, eat'], [['Q'], 'Put down'], [['C'], 'Climb grass, let go'],
+  [['Space'], 'Lay a scent trail'], [['F'], 'Smell trails'], [['R'], 'Call for help'], [['X', 'Right mouse'], 'Spray acid'], [['Tab'], 'Next quest'], [['V'], 'View from behind'], [['T'], 'Automatic camera'], [['Esc'], 'This menu'],
 ];
 
 export const HINT = 'Esc: menu and keys';
-export const PROMPT = { take: 'Hold E to bite', biting: 'Biting', pickup: 'E to pick up', eat: 'E to eat', enemy: (percent: number) => `E to bite. Tick ${percent}%`, letGo: 'C to let go', climb: 'C to climb the grass', carry: 'Carry it down into the nest' };
+/** Until the first talk of a new colony. */
+export const GUIDE = 'Your queen wants to speak to you. Follow the star';
+/** For whoever has come in along the ceiling and cannot find the queen or the nurse. */
+export const BELOW = (name: string) => `${name} is on the floor of this room. Walk down a wall`;
+export const PROMPT = { talk: (name: string) => `E to talk to ${name}`, take: 'Hold E to bite', biting: 'Biting', pickup: 'E to pick up', eat: 'E to eat', enemy: (percent: number) => `E to bite. Tick ${percent}%`, letGo: 'C to let go', climb: 'C to climb the grass', carry: 'Carry it down into the nest' };
 export const NOTICE = { empty: 'The store is empty', full: 'Not hungry', loaded: 'Q to drop, then bite', 'no-acid': 'No acid left. It fills up slowly, faster in the nest' };
 export const DYING = 'This ant has died. You go on as another one';
 export const ENDED = (minutes: number, food: number) => `The colony has died out. ${minutes} minutes, ${food} food brought in. Press Enter to go on`;
 export const WARNING = { ridden: 'A tick is on you. Sprint to shake it off', lurks: 'You smell a tick in the grass above you', ticks: 'Ticks are armoured. Spray acid (right mouse button) to turn one over. R calls for help' };
 export const FLASH = { strike: 'Hit!', clank: 'Armour. Get behind it or use acid', alarm: 'Help is coming', shaken: 'It fell off! Attack now', dead: 'Tick killed. Take its meat', auto: 'Automatic camera on', manual: 'Automatic camera off' };
 export const MESSAGE = { born: 'A new ant is born', saved: 'The colony is saved', mouse: 'Click to look with the mouse' };
+export const QUEST = { done: (name: string) => `Quest done: ${name}`, ready: (who: string) => `Done. Go back to ${who}` };
+
+/** The tracked quest with its count, or whom to go to; empty without one. */
+export function questLine(quests: Quests): string {
+  const id = quests.tracked;
+  if (!id) return '';
+  const { name, giver, ender, goal, what } = quests.def(id), state = quests.state[id];
+  return `${name}: ${state === 'open' ? `talk to ${NAMES[giver]}` : state === 'ready' ? `go back to ${NAMES[ender]}` : `${quests.count(id)} / ${goal} ${what}`}`;
+}
 
 export const duration = (seconds: number): string => {
   const m = Math.floor(seconds / 60), h = Math.floor(m / 60), some = (n: number, s: string) => `${n} ${s}${n === 1 ? '' : 's'}`;

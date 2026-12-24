@@ -5,6 +5,7 @@ import { Energy, HUNGRY, type Effort } from '../sim/energy';
 import { HomeField } from '../sim/flow';
 import { Food, Mandibles, type Prompt } from '../sim/food';
 import { Health } from '../sim/health';
+import { lookouts, TOP } from '../sim/lookouts';
 import { isInside, Nest } from '../sim/nest';
 import { Colony, STATES } from '../sim/nestmates';
 import { restingPlace } from '../sim/rest';
@@ -13,10 +14,14 @@ import { Rng } from '../sim/rng';
 import { ScentField, ScentLayer } from '../sim/scent';
 import { Store } from '../sim/store';
 import { Combat, headOf, targetOf, type Clear } from '../sim/combat';
-import type { Stem } from '../sim/stems';
+import { closest, type Stem } from '../sim/stems';
 import { Ticks, type Tick } from '../sim/tick';
 import { Trail } from '../sim/trail';
 import { norm, UP, vec, type Vec3 } from '../sim/vec';
+import { Dialogue } from './dialogue';
+import { peopleOf, type Person } from './people';
+import type { QuestId } from './quest-data';
+import { Quests } from './quests';
 import type { SaveData } from './save';
 
 export interface PlayerInput {
@@ -27,6 +32,8 @@ export interface PlayerInput {
   climb?: boolean;
   /** Acid key held, call for help pressed, and where the player looks. */
   acid?: boolean; alarm?: boolean; aim?: Vec3;
+  /** Track the next quest. */
+  track?: boolean;
 }
 export const NO_INPUT: PlayerInput = { move: { x: 0, y: 0, z: 0 }, sprint: false, bite: false, drop: false, scent: false };
 
@@ -48,13 +55,13 @@ export interface Body {
 }
 
 export type GameEvent = 'bite' | 'pickup' | 'drop' | 'deliver' | 'nestmate-deliver' | 'eat' | 'die' | 'takeover' | 'ended'
-  | 'strike' | 'clank' | 'spray' | 'alarm' | 'attached' | 'shaken' | 'tick-dead' | 'laid' | 'born';
+  | 'strike' | 'clank' | 'spray' | 'alarm' | 'attached' | 'shaken' | 'tick-dead' | 'laid' | 'born' | 'talk' | 'quest-new' | 'quest-done';
 /** Short answers to a key press that could not do anything. */
 export type Notice = 'empty' | 'full' | 'loaded' | 'no-acid' | null;
 
 export const WALK = 5, SPRINT = 9, CARRY_FACTOR = 0.7;
 const DYING = Math.round(2.5 / DT), NOTICE = Math.round(2 / DT), EARLY = 600;
-const RIDDEN = 0.75, RIDE_DAMAGE = 3, CALL = Math.round(15 / DT);
+const RIDDEN = 0.75, RIDE_DAMAGE = 3, CALL = Math.round(15 / DT), FREE_EGGS = 3;
 
 export interface SessionOptions {
   seed: number; body: Body; layout?: Layout; heightOf?: (d: SourceDef) => number; home?: HomeField;
@@ -65,7 +72,7 @@ export interface SessionOptions {
   blades?: readonly Stem[];
   /** Whether nothing solid lies between two points. */
   clear?: Clear;
-  /** Whether the queen lays for food from the start. Quest M1 will switch it on instead (`brood.laying`). */
+  /** Whether the queen lays for food, whatever has become of quest M1, which otherwise decides it. For tests and scripts. */
   laying?: boolean;
   /** A saved colony to go on with; its seed counts then, not `seed`. */
   from?: SaveData;
@@ -99,8 +106,12 @@ export class Session {
   readonly mandibles = new Mandibles();
   readonly food: Food;
   readonly colony: Colony;
-  /** Eggs, larvae and cocoons. Quest M1 will switch `laying` on, quest M2 `second`. */
+  /** Eggs, larvae and cocoons. `rewards` switches its `laying` and `second` on. */
   readonly brood: Brood;
+  readonly quests: Quests;
+  readonly dialogue: Dialogue;
+  /** The three blades of quest S2. */
+  readonly blades: readonly Stem[];
   /** Only for the picture. */
   readonly caretakers: Caretakers;
   readonly body: Body;
@@ -119,6 +130,9 @@ export class Session {
   /** The bite key went to an enemy and does nothing else until it is let go. */
   private fought = false;
   private acidHeld = false;
+  /** The bite key went to a conversation, and does nothing else until it is let go; `talkHeld`: it was down in the last tick. */
+  private spoke = false;
+  private talkHeld = false;
   private sprinting = 0;
   private onBlade = false;
   private offBlade = false;
@@ -138,10 +152,15 @@ export class Session {
     this.food = new Food(layout.sources, o.heightOf, (p, lying) => restingPlace(p, floors, lying));
     this.colony = new Colony(home, this.scent, this.food, new Rng(lot), this.soil, from && { searching: out, idle: from.nestmates - out });
     this.clear = o.clear ?? (() => true);
-    this.enemy = new Ticks(o.blades ?? [], { soil: this.soil, blocked: (x, z) => home.isBlocked(x, z) }, this.food, new Rng(lot + 1));
+    const blades = o.blades ?? [], blocked = (x: number, z: number) => home.isBlocked(x, z);
+    this.blades = lookouts(blades, blocked);
+    this.enemy = new Ticks(blades.filter((m) => !this.blades.includes(m)), { soil: this.soil, blocked }, this.food, new Rng(lot + 1));
     // Without a nest there is no inside, but the young need a place all the same.
     const nest = o.nest ?? new Nest(this.soil(0, 0));
-    this.brood = new Brood(nest, this.store, o.laying);
+    this.quests = new Quests(from && { quests: from.quests, m1Units: from.m1Units, s2: from.s2 });
+    this.dialogue = new Dialogue(peopleOf(nest, this.soil), this.quests);
+    this.brood = new Brood(nest, this.store, o.laying ?? this.quests.has('laying'));
+    this.brood.second = this.quests.has('places');
     this.caretakers = new Caretakers(nest, new Rng(lot + 2), this.brood.places);
     if (o.nest) this.body.avoid?.([queenBody(o.nest)]);
     if (from) this.restore(from);
@@ -187,11 +206,12 @@ export class Session {
   get prompt(): Prompt | 'eat' { return this.mandibles.prompt ?? (this.atStore && !this.mandibles.carrying && this.energy.value <= HUNGRY && this.store.total ? 'eat' : null); }
 
   tick(wish: PlayerInput): void {
-    this.events = [];
+    const { quests, dialogue } = this, before = quests.changes;
+    this.events = []; quests.news = []; dialogue.said = [];
     if (this.ended) return;
     this.ticks++;
     if (this.battle === 'coming') this.battle = 'on';
-    const input = this.dying ? NO_INPUT : wish;
+    const input = this.speak(this.dying ? NO_INPUT : wish);
     const moving = Math.hypot(input.move.x, input.move.y, input.move.z) > 0;
     const sprint = moving && input.sprint && !this.energy.tired;
     this.call(input);
@@ -227,10 +247,10 @@ export class Session {
     this.caretakers.step(p);
     this.scent.step();
     this.fate();
+    this.advance();
     const born = this.events.filter((e) => e === 'born').length;
     this.births += born;
-    // Quests will count as progress too.
-    this.gap = born ? 0 : this.gap + 1;
+    this.gap = born || quests.changes !== before ? 0 : this.gap + 1;
     this.longestGap = Math.max(this.longestGap, this.gap);
   }
 
@@ -240,6 +260,41 @@ export class Session {
     for (let i = 0; i < laid; i++) this.events.push('laid');
     return laid;
   }
+
+  /** Who would answer now; nobody while a talk is on, or an enemy is in front. */
+  get partner(): Person | null { return this.dying || this.ended || this.dialogue.box || this.combat.biting || this.target ? null : this.dialogue.near(this.body.position); }
+
+  /** Talking comes after a bite and an enemy, and before anything else that the key does. @returns the input without a press that went to a talk */
+  private speak(input: PlayerInput): PlayerInput {
+    const { quests, dialogue } = this, pressed = input.bite && !this.talkHeld;
+    this.talkHeld = input.bite;
+    if (!input.bite) this.spoke = false;
+    if (input.track) quests.next();
+    dialogue.step(this.body.position);
+    if (pressed && !this.combat.biting && !this.target && dialogue.press(this.body.position)) this.spoke = true;
+    for (const n of quests.news) if (n.state === 'done') this.reward(n.id);
+    return this.spoke ? { ...input, bite: false } : input;
+  }
+
+  /** What a quest gives in the moment in which it is done. What lasts is worked out from its state, also after loading. */
+  private reward(id: QuestId): void {
+    const { reward } = this.quests.def(id);
+    if (reward === 'laying') { this.brood.laying = true; this.layFree(FREE_EGGS); }
+    if (reward === 'places') this.brood.second = true;
+  }
+
+  /** Goals of the quests, at the end of the tick. */
+  private advance(): void {
+    const { quests, dialogue, body } = this;
+    quests.add('M1', this.events.filter((e) => e === 'deliver' || e === 'nestmate-deliver').length);
+    const top = body.stem ? this.blades.indexOf(body.stem) : -1;
+    if (top >= 0 && !this.dying && closest(body.stem!, body.position).s > TOP * body.stem!.length && quests.climb(top)) dialogue.call('s2.top');
+    for (const n of quests.news) if (n.state === 'open') this.events.push('quest-new'); else if (n.state === 'done') this.events.push('quest-done');
+    if (dialogue.said.length) this.events.push('talk');
+  }
+
+  /** The player is hurt by an enemy, which also ends a talk. */
+  private wound(amount: number): void { this.health.lose(amount); this.dialogue.close(); }
 
   /** Calls nestmates for help. */
   private call(input: PlayerInput): void {
@@ -271,7 +326,7 @@ export class Session {
     const rides = this.enemy.attached !== null;
     if (rides && !ridden) { this.events.push('attached'); this.sprinting = 0; }
     if (!rides && ridden && !this.dying) this.events.push('shaken');
-    if (rides) this.health.lose(RIDE_DAMAGE * DT);
+    if (rides) this.wound(RIDE_DAMAGE * DT);
   }
 
   /** Biting, picking up, dropping, delivering and eating. */
@@ -313,6 +368,7 @@ export class Session {
       this.mandibles.reset();
       this.combat.cancel();
       this.notice = null;
+      this.dialogue.close();
       this.body.release?.();
       this.events.push('die');
       return;
@@ -331,6 +387,7 @@ export class Session {
     this.sprinting = 0;
     this.body.place(this.home);
     this.inside = isInside(this.depth);
+    this.dialogue.mourn();
     this.events.push('takeover');
   }
 
@@ -344,7 +401,7 @@ export class Session {
     for (const s of this.food.sources) add(s.left);
     for (const l of this.food.loose) { add(l.id); add(l.x); add(l.y); add(l.z); add(l.time); }
     for (const t of this.enemy.all) { add(t.position.x); add(t.position.y); add(t.position.z); add(t.health); }
-    this.brood.state.forEach(add); this.caretakers.state.forEach(add);
+    this.brood.state.forEach(add); this.quests.numbers.forEach(add); this.caretakers.state.forEach(add);
     this.scent.cells.forEach(add);
     return (h >>> 0).toString(16);
   }

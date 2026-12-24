@@ -1,0 +1,121 @@
+import type { Speaker } from './lines';
+import { QUEST_IDS, QUEST_STATES, QUESTS, type QuestDef, type QuestId, type QuestState, type Reward } from './quest-data';
+
+/** What is saved of the quests; everything else about them is worked out from it. */
+export interface QuestRecord {
+  quests: Record<QuestId, QuestState>;
+  /** Units brought home for M1. */
+  m1Units: number;
+  /** Which of the three blades of S2 have been climbed. */
+  s2: boolean[];
+}
+export const BLADES = 3;
+const LIVE: readonly QuestState[] = ['open', 'active', 'ready'], OVER: readonly QuestState[] = ['ready', 'done'];
+const every = <T>(f: (id: QuestId) => T) => Object.fromEntries(QUEST_IDS.map((id) => [id, f(id)])) as Record<QuestId, T>;
+const trues = (s: readonly boolean[]) => s.filter(Boolean).length;
+
+/** Of a new colony. */
+export const freshQuests = (): QuestRecord => ({ quests: every((id) => (id === 'M1' ? 'open' : 'closed')), m1Units: 0, s2: Array<boolean>(BLADES).fill(false) });
+
+/**
+ * Makes quests that fit together (§9.2). Doing it again changes nothing.
+ * @param d states and counts of any origin, already in their ranges
+ */
+export function repairQuests(d: QuestRecord, table: readonly QuestDef[] = QUESTS): QuestRecord {
+  const quests = { ...d.quests };
+  let chain = true;
+  for (const q of table) {
+    if (!q.made || (q.main && !chain)) quests[q.id] = 'closed';
+    if (q.made && quests[q.id] === 'closed' && (q.main ? chain : true) && (!q.after || quests[q.after] === 'done')) quests[q.id] = 'open';
+    if (q.main) chain &&= quests[q.id] === 'done';
+  }
+  // Counts belong to a quest that has begun, and are full once it is over.
+  const units = quests.M1 === 'active' ? d.m1Units : OVER.includes(quests.M1) ? goalOf('M1') : 0, s2 = d.s2.map((b) => (quests.S2 === 'active' ? b : OVER.includes(quests.S2)));
+  if (quests.M1 === 'active' && units >= goalOf('M1')) quests.M1 = 'ready';
+  if (quests.S2 === 'active' && trues(s2) >= BLADES) quests.S2 = 'ready';
+  return { quests, m1Units: units, s2 };
+}
+const goalOf = (id: QuestId) => QUESTS.find((q) => q.id === id)!.goal;
+
+/** States, counts and tracking of the quests. Who says what about them stands in `Dialogue`; what they need from the world the session tells them. */
+export class Quests {
+  readonly state: Record<QuestId, QuestState>;
+  /** The quest in the read-out, on the map and marked by the star. */
+  tracked: QuestId | null = null;
+  /** Changes of state in this tick. */
+  news: { id: QuestId; state: QuestState }[] = [];
+  /** Goes up with every change of a state or a count: progress for §9.3, and a reason to save. */
+  changes = 0;
+  private readonly counts: Record<QuestId, number>;
+  private readonly climbed: boolean[];
+
+  constructor(from: QuestRecord = freshQuests(), private readonly table: readonly QuestDef[] = QUESTS) {
+    const d = repairQuests(from, table);
+    this.state = d.quests;
+    this.climbed = d.s2;
+    this.counts = every((id) => (id === 'M1' ? d.m1Units : id === 'S2' ? trues(d.s2) : 0));
+    this.follow();
+  }
+
+  get record(): QuestRecord { return { quests: { ...this.state }, m1Units: this.counts.M1, s2: [...this.climbed] }; }
+  get sideDone(): number { return this.table.filter((q) => !q.main && this.state[q.id] === 'done').length; }
+  def(id: QuestId): QuestDef { return this.table.find((q) => q.id === id)!; }
+  count(id: QuestId): number { return this.counts[id]; }
+  /** Whether a quest with a lasting reward is done. */
+  has(r: Reward): boolean { return this.table.some((q) => q.reward === r && this.state[q.id] === 'done'); }
+  /** The quests somebody has to do with, in the order of the table. */
+  of(who: Speaker, role: 'giver' | 'ender', state: QuestState): QuestDef[] { return this.table.filter((q) => q[role] === who && this.state[q.id] === state); }
+  /** Whether somebody has a quest to give or to end. */
+  calls(who: Speaker): boolean { return this.of(who, 'giver', 'open').length > 0 || this.of(who, 'ender', 'ready').length > 0; }
+
+  /** Its conversation has been heard to the end: what was open begins, what was ready is done. */
+  turn(id: QuestId): void {
+    if (this.state[id] === 'open') this.set(id, 'active');
+    else if (this.state[id] === 'ready') {
+      this.set(id, 'done');
+      for (const q of this.table) if (q.after === id && q.made) this.set(q.id, 'open');
+      this.follow();
+    }
+  }
+
+  /** So much more of what an active quest asks for. */
+  add(id: QuestId, n = 1): void { this.reach(id, this.counts[id] + n); }
+  /** What an active quest asks for stands at so much now. */
+  reach(id: QuestId, n: number): void {
+    const { goal } = this.def(id), to = Math.min(goal, n);
+    if (this.state[id] !== 'active' || to === this.counts[id]) return;
+    this.counts[id] = to; this.changes++;
+    if (to >= goal) this.set(id, 'ready');
+  }
+
+  hasClimbed(blade: number): boolean { return this.climbed[blade]; }
+  /** @returns whether that blade of S2 was new */
+  climb(blade: number): boolean {
+    if (this.state.S2 !== 'active' || this.climbed[blade]) return false;
+    this.climbed[blade] = true;
+    this.reach('S2', trues(this.climbed));
+    return true;
+  }
+
+  /** Tracks the next quest that is open, active or ready. */
+  next(): void {
+    const live = this.table.filter((q) => LIVE.includes(this.state[q.id])), at = live.findIndex((q) => q.id === this.tracked);
+    this.tracked = live.length ? live[(at + 1) % live.length].id : null;
+  }
+
+  private set(id: QuestId, state: QuestState): void {
+    this.state[id] = state;
+    this.news.push({ id, state }); this.changes++;
+    if (state === 'ready' || (state === 'open' && this.def(id).main)) this.tracked = id;
+  }
+
+  /** Something to track, if what was tracked is over: what can be ended, then the main quest, then the first of the others. */
+  private follow(): void {
+    if (this.tracked && LIVE.includes(this.state[this.tracked])) return;
+    const live = this.table.filter((q) => LIVE.includes(this.state[q.id]));
+    this.tracked = (live.find((q) => this.state[q.id] === 'ready') ?? live[0] ?? null)?.id ?? null;
+  }
+
+  /** For the fingerprint of the session. */
+  get numbers(): number[] { return [...QUEST_IDS.flatMap((id) => [QUEST_STATES.indexOf(this.state[id]), this.counts[id]]), ...this.climbed.map(Number)]; }
+}

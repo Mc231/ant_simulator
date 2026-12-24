@@ -55,6 +55,16 @@ kbd { display: inline-block; min-width: 34px; padding: 0 9px; border: 1px solid 
 .hud { pointer-events: none; text-shadow: 0 1px 3px #000, 0 0 12px #000; }
 .hud p { position: absolute; left: 0; right: 0; text-align: center; font-size: 20px; line-height: 1.4; }
 .hud .status { left: 24px; right: auto; top: 16px; text-align: left; white-space: pre; }
+.hud .quest, .hud .guide { background: rgba(var(--dark), .66); border-radius: 5px; padding: 3px 12px 4px; text-shadow: none; }
+.hud .quest { left: 24px; right: auto; top: 50px; padding-left: 14px; border-left: 3px solid var(--amber); text-align: left; }
+.hud .guide { left: 50%; right: auto; top: 6%; width: max-content; max-width: 90vw; transform: translateX(-50%); font-size: 24px; }
+.hud .talk { position: absolute; left: 50%; bottom: 7%; width: min(38em, 88vw); min-height: 116px; transform: translateX(-50%); padding: 16px 84px 20px 28px; border-radius: 8px; border-left: 4px solid var(--amber); background: rgba(var(--dark), .84); text-shadow: none; }
+.hud .talk p { position: static; text-align: left; }
+.hud .talk .name { color: var(--amber); font-weight: 600; }
+.hud .talk .line { font-size: 26px; line-height: 1.35; text-wrap: pretty; }
+.hud .talk kbd { position: absolute; right: 24px; bottom: 22px; }
+.hud .call { left: 50%; right: auto; bottom: 30%; width: max-content; max-width: 88vw; transform: translateX(-50%); padding: 6px 18px 8px; border-radius: 6px; background: rgba(var(--dark), .74); text-shadow: none; font-size: 22px; }
+.hud .call b { margin-right: 8px; color: var(--amber); font-weight: 600; }
 .hud .hint { left: 24px; right: auto; bottom: 20px; text-align: left; }
 .hud .message { top: 11%; font-size: 22px; font-weight: 600; color: var(--amber); }
 .hud .warning { top: 20%; font-size: 24px; }
@@ -64,5 +74,5 @@ kbd { display: inline-block; min-width: 34px; padding: 0 9px; border: 1px solid 
 .hud .dot { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 3px #000; opacity: .55; }
 
 /* On large windows the pages grow with the picture. */
-@media (min-width: 2000px) and (min-height: 1100px) { .page > div, .plain > div { zoom: 1.4; } }
+@media (min-width: 2000px) and (min-height: 1100px) { .page > div, .plain > div, .hud .talk, .hud .call, .hud .guide { zoom: 1.4; } }
 @media (max-width: 1100px) { .page.title { background: rgba(var(--dark), .80); } }

@@ -1,12 +1,12 @@
 import * as THREE from 'three/webgpu';
-import { builtinAOContext, cameraProjectionMatrixInverse, cameraWorldMatrix, Fn, getViewPosition, If, lights, mix, mrt, normalView, pass, perspectiveDepthToViewZ, renderOutput, screenUV, smoothstep, texture, time, uniform, vec3, velocity, vec4 } from 'three/tsl';
+import { builtinAOContext, lights, mix, mrt, normalView, pass, perspectiveDepthToViewZ, renderOutput, screenUV, uniform, vec3, velocity, vec4 } from 'three/tsl';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { lensBlur } from './lens';
-import { micro } from './micro';
+import type { Smell } from './smell';
 import { clearing, type N } from './tsl-util';
 
 /** Colour of a black body at the given temperature, 1000-6600 K (Tanner Helland's fit). */
@@ -39,11 +39,8 @@ export interface Stage {
   loop(frame: () => void): void;
 }
 
-/** Scent (red) and ground height (green), one value per square unit, and how strongly it is shown (0 to 1). */
-export interface Smell { map: THREE.DataTexture; half: number; strength: { value: number } }
-
 /** Renderer, light and lens, shared by the look test and the game. */
-export async function createStage(params: URLSearchParams, scene: THREE.Scene, fov: number, trails?: THREE.Scene, smell?: Smell): Promise<Stage> {
+export async function createStage(params: URLSearchParams, scene: THREE.Scene, fov: number, trails?: THREE.Scene, smell?: Pick<Smell, 'over'>): Promise<Stage> {
   if (!navigator.gpu || !(await navigator.gpu.requestAdapter())) throw new Error('This game needs WebGPU. Please use a current desktop version of Chrome.');
   const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: 'high-performance' });
   const cap = () => Math.min(devicePixelRatio, 2560 / innerWidth, 1440 / innerHeight) * Number(params.get('scale') ?? 1);
@@ -105,23 +102,7 @@ export async function createStage(params: URLSearchParams, scene: THREE.Scene, f
     const g: N = (gaussianBlur(vec4((glow.getTextureNode() as N).rgb.mul(visible), 1) as N, null, 6) as N).rgb;
     picture = vec4(mix(vec3(grey), lens.rgb, 0.12).mul(vec3(0.42, 0.50, 0.58)).add(g.mul(0.55).mul(covered)), 1);
   }
-  if (smell) {
-    const amount: N = smell.strength, plain: N = picture;
-    picture = (Fn as N)(() => {
-      const shown: N = plain.toVar();
-      // Nothing of this is worked out while the ant is not smelling.
-      If(amount.greaterThan(0.002), () => {
-        const world: N = (cameraWorldMatrix as N).mul(vec4((getViewPosition as N)(screenUV, (depth.sample(screenUV) as N).r, cameraProjectionMatrixInverse), 1)).xyz;
-        const spot: N = world.xz.div(smell.half * 2).add(0.5), at: N = texture(smell.map, spot), c: N = at.r.mul(spot.sub(0.5).abs().x.max(spot.sub(0.5).abs().y).lessThan(0.5).select(1, 0));
-        const mist: N = micro(world, 2.2).g.mul(micro(world.add(vec3(0, time.mul(0.12), 0)), 6).g).mul(2.6).add(0.15), low: N = (smoothstep(0.15, 1.1, world.y.sub(at.g)) as N).oneMinus(), level: N = (smoothstep(0.015, 0.45, c) as N).mul(mist).mul(low);
-        const far: N = perspectiveDepthToViewZ(depth.sample(screenUV).r, near, far0) as N;
-        const glow: N = mix(vec3(1.0, 0.36, 0.05), vec3(1.0, 0.72, 0.25), c).mul(level).mul(far.negate().lessThan(200).select(1, 0));
-        const grey: N = shown.rgb.dot(vec3(0.2126, 0.7152, 0.0722));
-        shown.assign(vec4(mix(shown.rgb, mix(vec3(grey), shown.rgb, 0.12).mul(vec3(0.42, 0.50, 0.58)).add(glow.mul(0.75)), amount), 1));
-      });
-      return shown;
-    })();
-  }
+  if (smell) picture = smell.over(picture, depth, camera);
   pipeline.outputColorTransform = false;
   pipeline.outputNode = renderOutput(picture.add(bloom(picture, 0.16, 0.6, 1.0) as N)) as N;
 

@@ -1,13 +1,13 @@
-import { level, MapView, RANGE, ROOMS, toRim, wayFor } from '../game/minimap';
+import { FOOD_NAMES, starAt, starOf, wayOf } from '../game/goals';
+import { level, MapView, RANGE, ROOMS, toRim } from '../game/minimap';
 import type { Session } from '../game/session';
 import { HALF, LAYOUT, NEST_RADIUS, type FoodKind, type Vec2 } from '../sim/config';
-import { HUNGRY } from '../sim/energy';
 import { NODES, type Nest } from '../sim/nest';
 import type { Vec3 } from '../sim/vec';
 
 const SIZE = 250, R = 112, RIM = 0.9;
-const FOOD: Record<FoodKind, { colour: string; name: string }> = { fruit: { colour: '#e5443b', name: 'Berry' }, seed: { colour: '#d9a45a', name: 'Seeds' }, meat: { colour: '#f0d9a8', name: 'Beetle' } };
-const INK = '#f6f1e4', WAY = '#ffd45e';
+const FOOD: Record<FoodKind, string> = { fruit: '#e5443b', seed: '#d9a45a', meat: '#f0d9a8' };
+const INK = '#f6f1e4', WAY = '#ffd45e', STAR = '#ffab1f';
 
 /** The round map in the corner, drawn on a small canvas of its own over the game. */
 export function createMinimap(game: () => Session, nest: Nest, parent: HTMLElement): { update(dt: number, ahead: Vec3, up: Vec3): void } {
@@ -20,7 +20,7 @@ export function createMinimap(game: () => Session, nest: Nest, parent: HTMLEleme
   let wait = 0;
 
   const draw = () => {
-    const run = game(), p = run.body.position, inside = run.inside, range = inside ? RANGE.nest : RANGE.out;
+    const run = game(), p = run.body.position, inside = run.inside, range = inside ? RANGE.nest : run.quests.has('reach') ? RANGE.high : RANGE.out, star = starOf(run);
     const at = (q: Vec2) => { const m = view.project(q, p, range); return { x: m.x * R, y: m.y * R }; };
     const disc = (x: number, y: number, r: number, fill: string) => { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = fill; g.fill(); };
     const line = (points: readonly Vec2[], colour: string, width: number) => { g.beginPath(); for (const q of points) { const m = at(q); g.lineTo(m.x, m.y); } g.strokeStyle = colour; g.lineWidth = width; g.stroke(); };
@@ -44,7 +44,7 @@ export function createMinimap(game: () => Session, nest: Nest, parent: HTMLEleme
     g.save();
     disc(0, 0, R, inside ? 'rgba(20,14,9,.82)' : 'rgba(24,28,16,.74)');
     g.clip();
-    const way = wayFor({ nest, position: p, inside, carrying: run.mandibles.carrying, hungry: run.energy.value <= HUNGRY && run.store.total > 0 });
+    const way = wayOf(run, star);
     if (inside) {
       // Deep tunnels first, so that the upper ones cross over them.
       const shade = (y: number, a = 1) => { const t = Math.max(0, Math.min(1, (y - nest.y0 + 21) / 21)); return `rgba(${90 + 95 * t},${66 + 75 * t},${44 + 55 * t},${a})`; };
@@ -63,12 +63,22 @@ export function createMinimap(game: () => Session, nest: Nest, parent: HTMLEleme
       const home = at({ x: 0, z: 0 });
       disc(home.x, home.y, (NEST_RADIUS / range) * R, 'rgba(150,104,58,.9)');
       g.setLineDash([1, 8]); line(way.points, WAY, 3.5); g.setLineDash([]);
-      for (const a of run.colony.ants) if (a.state !== 'idle' && a.state !== 'resting' && a.state !== 'dead' && a.state !== 'unborn') { const m = at(a); disc(m.x, m.y, 2, a.carrying ? FOOD[a.carrying].colour : '#d98a5c'); }
-      for (const l of run.food.loose) if (!l.inside) { const m = at(l); disc(m.x, m.y, 2.5, FOOD[l.kind].colour); }
+      for (const a of run.colony.ants) if (a.state !== 'idle' && a.state !== 'resting' && a.state !== 'dead' && a.state !== 'unborn') { const m = at(a); disc(m.x, m.y, 2, a.carrying ? FOOD[a.carrying] : '#d98a5c'); }
+      for (const l of run.food.loose) if (!l.inside) { const m = at(l); disc(m.x, m.y, 2.5, FOOD[l.kind]); }
       // Ticks are small red crosses; one on the player's back needs no mark.
       for (const t of run.enemy.all) if (t.open) { const m = at(t.position); g.beginPath(); for (const s of [-1, 1]) { g.moveTo(m.x - 4, m.y - 4 * s); g.lineTo(m.x + 4, m.y + 4 * s); } g.lineWidth = 5; g.strokeStyle = 'rgba(8,8,5,.8)'; g.stroke(); g.lineWidth = 2.5; g.strokeStyle = '#ff5a43'; g.stroke(); }
-      for (const s of run.food.sources) if (!s.once || Math.hypot(s.x - p.x, s.z - p.z) < range) place(s, s.once ? 'Meat' : FOOD[s.kind].name, FOOD[s.kind].colour, s.left > 0);
+      for (const s of run.food.sources) if (!s.once || Math.hypot(s.x - p.x, s.z - p.z) < range) place(s, s.once ? 'Meat' : FOOD_NAMES[s.kind], FOOD[s.kind], s.left > 0);
       place({ x: 0, z: 0 }, 'Nest', WAY);
+    }
+    // The tracked quest: a star over everything, at the rim with an arrow when it is off the map.
+    let goal = '';
+    if (star) {
+      const there = starAt(run, star), m = view.project(there, p, range), e = toRim(m, RIM - 0.07), x = e.x * R, y = e.y * R;
+      if (e.outside) { g.save(); g.translate((x * RIM) / (RIM - 0.07), (y * RIM) / (RIM - 0.07)); g.rotate(Math.atan2(m.y, m.x)); g.beginPath(); g.moveTo(11, 0); g.lineTo(1, 7); g.lineTo(1, -7); g.closePath(); g.fillStyle = STAR; g.fill(); g.restore(); }
+      g.beginPath();
+      for (let i = 0; i < 10; i++) { const a = (i / 5) * Math.PI - Math.PI / 2, q = i % 2 ? 4.4 : 10; g.lineTo(x + q * Math.cos(a), y + q * Math.sin(a)); }
+      g.closePath(); g.lineWidth = 4; g.strokeStyle = '#120c07'; g.stroke(); g.fillStyle = STAR; g.fill();
+      goal = ` Star: ${star.label}, ${Math.round(Math.hypot(there.x - p.x, there.z - p.z))} cm.`;
     }
     g.restore();
     g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.lineWidth = 2.5; g.strokeStyle = 'rgba(246,241,228,.7)'; g.stroke();
@@ -77,7 +87,7 @@ export function createMinimap(game: () => Session, nest: Nest, parent: HTMLEleme
     g.font = '600 15px "Avenir Next",system-ui,sans-serif';
     const words = `${way.label} ${Math.round(way.distance)} cm`;
     label(words, 0, R + 15, WAY);
-    canvas.setAttribute('aria-label', `Map. ${words}`);
+    canvas.setAttribute('aria-label', `Map. ${words}.${goal}`);
   };
 
   return {

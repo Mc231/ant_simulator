@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import type { Speaker } from '../game/lines';
 import type { Session } from '../game/session';
 import type { Nest } from '../sim/nest';
 import { gradient } from '../sim/nest';
@@ -99,8 +100,9 @@ export async function createNestPeople(nest: Nest, ground: ClimbWorld, game: () 
       brood.group.visible = game().brood.young.some((y) => clear(eye, add(y.at, UP, 0.15))) || (brood.group.visible && clear(eye, N));
       seen = walks.map((w) => clear(eye, w.to.position));
     }
-    if (queen.root.visible) queen.draw(dt, time);
-    if (nurse.root.visible) nurse.draw(dt, time);
+    const { dialogue, body: { position } } = game(), listens = (who: Speaker) => (dialogue.box?.person.who === who ? position : undefined);
+    if (queen.root.visible) queen.draw(dt, time, listens('orsa'));
+    if (nurse.root.visible) nurse.draw(dt, time, listens('tilly'));
     if (brood.group.visible) { brood.draw(idle, time, warming ? samples : items()); idle = 0; }
     care.draw(dt, alpha, eye, time, walks, seen);
   };

@@ -1,10 +1,14 @@
-import type { Session } from '../game/session';
+import { NAMES } from '../game/lines';
+import type { GameEvent, Session } from '../game/session';
 import type { Locomotion } from '../sim/locomotion';
 import { HEALTH } from '../sim/tick';
 import { h } from './dom';
-import { DYING, ENDED, HINT, MESSAGE, NOTICE, PROMPT, WARNING } from './texts';
+import { TalkHud } from './talk';
+import { DYING, ENDED, FLASH, HINT, MESSAGE, NOTICE, PROMPT, QUEST, WARNING } from './texts';
 
 const SHORT = 0.7, LONG = 3, HINTED = 10;
+/** What the player is told at once about something that happened. */
+const FLASHES: Partial<Record<GameEvent, keyof typeof FLASH>> = { strike: 'strike', clank: 'clank', alarm: 'alarm', shaken: 'shaken', 'tick-dead': 'dead' };
 
 /** What is written over the picture in play. Plain until the designed one is built. */
 export class Hud {
@@ -19,6 +23,7 @@ export class Hud {
   private readonly dot = h('div', { class: 'dot' });
   /** For screen readers; it stays there while pages are open. */
   private readonly live = h('p', { class: 'sr', role: 'status', 'aria-live': 'polite', testid: 'live' });
+  private readonly talk: TalkHud;
   private blowLeft = 0;
   private wordsLeft = 0;
   private hintLeft = HINTED;
@@ -26,6 +31,7 @@ export class Hud {
 
   constructor() {
     this.root.prepend(this.edge, this.dot);
+    this.talk = new TalkHud(this.root, this.live);
     document.body.append(this.root, h('div', { class: 'ui', role: 'presentation' }, this.live));
     this.live.parentElement!.style.pointerEvents = 'none';
   }
@@ -39,13 +45,25 @@ export class Hud {
   /** Something that happened to the colony. */
   tell(text: keyof typeof MESSAGE | { text: string }): void { this.words.textContent = this.live.textContent = typeof text === 'string' ? MESSAGE[text] : text.text; this.wordsLeft = LONG; }
 
+  /** After every tick of the rules. */
+  tick(run: Session): void {
+    for (const e of run.events) { const f = FLASHES[e]; if (f) this.flash(FLASH[f], f !== 'clank'); }
+    if (run.events.includes('born')) this.tell('born');
+    for (const { id, state } of run.quests.news) {
+      const { name, ender } = run.quests.def(id);
+      if (state === 'done') this.tell({ text: QUEST.done(name) }); else if (state === 'ready') this.tell({ text: QUEST.ready(NAMES[ender]) });
+    }
+    this.talk.tick(run);
+  }
+
   /** What rarely changes; a few times a second are enough. */
   read(run: Session, walk: Locomotion, lurks: boolean, ticksHint: boolean): void {
     const put = (e: HTMLElement, s: string) => { if (e.textContent !== s) e.textContent = s; }, loaded = run.mandibles.carrying, foe = run.target;
     put(this.status, `Health ${Math.ceil(run.health.value)}   Energy ${Math.round(run.energy.value)}   Food in the nest ${run.store.total}   Ants ${run.ants}   Young ${run.brood.young.length}   Acid ${run.combat.sprays}`);
     put(this.warning, run.enemy.attached && !run.dying ? WARNING.ridden : lurks ? WARNING.lurks : ticksHint ? WARNING.ticks : '');
     const near = Math.hypot(walk.position.x, walk.position.z) < 6;
-    const answer = foe && !loaded ? PROMPT.enemy(Math.ceil((foe.health / HEALTH) * 100)) : run.prompt ? PROMPT[run.prompt] : walk.stem ? PROMPT.letGo : walk.within ? PROMPT.climb : loaded && !run.inside && near ? PROMPT.carry : '';
+    const { partner } = run, answer = foe && !loaded ? PROMPT.enemy(Math.ceil((foe.health / HEALTH) * 100)) : run.dialogue.box ? '' : partner ? PROMPT.talk(NAMES[partner.who]) : run.prompt ? PROMPT[run.prompt] : walk.stem ? PROMPT.letGo : walk.within ? PROMPT.climb : loaded && !run.inside && near ? PROMPT.carry : '';
+    this.talk.read(run, walk.up);
     put(this.prompt, run.ended ? ENDED(Math.floor(run.seconds / 60), run.playerDeliveries + run.colony.deliveries) : run.dying ? DYING : run.notice ? NOTICE[run.notice] : answer);
   }
 

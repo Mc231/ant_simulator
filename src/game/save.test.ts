@@ -6,7 +6,8 @@ import { Autosave, BROKEN_KEYS, CHAPTER_KEY, repair, SAVE_KEY, SaveBook, snapsho
 import { NO_INPUT, Session } from './session';
 
 const nest = new Nest(0);
-const session = (from?: SaveData, seed = 7) => new Session({ seed, body: new FlatBody(12, 0), nest, from });
+/** In the first the queen lays from the start, in the second when quest M1 says so. */
+const session = (from?: SaveData, seed = 7) => new Session({ seed, body: new FlatBody(12, 0), nest, from, laying: true }), quested = (from: SaveData) => new Session({ seed: 7, body: new FlatBody(12, 0), nest, from });
 const ticks = (r: Session, n: number) => { for (let i = 0; i < n; i++) r.tick(NO_INPUT); return r; };
 /** A shelf in memory that can refuse to work. */
 const shelf = (init: Record<string, string> = {}) => {
@@ -21,6 +22,7 @@ describe('repair', () => {
     expect(plain).toEqual({
       seed: 1, playS: 0, gapS: 0, longestGapS: 0, store: { fruit: 0, seed: 0, meat: 0, pile: [] }, nestmates: 12, brood: [], eggTimer: 0, energy: 100, health: 100,
       sources: { F1: { left: 12, empty: 0 }, F2: { left: 14, empty: 0 }, F3: { left: 20, empty: 0 } }, counters: { births: 0, deaths: 0, playerDeliveries: 0, nestmateDeliveries: 0, ticksKilled: 0, ticksKilledWithHelp: 0 }, loose: [],
+      quests: { M1: 'open', M2: 'closed', M3: 'closed', M4: 'closed', S1: 'closed', S2: 'closed' }, m1Units: 0, s2: [false, false, false],
     });
   });
   it('gives the default to fields of the wrong type', () => {
@@ -28,7 +30,7 @@ describe('repair', () => {
     expect(repair({ ...least, store: { fruit: 'a', pile: 'b' }, brood: [3, null, { age: 'x' }, {}], sources: { F1: 3, F2: { left: 'x', empty: 'y' } }, counters: { births: '1' } })).toEqual(plain);
   });
   it('brings numbers into range and rounds down where whole ones are asked for', () => {
-    const low = repair({ seed: -3, playS: -1, gapS: -1, longestGapS: -5, store: { fruit: -1, seed: -2, meat: -3 }, nestmates: -4, brood: [{ age: -9 }], eggTimer: -1, energy: -1, health: -1, sources: { F1: { left: -1, empty: -7 } }, counters: { births: -1 } })!;
+    const low = repair({ quests: {}, m1Units: -1, seed: -3, playS: -1, gapS: -1, longestGapS: -5, store: { fruit: -1, seed: -2, meat: -3 }, nestmates: -4, brood: [{ age: -9 }], eggTimer: -1, energy: -1, health: -1, sources: { F1: { left: -1, empty: -7 } }, counters: { births: -1 } })!;
     expect(low).toEqual({ ...plain, seed: 0, nestmates: 0, brood: [{ age: 0 }], energy: 0, health: 20, sources: { ...plain.sources, F1: { left: 0, empty: 0 } } });
     const text = '{"seed":1e999,"playS":1e999,"gapS":2.5,"longestGapS":1e9,"store":{"fruit":2.9,"seed":1e300,"meat":1e999},"nestmates":1e999,"eggTimer":99,"energy":100.5,"health":55.5,"sources":{"F1":{"left":99},"F2":{"left":0,"empty":9999},"F3":{"left":7.7,"empty":50}},"counters":{"deaths":3.9}}';
     const high = repair(JSON.parse(text))!;
@@ -87,6 +89,27 @@ describe('round trip', () => {
     const b = session(read.data); expect(b.brood.young.map((y) => [y.stage, y.time])).toEqual([['larva', 1200], ['egg', 1050]]); expect(b.food.loose).toEqual([]); expect(snapshot(b).brood).toEqual([{ age: 100 }, { age: 35 }]);
   });
   it('keeps a store of 6000', () => { const d = repair({ nestmates: 1, store: { fruit: 1000, seed: 5000, meat: 0 } })!, b = session(d); expect(b.store.total).toBe(6000); expect(snapshot(b)).toEqual(d); });
+});
+
+describe('quests', () => {
+  const of = (quests: unknown, more: object = {}) => repair({ ...least, quests, ...more })!, STATES = ['open', 'active', 'ready', 'done'];
+  it('reads states and counts of any kind', () => {
+    for (const q of [{}, { M1: 'maybe', S2: 3 }, { M1: 'closed' }]) expect(of(q).quests).toEqual(plain.quests); expect(of('x', { m1Units: '3', s2: 'yes' })).toEqual(plain);
+    expect(of({ M1: 'active' }, { m1Units: 3.9 }).m1Units).toBe(3); expect(of({ M1: 'active' }, { m1Units: -2 }).m1Units).toBe(0); expect(of({ M1: 'active' }, { m1Units: 77 }).quests.M1).toBe('ready'); expect(of({ M1: 'done', S2: 'active' }, { s2: [true, 1, 'yes', true] }).s2).toEqual([true, false, false]);
+  });
+  it('gives the same again in every state and with every count, and no reward', () => {
+    const all = [...STATES.map((M1) => of({ M1 })), ...[0, 2, 4].map((m1Units) => of({ M1: 'active' }, { m1Units })), ...STATES.map((S2) => of({ M1: 'done', S2 })), ...[[true, false, false], [true, false, true]].map((s2) => of({ M1: 'done', S2: 'active' }, { s2 }))];
+    for (const d of all) { expect(repair(d)).toEqual(d); const run = quested(d); expect(snapshot(run)).toEqual(d); expect(snapshot(quested(snapshot(run)))).toEqual(d); expect(run.brood.laying).toBe(d.quests.M1 === 'done'); run.tick(NO_INPUT); expect(run.brood.young).toHaveLength(0); expect(run.quests.news).toEqual([]); }
+  });
+  it('from before there were any: a colony that has grown or lived on food keeps its laying queen, another begins with M1', () => {
+    for (const more of [{ brood: [{ age: 3 }] }, { counters: { births: 1 } }, { counters: { playerDeliveries: 2, nestmateDeliveries: 3 } }]) { const d = repair({ ...least, ...more })!; expect(d.quests).toMatchObject({ M1: 'done', S2: 'open' }); expect(repair(d)).toEqual(d); const run = quested(d); expect(run.brood.laying).toBe(true); expect(run.quests.news).toEqual([]); }
+    expect(repair({ ...least, counters: { playerDeliveries: 4 } })!.quests.M1).toBe('open'); expect(of({}, { counters: { births: 9 } }).quests.M1).toBe('open');
+  });
+  it('are counted as progress and are a reason to save', () => {
+    const run = quested(of({ M1: 'open' })), written: SaveData[] = [], auto = new Autosave({ write: (d) => { written.push(d); return true; } }, run); run.tick(NO_INPUT); expect(auto.step()).toBeNull(); run.tick(NO_INPUT); expect(run.gap).toBe(2);
+    run.tick(NO_INPUT); run.quests.turn('M1'); expect(auto.step()).toBe(true); run.tick(NO_INPUT); expect(auto.step()).toBeNull(); run.quests.add('M1', 2); expect(auto.step()).toBe(true); expect(written.map((d) => [d.quests.M1, d.m1Units])).toEqual([['active', 0], ['active', 2]]);
+  });
+  it('done on the side are told in the figures', () => { const s = shelf(); new SaveBook(s).write(of({ M1: 'done', S2: 'done' })); expect(JSON.parse(s.kept.get(CHAPTER_KEY)!).data.sideDone).toBe(1); });
 });
 
 describe('figures', () => {

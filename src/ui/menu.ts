@@ -5,7 +5,7 @@ import { antsOf, ASK, duration, KEYS, NAME, SETTINGS, START } from './texts';
 /** What the start screen shows. */
 export interface Standing {
   /** The colony that Continue leads to; null without one. */
-  colony: { ants: number; seconds: number } | null;
+  colony: { ants: number; seconds: number; quest: string } | null;
   /** Question to be answered before a new colony; null if nothing is lost by it. */
   ask: 'replace' | 'lose' | null;
   /** Before the first game of this visit: Esc has nowhere to go, and the picture is lighter. */
@@ -47,7 +47,7 @@ export class Menu {
 
   private start(): Node[] {
     const { colony, note } = this.standing, buttons: HTMLElement[] = [];
-    if (colony) buttons.push(h('button', { class: 'first', type: 'button', testid: 'start-continue', click: () => { this.on.proceed(); } }, START.continue, h('small', {}, `${antsOf(colony.ants)}, ${duration(colony.seconds)}`)));
+    if (colony) buttons.push(h('button', { class: 'first', type: 'button', testid: 'start-continue', click: () => { this.on.proceed(); } }, START.continue, ...(colony.quest ? [h('small', { testid: 'start-quest' }, colony.quest)] : []), h('small', {}, `${antsOf(colony.ants)}, ${duration(colony.seconds)}`)));
     buttons.push(h('button', { class: colony ? '' : 'first', type: 'button', testid: 'start-new', click: () => { if (this.standing.ask) this.show('replace'); else this.on.fresh(); } }, START.fresh));
     buttons.push(h('button', { type: 'button', testid: 'start-settings', click: () => { this.show('settings'); } }, START.settings));
     buttons[0].dataset.first = '';

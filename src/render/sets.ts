@@ -134,8 +134,8 @@ export async function beetle(at: THREE.Vector3, normal: THREE.Vector3, yaw: numb
   return o;
 }
 
-/** Thatch around the nest entrance. */
-export function thatch(s: Surface, x: number, z: number, rim = 0.62): THREE.InstancedMesh {
+/** Thatch around the nest entrance. @param bare a place that somebody keeps free of needles */
+export function thatch(s: Surface, x: number, z: number, rim = 0.62, bare?: { x: number; z: number; r: number }): THREE.InstancedMesh {
   const g = strand(0.019, 0.012, 0.13, 8, 14, (t) => Math.min(1, 9 * t + 0.6) * Math.min(1, (1 - t) * 9 + 0.35));
   const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.78 });
   // Dry needles are grooved along their length and flaking.
@@ -150,7 +150,9 @@ export function thatch(s: Surface, x: number, z: number, rim = 0.62): THREE.Inst
     if (Math.hypot(q.x - x, q.z - z) < rim - 0.02) continue;
     q.y = s.height(q.x, q.z) + r() * 0.16;
     const o = new THREE.Vector3(px, s.height(px, pz) + r() * 0.16, pz), dir = q.sub(o).normalize();
-    ms.push(new THREE.Matrix4().compose(o, new THREE.Quaternion().setFromUnitVectors(UP, dir).multiply(new THREE.Quaternion().setFromAxisAngle(UP, r() * 6.283)), new THREE.Vector3(0.55 + r() ** 2 * 1.3, L, 0.7 + r() * 0.8)));
+    const piece = new THREE.Matrix4().compose(o, new THREE.Quaternion().setFromUnitVectors(UP, dir).multiply(new THREE.Quaternion().setFromAxisAngle(UP, r() * 6.283)), new THREE.Vector3(0.55 + r() ** 2 * 1.3, L, 0.7 + r() * 0.8));
+    const near = bare ? Math.max(0, Math.min(L, (bare.x - px) * dir.x + (bare.z - pz) * dir.z)) : 0;
+    if (!bare || Math.hypot(px + dir.x * near - bare.x, pz + dir.z * near - bare.z) > bare.r) ms.push(piece);
   }
   const im = new THREE.InstancedMesh(g, m, ms.length); ms.forEach((q, i) => im.setMatrixAt(i, q));
   im.castShadow = im.receiveShadow = true;

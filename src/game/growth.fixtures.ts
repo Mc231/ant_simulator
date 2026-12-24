@@ -15,9 +15,9 @@ class Climber extends FlatBody {
     if (this.position.y > -1) this.position.y = home.isBlocked(this.position.x, this.position.z) ? HIGH : 0.155;
   }
 }
-/** The game on the real layout and flat ground, without ticks. */
+/** The game on the real layout and flat ground, without ticks; the queen lays from the start. */
 export const forest = (seed: number, from?: SaveData): Session =>
-  new Session({ seed, body: new Climber(0, -6), nest, home, heightOf: (d) => (d.raised ? HIGH : 0), from });
+  new Session({ seed, body: new Climber(0, -6), nest, home, heightOf: (d) => (d.raised ? HIGH : 0), from, laying: true });
 
 /** What a player does in one tick; `to`: the way through the tunnels has been gone; `plants`: units of fruit that others supplied. */
 export interface Act { input: PlayerInput; to?: 'store' | 'out'; plants?: number }

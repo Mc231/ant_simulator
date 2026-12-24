@@ -110,7 +110,7 @@ describe('fighting', () => {
 
 
 describe('growth', () => {
-  const colony = (laying?: boolean) => new Session({ seed: 1, body: new FlatBody(50, 0), layout: OPEN, laying });
+  const colony = (laying = true) => new Session({ seed: 1, body: new FlatBody(50, 0), layout: OPEN, laying });
   const until = (r: Session, e: string, most: number) => { for (let i = 0; i < most; i++) { r.tick(NO_INPUT); if (r.events.includes(e as never)) return true; } return false; };
   it('begins with 13 ants, tells of eggs and births, and lets the newcomer live', () => {
     const r = colony(); expect(r.ants).toBe(13); ticks(r, 449); expect(r.brood.young).toHaveLength(0); r.tick(NO_INPUT); expect(r.events).toEqual(['laid']); expect(r.store.total).toBe(2);

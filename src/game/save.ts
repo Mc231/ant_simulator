@@ -3,10 +3,12 @@ import { DT, HALF, LAYOUT, type FoodKind } from '../sim/config';
 import { MOST_LOOSE } from '../sim/food';
 import { COUNT } from '../sim/nestmates';
 import { KINDS, pileOf, PILE } from '../sim/store';
+import { QUEST_IDS, QUEST_STATES, type QuestState } from './quest-data';
+import { BLADES, freshQuests, Quests, repairQuests, type QuestRecord } from './quests';
 import type { Session } from './session';
 
 /** What is kept of a colony (chapter-1 §9.2). Later parts of the game add their fields here with a default for older saves. */
-export interface SaveData {
+export interface SaveData extends QuestRecord {
   seed: number;
   /** Seconds played, since the last progress, and the longest time without any. */
   playS: number; gapS: number; longestGapS: number;
@@ -27,7 +29,7 @@ export interface SaveData {
 export const SAVE_KEY = 'ant.save', CHAPTER_KEY = 'ant.chapter', BROKEN_KEYS = ['ant.save.broken', 'ant.save.broken2'] as const;
 /** No place in the world is so high or deep; a piece without a height lies above ground. */
 const HIGH = 1000;
-const VERSION = 1, LONG = 1e7, EMPTY = 3600, MOST = 2 ** 53 - 1, PLACES = 4;
+const VERSION = 1, LONG = 1e7, EMPTY = 3600, MOST = 2 ** 53 - 1, PLACES = 4, MORE_PLACES = 6;
 
 type Fields = Record<string, unknown>;
 const isObject = (v: unknown): v is Fields => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -36,6 +38,17 @@ const isNumber = (v: unknown): v is number => typeof v === 'number' && !Number.i
 /** Brought into the range; what is no number gets the default. */
 const real = (v: unknown, lo: number, hi: number, or: number) => (isNumber(v) ? Math.min(hi, Math.max(lo, v)) : or);
 const whole = (v: unknown, lo: number, hi: number, or: number) => Math.floor(real(v, lo, hi, or));
+
+/**
+ * Quests of whatever was read. A save from before there were quests has no field for them, and its queen laid from the start:
+ * a colony that has raised young or lived on what was brought in has done what M1 asks for, and she goes on laying.
+ */
+function questsOf(v: Fields, grown: boolean): QuestRecord {
+  const fresh = freshQuests(), states = fields(v.quests), s2 = Array.isArray(v.s2) ? v.s2 : [];
+  if (!isObject(v.quests) && grown) return repairQuests({ ...fresh, quests: { ...fresh.quests, M1: 'done' } });
+  const quests = Object.fromEntries(QUEST_IDS.map((id) => [id, QUEST_STATES.includes(states[id] as QuestState) ? states[id] : fresh.quests[id]])) as QuestRecord['quests'];
+  return repairQuests({ quests, m1Units: whole(v.m1Units, 0, 5, 0), s2: Array.from({ length: BLADES }, (_, i) => s2[i] === true) });
+}
 
 /** Makes valid data of whatever was read. @returns null if nothing can be made of it */
 export function repair(v: unknown): SaveData | null {
@@ -46,12 +59,14 @@ export function repair(v: unknown): SaveData | null {
   const ages = (Array.isArray(v.brood) ? v.brood : []).map((y: unknown) => fields(y).age).filter(isNumber).map((a) => whole(a, 0, GROWS, 0)).sort((a, b) => b - a);
   const loose = (Array.isArray(v.loose) ? v.loose : []).map(fields).filter((l) => KINDS.includes(l.kind as FoodKind) && isNumber(l.x) && isNumber(l.z)).slice(-MOST_LOOSE);
   const sources = fields(v.sources), counters = fields(v.counters), n = (k: string) => whole(counters[k], 0, MOST, 0);
+  const quests = questsOf(v, ages.length > 0 || n('births') > 0 || n('playerDeliveries') + n('nestmateDeliveries') >= 5), places = PLACES + (quests.quests.M2 === 'done' ? MORE_PLACES : 0);
   return {
+    ...quests,
     seed: whole(v.seed, 0, 2 ** 32 - 1, 1),
     playS: real(v.playS, 0, LONG, 0), gapS, longestGapS: Math.max(gapS, real(v.longestGapS, 0, LONG, 0)),
     store: { ...counts, pile: pileOf(counts, pile) },
     nestmates,
-    brood: ages.slice(0, Math.min(PLACES, COUNT - nestmates)).map((age) => ({ age })),
+    brood: ages.slice(0, Math.min(places, COUNT - nestmates)).map((age) => ({ age })),
     eggTimer: real(v.eggTimer, 0, 30, 0), energy: real(v.energy, 0, 100, 100), health: real(v.health, 20, 100, 100),
     sources: Object.fromEntries(LAYOUT.sources.map(({ id, units }) => {
       const s = fields(sources[id]), left = whole(s.left, 0, units, units);
@@ -68,6 +83,7 @@ export function snapshot(run: Session): SaveData {
   // What is being carried would be gone after loading: it is kept as if it lay there.
   const carried = [...colony.ants.map((a) => ({ kind: a.carrying, x: a.x, y: HIGH, z: a.z })), { kind: run.mandibles.carrying, ...run.body.position }].filter((l) => l.kind);
   return repair({
+    ...run.quests.record,
     seed: run.seed, playS: run.seconds, gapS: run.gap * DT, longestGapS: run.longestGap * DT,
     store: { fruit: store.count('fruit'), seed: store.count('seed'), meat: store.count('meat'), pile: store.shown },
     nestmates: colony.alive, brood: brood.ages.map((age) => ({ age })), eggTimer: brood.timer(run.ants), energy: run.energy.value, health: run.health.value,
@@ -121,9 +137,9 @@ export class SaveBook {
   write(data: SaveData): boolean {
     if (!this.shelf || this.guarded) return false;
     try { this.shelf.setItem(SAVE_KEY, JSON.stringify({ version: VERSION, data })); } catch { return false; }
-    // Only a copy for reading; the next save makes up for one that fails. The end of the chapter and side quests come with the quests.
-    const { playS, longestGapS, counters: { births, deaths } } = data;
-    try { this.shelf.setItem(CHAPTER_KEY, JSON.stringify({ version: VERSION, data: { chapterDone: false, playS, longestGapS, sideDone: 0, births, deaths } })); } catch { /* see above */ }
+    // Only a copy for reading; the next save makes up for one that fails. The end of the chapter comes with M4.
+    const { playS, longestGapS, counters: { births, deaths } } = data, { sideDone } = new Quests(data);
+    try { this.shelf.setItem(CHAPTER_KEY, JSON.stringify({ version: VERSION, data: { chapterDone: false, playS, longestGapS, sideDone, births, deaths } })); } catch { /* see above */ }
     return true;
   }
 
@@ -142,7 +158,7 @@ export class Autosave {
 
   constructor(private readonly book: Pick<SaveBook, 'write'>, private readonly run: Session) { this.last = run.ticks; this.known = this.turns; }
 
-  private get turns(): number { return this.run.births + this.run.lost; }
+  private get turns(): number { return this.run.births + this.run.lost + this.run.quests.changes; }
 
   /** After every tick. @returns whether it could be saved, or null if it was not the time for it */
   step(): boolean | null {

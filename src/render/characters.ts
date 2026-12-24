@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { attribute, float, Fn, mix, positionGeometry, positionLocal, smoothstep, uniform, vec3 } from 'three/tsl';
+import { PERSON_HEIGHT } from '../game/people';
 import { Gait, LEGS, type Frame, type Leg, type Plant } from '../sim/gait';
 import { QUEEN_HEIGHT } from '../sim/queen';
 import { add, len, lerp, norm, sub, vec, type Vec3 } from '../sim/vec';
@@ -17,7 +18,7 @@ import { reliefNormal, type N } from './tsl-util';
 
 const FLAT: Surface = { height: () => 0, normal: () => new THREE.Vector3(0, 1, 0) };
 /** Height of the nurse's body centre above the floor, as in the rules (chapter-1 §5). */
-export const NURSE_HEIGHT = 0.155;
+export const NURSE_HEIGHT = PERSON_HEIGHT;
 const QUEEN: AntModel = { file: '/queen.glb', scale: 0.22, stance: 2.27 };
 const TILLY = 0.84;
 /** Strips of skin on the queen's gaster: middle and half width, along the body from its joint. The same as in queen.py. */
@@ -26,15 +27,15 @@ const GASTER = 4.46;
 /** Seconds that she takes to lay an egg. */
 const LAYING = 2.2;
 
-const meshes = (o: THREE.Object3D): THREE.Mesh[] => { const all: THREE.Mesh[] = []; o.traverse((c) => { if ((c as THREE.Mesh).isMesh) all.push(c as THREE.Mesh); }); return all; };
-const triangles = (m: THREE.Mesh) => (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3;
+export const meshes = (o: THREE.Object3D): THREE.Mesh[] => { const all: THREE.Mesh[] = []; o.traverse((c) => { if ((c as THREE.Mesh).isMesh) all.push(c as THREE.Mesh); }); return all; };
+export const triangles = (m: THREE.Mesh) => (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3;
 /** The model's own word for a part's material: cuticle, eye or hair. */
-const isHair = (m: THREE.Mesh) => /hair|down/.test(m.name);
-const isEye = (m: THREE.Mesh) => /^(Sphere|eye|ocellus)/.test(m.name) || /^(eye|ocellus)/.test(m.parent?.name ?? '');
+export const isHair = (m: THREE.Mesh) => /hair|down/.test(m.name);
+export const isEye = (m: THREE.Mesh) => /^(Sphere|eye|ocellus)/.test(m.name) || /^(eye|ocellus)/.test(m.parent?.name ?? '');
 const ease = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
 
 /** Floor under a point, seen from a body with this place and up. */
-const floorBy = (root: THREE.Object3D, height: number, plant?: Plant) => {
+export const floorBy = (root: THREE.Object3D, height: number, plant?: Plant) => {
   const up = new THREE.Vector3(), ahead = new THREE.Vector3(), at = new THREE.Vector3();
   return (local: Vec3): Vec3 => {
     at.set(local.x, -height, local.z).applyMatrix4(root.matrixWorld);
@@ -46,9 +47,20 @@ const floorBy = (root: THREE.Object3D, height: number, plant?: Plant) => {
 };
 
 /** Tells whether a root has been put somewhere else since the last call. */
-const moved = (root: THREE.Object3D) => {
+export const moved = (root: THREE.Object3D) => {
   const last = new THREE.Matrix4().makeScale(0, 0, 0);
   return (): boolean => { if (last.equals(root.matrixWorld)) return false; last.copy(root.matrixWorld); return true; };
+};
+
+/** Turns somebody slowly to a place in the world, as far as the neck allows, and back again. @returns the angle to the left of straight ahead */
+export const attention = (root: THREE.Object3D, most: number) => {
+  const to = new THREE.Vector3();
+  let yaw = 0;
+  return (dt: number, place?: Vec3): number => {
+    let want = 0;
+    if (place) { root.worldToLocal(to.copy(place as THREE.Vector3)); want = Math.max(-most, Math.min(most, Math.atan2(-to.x, -to.z))); }
+    return (yaw += (want - yaw) * (1 - Math.exp(-dt / 0.45)));
+  };
 };
 
 // --- Orsa, the queen ---------------------------------------------------------------------------------------------------
@@ -94,7 +106,8 @@ function shell(gaster: boolean, breath: N, wave: N, push: N): { cuticle: THREE.N
 
 export interface Queen {
   root: THREE.Group;
-  draw(dt: number, time: number): void;
+  /** @param looks a place in the world to turn her head to */
+  draw(dt: number, time: number, looks?: Vec3): void;
   /** One egg is pressed out: she leans forward, lifts her gaster, and a wave runs down it. */
   lay(): void;
 }
@@ -115,6 +128,7 @@ export async function createQueen(plant?: Plant): Promise<Queen> {
   // One leg after another is put down a little further on.
   const step = { leg: 'ML' as Leg, from: vec(0, 0, 0), to: vec(0, 0, 0), t: 1, wait: 4 };
   const rest = (l: Leg, spread = 0): Vec3 => floor({ x: ant.home[l].x + (rand() - 0.5) * spread, y: 0, z: -ant.home[l].z + (rand() - 0.5) * spread });
+  const turn = attention(root, 0.6);
   let pitch = 0, pulse = 1;
 
   /** The angle at which the heavy gaster just lies on the floor. */
@@ -127,8 +141,9 @@ export async function createQueen(plant?: Plant): Promise<Queen> {
     return Math.max(-0.45, least);
   };
 
-  const draw = (dt: number, time: number) => {
+  const draw = (dt: number, time: number, looks?: Vec3) => {
     root.updateWorldMatrix(true, false);
+    const yaw = turn(dt, looks);
     if (isNew()) { for (const l of LEGS) feet[l] = rest(l); step.t = 1; pitch = settle(); }
     if (step.t < 1) {
       step.t = Math.min(1, step.t + dt / 0.55);
@@ -149,7 +164,7 @@ export async function createQueen(plant?: Plant): Promise<Queen> {
     gaster.quaternion.identity();
     gaster.rotateX(pitch - 0.006 * air - 0.17 * lean);
     head.rotateX(-0.16 + 0.05 * Math.sin(time * 0.33) - 0.22 * lean);
-    head.rotateY(0.10 * Math.sin(time * 0.21 + 1));
+    head.rotateY(0.10 * Math.sin(time * 0.21 + 1) * (looks ? 0.3 : 1) + yaw);
   };
   return { root, draw, lay: () => { pulse = 0; } };
 }
@@ -172,7 +187,7 @@ function young(): { cuticle: THREE.NodeMaterial; hair: THREE.NodeMaterial } {
 
 export interface Nurse {
   root: THREE.Group;
-  /** @param facing a place in the world that she feels at with her antennae; without it, the egg in front of her */
+  /** @param facing a place in the world that she turns to and feels at with her antennae; without it, the egg in front of her */
   draw(dt: number, time: number, facing?: Vec3): void;
 }
 
@@ -196,8 +211,12 @@ export async function createNurse(plant?: Plant): Promise<Nurse> {
 
   const floor = floorBy(root, NURSE_HEIGHT, plant), isNew = moved(root), head = ant.root.getObjectByName('head')!, feet = {} as Record<Leg, Vec3>, frame: Frame = { position: vec(0, 0, 0), up: vec(0, 1, 0), heading: vec(0, 0, -1), speed: 0 };
   const lying = new THREE.Vector3(), jaws = new THREE.Vector3(), turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.5, 0)), across = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.15, Math.PI / 2, 0)), feel = new THREE.Vector3(), held = new THREE.Quaternion();
-  const draw = (_dt: number, time: number, facing?: Vec3) => {
+  const looks = attention(root, 1.3);
+  const draw = (dt: number, time: number, facing?: Vec3) => {
     root.updateWorldMatrix(true, false);
+    // The body turns a little on its feet, the head does the rest.
+    const yaw = looks(dt, facing), body = Math.max(-0.45, Math.min(0.45, yaw * 0.5));
+    frame.heading = vec(-Math.sin(body), 0, -Math.cos(body));
     if (isNew()) {
       for (const l of LEGS) feet[l] = floor({ x: ant.home[l].x * TILLY, y: 0, z: -ant.home[l].z * TILLY });
       root.worldToLocal(lying.copy(floor({ x: 0.015, y: 0, z: -0.375 }) as THREE.Vector3));
@@ -209,6 +228,7 @@ export async function createNurse(plant?: Plant): Promise<Nurse> {
     const target = facing ?? (up > 0.4 ? undefined : root.localToWorld(feel.copy(lying).setY(lying.y + 0.05)));
     ant.drive({ time: time * 1.9, frame, feet, feel: target });
     head.rotateX(-0.30 * bow - 0.16 * nod - 0.14 * (1 - up) + 0.16 * up);
+    head.rotateY(yaw - body);
     head.updateMatrixWorld(true);
     root.worldToLocal(head.localToWorld(jaws.set(0, -0.12, -2.30)));
     egg.position.copy(lying).lerp(jaws, up);

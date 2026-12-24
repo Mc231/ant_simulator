@@ -1,4 +1,4 @@
-export interface Intent { right: number; ahead: number; sprint: boolean; bite: boolean; drop: boolean; scent: boolean; smell: boolean; climb: boolean; acid: boolean; alarm: boolean }
+export interface Intent { right: number; ahead: number; sprint: boolean; bite: boolean; drop: boolean; scent: boolean; smell: boolean; climb: boolean; acid: boolean; alarm: boolean; track: boolean }
 
 /** Keyboard and mouse. The mouse steers the camera once the picture has been clicked. */
 export class Controls {
@@ -12,6 +12,10 @@ export class Controls {
   private climbed = false;
   private called = false;
   private sprayed = false;
+  private tracked = false;
+  /** A short tap counts even if the key is up again before the next tick; two in a row are kept apart by a tick without (`bit`: the last one had it). */
+  private bitten = false;
+  private bit = false;
   private button = false;
   private on = false;
   /** Esc was pressed in play, or the browser took the mouse back, which is all it tells of an Esc while it held it. */
@@ -22,8 +26,9 @@ export class Controls {
       if (!this.on) return;
       if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) this.onLeave(); return; }
       // It would move the focus out of the picture.
-      if (e.code === 'Tab') e.preventDefault();
+      if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat) this.tracked = true; }
       if (e.code === 'KeyQ' && !e.repeat) this.dropped = true;
+      if (e.code === 'KeyE' && !e.repeat) this.bitten = true;
       if (e.code === 'KeyC' && !e.repeat) this.climbed = true;
       if (e.code === 'KeyR' && !e.repeat) this.called = true;
       if (e.code === 'KeyX' && !e.repeat) this.sprayed = true;
@@ -59,18 +64,19 @@ export class Controls {
   private clear(): void {
     this.keys.clear();
     this.dx = this.dy = this.wheel = 0;
-    this.button = this.dropped = this.switched = this.toggled = this.climbed = this.called = this.sprayed = false;
+    this.button = this.dropped = this.switched = this.toggled = this.climbed = this.called = this.sprayed = this.tracked = this.bitten = this.bit = false;
   }
 
   private down(...codes: string[]): number { return codes.some((c) => this.keys.has(c)) ? 1 : 0; }
 
   /** Held keys now. */
   read(): Intent {
-    const drop = this.dropped, climb = this.climbed, alarm = this.called, acid = this.sprayed || this.button || !!this.down('KeyX');
-    this.dropped = this.climbed = this.called = this.sprayed = false;
+    const drop = this.dropped, climb = this.climbed, alarm = this.called, track = this.tracked, anew = this.bitten && this.bit, bite = !anew && (this.bitten || !!this.down('KeyE')), acid = this.sprayed || this.button || !!this.down('KeyX');
+    this.dropped = this.climbed = this.called = this.sprayed = this.tracked = false;
+    this.bitten = anew; this.bit = bite;
     return {
       right: this.down('KeyD', 'ArrowRight') - this.down('KeyA', 'ArrowLeft'), ahead: this.down('KeyW', 'ArrowUp') - this.down('KeyS', 'ArrowDown'),
-      sprint: !!this.down('ShiftLeft', 'ShiftRight'), bite: !!this.down('KeyE'), drop, scent: !!this.down('Space'), smell: !!this.down('KeyF'), climb, acid, alarm,
+      sprint: !!this.down('ShiftLeft', 'ShiftRight'), bite, drop, scent: !!this.down('Space'), smell: !!this.down('KeyF'), climb, acid, alarm, track,
     };
   }
 

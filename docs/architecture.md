@@ -19,6 +19,7 @@ A layer imports only from the layers below it. `npm run lint` checks this.
 - `sim/brood.ts` (queen's laying, young) changes the game; `sim/caretakers.ts` only supplies walkers to draw, but runs in the core with its own `Rng`, so that a port shows the same nest.
 - `sim/rest.ts` works out where loose food comes to rest, `sim/trail.ts` where the player's scent lands beside obstacles. `Food.loose` holds the place of rest at once; `flying` gives the shell the way there.
 - `game/save.ts`: what is kept of a colony (`SaveData`, `repair`, `snapshot`), the one place it is kept in (`SaveBook`), and when (`Autosave`). `SessionOptions.from` builds a session from it. A new system adds its fields with a default, so that older saves load.
+- Talking and quests: `game/quests.ts` (states) reads the table `quest-data.ts`; `dialogue.ts` chooses lines from `lines.ts` and reports a finished talk to `Quests`; `goals.ts` says where the star stands. `Session` feeds both and gives the rewards. A new quest is a row in the table with its switch `made`.
 - Solid bodies that nobody climbs (the queen) are capsules in `sim/queen.ts`; `Locomotion` slides along them.
 - Nothing in it reads a clock, the screen or an unseeded random number. Same seed and inputs give the same game.
 
@@ -47,6 +48,7 @@ Plain DOM and one style sheet, no framework.
 | `shell.ts` | Leads from page to page and into the game, saves, holds the settings in use. States: `loading`, `title`, `paused`, `play`; the rules run only in `play` |
 | `menu.ts` | Start screen, question, settings; keyboard and focus |
 | `hud.ts` | What is written over the picture in play, and the live region |
+| `talk.ts` | Quest line, dialogue box, call-outs, first hint |
 | `notices.ts` | Loading, no WebGPU, failed files, lost graphics |
 | `texts.ts` | Every text |
 
@@ -55,7 +57,7 @@ Plain DOM and one style sheet, no framework.
 
 ## Addresses and tests with real keys
 
-- `/` start screen. **`/?play`** a new colony (seed 1) at once, without reading or writing a save: for scripts and measurements, also `/?play&gpu`. `scale=`, `taps=` lighten the picture. `?view=`, `?set=` and `?scene=nest-life` are the look tests.
+- `/` start screen. **`/?play`** a new colony (seed 1) at once, without reading or writing a save: for scripts and measurements, also `/?play&gpu`, and `/?play&laying` for a queen that lays without quest M1. `scale=`, `taps=` lighten the picture. `?view=`, `?set=` and `?scene=nest-life` are the look tests.
 - The dev server offers `window.__ant` (session, body, camera, world, shell); a build does not.
 - `npm run e2e` runs `e2e/` in the installed Chrome with a window, so that the real graphics card draws. It starts its own server on a free port with its own cache; `E2E_URL=http://localhost:5199 npm run e2e` uses a running one. A window steered by a test does not get the mouse lock, so that is played in the test.
 
@@ -67,6 +69,8 @@ Plain DOM and one style sheet, no framework.
 - `render/loose.ts`: loose food is one mesh per kind, sent only when a piece comes, goes or falls.
 - `render/nest-people.ts`: whoever lives in the nest is posed and drawn only while a free line leads from the camera to them. Anyone new in the nest goes in here, and is drawn once during the first pictures so that nothing is prepared later.
 - `render/stage.ts`: things in the nest are lit by three lights only (sun, head, and one that moves between the entrance and the queen's room by depth). A further one would cost time on every wall; move this one instead. Deep in the nest there is no sun, and the pass for its shadows is left out.
+- `render/smell.ts`: the mist over scent trails is worked out only while F is held. It is part of the pass that finishes the picture, where three.js' own camera nodes (`cameraWorldMatrix`, `cameraProjectionMatrixInverse`) mean the camera of that pass and not the one in the forest: give the matrices as uniforms.
+- `render/quest-world.ts`: what the quests add to the world above ground; also drawn once during the first pictures.
 - `render/stage.ts`: at most 4 frames wait for the graphics card.
 - Never give an attribute `DynamicDrawUsage`: three.js then sends it again in every pass.
 - Measure with `?gpu`, and with Chrome's `--disable-frame-rate-limit --disable-gpu-vsync`; otherwise the screen's own rate is measured.

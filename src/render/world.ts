@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { BARK } from '../game/people';
 import { HALF, LAYOUT, type FoodKind, type SourceDef } from '../sim/config';
 import type { Source } from '../sim/food';
 import { Nest } from '../sim/nest';
@@ -99,7 +100,7 @@ export async function createWorld(): Promise<GameWorld> {
   const shell = await beetle(perch.point.clone(), perch.face!.normal.clone().transformDirection(log.mesh.matrixWorld), 2.0);
   let fruit = berryAt(0), shown = -1;
   const heap = seeds(terrain, F2.x, F2.z, F2.units);
-  group.add(fruit, heap, shell, thatch(terrain, 0, 0, 0.95));
+  group.add(fruit, heap, shell, thatch(terrain, 0, 0, 0.95, { ...BARK, r: 0.75 }));
   const showFood = (sources: readonly Source[]) => {
     const [a, b, c] = ['F1', 'F2', 'F3'].map((id) => sources.find((s) => s.id === id)!);
     if (a.left !== shown) {

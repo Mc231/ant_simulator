@@ -5,7 +5,7 @@ import type { Controls } from '../input/controls';
 import { Hud } from './hud';
 import { Menu } from './menu';
 import { showFailure } from './notices';
-import { MESSAGE, NOTE } from './texts';
+import { MESSAGE, NOTE, questLine } from './texts';
 
 export interface ShellOptions {
   settings: Save;
@@ -66,7 +66,7 @@ export class Shell {
 
   /** After every tick of the rules. */
   tick(): void {
-    if (this.run.events.includes('born')) this.hud.tell('born');
+    this.hud.tick(this.run);
     this.report(this.auto?.step() ?? null);
   }
 
@@ -91,7 +91,7 @@ export class Shell {
 
   private open(): void {
     const { run, real } = this;
-    this.menu.open({ colony: real ? { ants: run.ants, seconds: run.seconds } : null, ask: real ? 'replace' : this.guarded ? 'lose' : null, title: this.state === 'title', note: this.note });
+    this.menu.open({ colony: real ? { ants: run.ants, seconds: run.seconds, quest: questLine(run.quests) } : null, ask: real ? 'replace' : this.guarded ? 'lose' : null, title: this.state === 'title', note: this.note });
   }
 
   /** What stands behind the page is already new if no game has begun and nothing was saved. */

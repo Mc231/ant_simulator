@@ -4,11 +4,13 @@ import { expect, test as base, type Page } from '@playwright/test';
 interface Hook {
   run: {
     ticks: number; ants: number; ended: boolean; seed: number; playerDeliveries: number;
-    colony: { giveUp(): boolean }; brood: { layFree(n: number, ants: number): number }; health: { value: number }; store: { total: number; add(k: string): void };
+    colony: { giveUp(): boolean }; brood: { young: object[]; layFree(n: number, ants: number): number }; health: { value: number }; store: { total: number; add(k: string): void };
     body: { position: { x: number; y: number; z: number }; place(p: object): void }; mandibles: { carrying: string | null }; food: { loose: { kind: string; x: number; z: number }[] };
+    quests: { state: Record<string, string>; count(id: string): number }; dialogue: { people: { who: string; at: { x: number; y: number; z: number } }[] };
   };
-  world: { nest: { at(n: string): object } };
-  view: { auto: boolean; pitch: number };
+  world: { nest: { at(n: string): object; floor(n: string, x: number, z: number): { x: number; y: number; z: number } } };
+  walk: { place(p: object, heading: object): void };
+  view: { auto: boolean; pitch: number; forward: object };
   shell: { state: string };
   go(x: number, z: number): void;
 }
@@ -33,7 +35,7 @@ export class Game {
   /** Lets the rules run on for so many ticks. */
   async run(ticks: number): Promise<void> { const from = await this.ask((a) => a.run.ticks); await expect.poll(() => this.ask((a) => a.run.ticks)).toBeGreaterThanOrEqual(from + ticks); }
   kept(key: string): Promise<string | null> { return this.page.evaluate((k) => localStorage.getItem(k), key); }
-  async colony(): Promise<{ seed: number; playS: number; nestmates: number; store: Record<string, number>; counters: Record<string, number>; brood: object[] }> { return JSON.parse((await this.kept('ant.save'))!).data; }
+  async colony(): Promise<{ seed: number; playS: number; nestmates: number; store: Record<string, number>; counters: Record<string, number>; brood: object[]; quests: Record<string, string>; m1Units: number }> { return JSON.parse((await this.kept('ant.save'))!).data; }
 }
 
 export const test = base.extend<{ game: Game }>({
