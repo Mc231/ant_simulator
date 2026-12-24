@@ -20,12 +20,14 @@ export interface Sisters {
   group: THREE.Group;
   /** Remembers where the ants were, once per simulation tick. */
   tick(): void;
+  /** Puts everybody where they are now, on all six feet: nobody is drawn on the way from where they were. */
+  settle(): void;
   draw(dt: number, alpha: number, eye: Vec3, time: number): void;
 }
 
 interface Walker { gait: Gait; from: Vec3; to: Vec3; headFrom: number; headTo: number; up: Vec3; seen: number; /** 0 to 1: holds a leg of the boss. */ holds: number }
 
-/** All nestmates, posed one after the other with a single jointed ant, whose parts are then drawn for all of them together. @param all those of the present game, always as many @param hands who holds a leg of the boss or is thrown off, and `middle` of the boss */
+/** All nestmates, posed one after the other with a single jointed ant, whose parts are then drawn for all of them together. @param all those of the present game or of the main menu, always as many @param hands who holds a leg of the boss or is thrown off, and `middle` of the boss */
 export async function createSisters(ground: Surface, all: () => readonly Nestmate[], soft: (x: number, z: number) => number, hands: Hands, middle: () => Vec3): Promise<Sisters> {
   const most = all().length, puppet = await createAnt(ground), group = new THREE.Group(), parts: THREE.Mesh[] = [];
   puppet.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) parts.push(m); });
@@ -54,10 +56,11 @@ export async function createSisters(ground: Surface, all: () => readonly Nestmat
   const plant: Plant = (p) => ({ at: vec(p.x, soft(p.x, p.z) + 0.004, p.z), ground: 'soil' });
   const slope = (x: number, z: number): Vec3 => norm(vec(soft(x - 0.3, z) - soft(x + 0.3, z), 0.6, soft(x, z - 0.3) - soft(x, z + 0.3)));
   const facing = (h: number, up: Vec3): Vec3 => { const x = Math.cos(h), z = Math.sin(h); return norm(vec(x, -(x * up.x + z * up.z) / up.y, z)); };
-  const walkers: Walker[] = all().map((a) => {
+  const walker = (a: Nestmate): Walker => {
     const at = vec(a.x, 0, a.z), up = slope(a.x, a.z);
     return { gait: new Gait(puppet.home, { position: place(a.x, a.z), up, heading: facing(a.heading, up), speed: 0 }, plant), from: at, to: at, headFrom: a.heading, headTo: a.heading, up, seen: 0, holds: 0 };
-  });
+  };
+  let walkers = all().map(walker);
 
   const tick = () => {
     all().forEach((a, i) => {
@@ -66,6 +69,8 @@ export async function createSisters(ground: Surface, all: () => readonly Nestmat
       w.headFrom = jumped ? a.heading : w.headTo; w.headTo = a.heading;
     });
   };
+
+  const settle = () => { walkers = all().map((a) => ({ ...walker(a), seen: 1 })); };
 
   const fill = (im: THREE.InstancedMesh, count: number) => {
     im.count = count;
@@ -127,7 +132,7 @@ export async function createSisters(ground: Surface, all: () => readonly Nestmat
     crowd.end();
     food.forEach((im, i) => { fill(im, pieces[i]); });
   };
-  return { group, tick, draw };
+  return { group, tick, settle, draw };
 }
 
 /** Gives a shape without an index a plain one, as the simplifier needs it. */

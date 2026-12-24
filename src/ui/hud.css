@@ -1,39 +1,70 @@
-/* Read-out in play. Places and what is shown when are still those from before; every text stands on a plate already. */
-.hud { pointer-events: none; }
-.hud p, .hud .talk, .hud .boss { padding: 0 .375rem; border: .5rem solid transparent; border-image: var(--plate) 10 fill; }
-.hud .talk p, .hud .boss p { padding: 0; border: 0; border-image: none; }
-.hud > p { position: absolute; width: max-content; max-width: 60vw; }
-.hud > p:empty { display: none; }
-.hud .status, .hud .quest, .hud .companion { left: 1.5rem; border-top-width: .25rem; border-bottom-width: .25rem; }
-.hud .status { top: 1rem; white-space: pre; }
-.hud .quest { top: 3.5rem; }
-.hud .companion { top: 6rem; }
-.hud .companion.low { color: var(--coral); }
-.hud .guide, .hud .message, .hud .warning, .hud .blow, .hud .call, .hud .prompt { left: 50%; transform: translateX(-50%); text-align: center; }
-.hud .guide { top: 3.5rem; max-width: 46vw; }
-.hud .message { top: 8.25rem; font-weight: 600; }
-.hud .message.urgent { font-size: 2.375rem; line-height: 1.2; }
-.hud .warning { top: 12.75rem; }
-.hud .blow { top: 54%; font-weight: 600; }
-.hud .call { bottom: 30%; }
-.hud .call b { color: var(--straw); }
-.hud .prompt { bottom: 22%; }
-.hud .hint { left: 1.5rem; bottom: 1.5rem; }
+/* Read-out in play (docs/specs/screens.md §5). Sizes are those of the specification times --play, never rem: that belongs to the pages. */
+.hud { --edge: calc(24 * var(--play)); --large: calc(26 * var(--play)); font-size: calc(20 * var(--play)); pointer-events: none; }
+.hud p { text-wrap: pretty; }
+/* Every place below may say otherwise. */
+:where(.hud .plate:not(.sr)) { width: max-content; }
+.hud p.plate:empty, .hud .plate:not(.sr):has(> span:only-child:empty), .hud .companion:empty { display: none; }
 
-.hud .talk { position: absolute; left: 50%; bottom: 7%; width: min(47.5rem, 88vw); min-height: 7.5rem; transform: translateX(-50%); padding: .25rem 4.5rem .25rem .75rem; }
-.hud .talk .name { color: var(--straw); font-weight: 600; }
-.hud .talk .line { font-size: var(--text-spoken); line-height: 1.35; text-wrap: pretty; }
-.hud .talk kbd { position: absolute; right: .75rem; bottom: .5rem; }
+/* Top left: what the colony is about. Its width leaves the middle column free. */
+.hud .known { position: absolute; left: var(--edge); top: var(--edge); }
+.hud .quest { max-width: calc(26vw - var(--edge)); padding-left: calc(30 * var(--play)); color: var(--straw); transition: color .6s; }
+/* Always in two lines: one long line would push the plate as wide as it may be. */
+.hud .goal { display: block; }
+.hud .quest.news { color: var(--root); }
+.hud .quest .icon { position: absolute; left: calc(9 * var(--play)); top: calc(10 * var(--play)); color: var(--amber); }
+.hud .colony-now:not(.sr) { position: fixed; left: var(--edge); top: calc(104 * var(--play)); display: flex; gap: calc(14 * var(--play)); color: var(--straw); }
+.hud .colony-now b, .hud .bar b { color: var(--root); font-feature-settings: "tnum"; }
 
-.hud .boss { position: absolute; left: 50%; top: 3.5rem; width: min(26.25rem, 32vw); transform: translateX(-50%); text-align: center; }
+/* Bottom left: body, and Nettle over it. */
+.hud .below { position: absolute; left: var(--edge); bottom: var(--edge); display: flex; flex-direction: column; align-items: start; gap: calc(8 * var(--play)); }
+.hud .status { display: contents; }
+.hud .bar:not(.sr) { display: grid; grid-template-columns: calc(62 * var(--play)) calc(84 * var(--play)) calc(34 * var(--play)) auto; align-items: center; column-gap: calc(8 * var(--play)); }
+.hud .bar .what { color: var(--straw); }
+.hud .bar b { text-align: right; }
+.hud .bar .word { white-space: pre; margin-left: calc(-6 * var(--play)); color: var(--straw); }
+.hud .bar .word:empty { display: none; }
+.hud .track { height: calc(8 * var(--play)); border-radius: calc(4 * var(--play)); background: var(--straw-faint); overflow: hidden; }
+.hud .track i { display: block; height: 100%; border-radius: inherit; background: var(--root); }
+.hud .bar.weak b, .hud .bar.weak .word { color: var(--coral); }
+.hud .bar.weak .track i { background: var(--coral); }
+.hud .drops { grid-column: 2 / 4; display: flex; gap: calc(4 * var(--play)); }
+.hud .drops .empty { opacity: .3; }
+
+/* The middle column: one word above, others below; between them the picture stays free. */
+.hud .above { position: absolute; left: 50%; top: var(--edge); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: calc(8 * var(--play)); text-align: center; }
+.hud .above > p { max-width: 46vw; }
+.hud .message { font-weight: 600; }
+.hud .message .icon, .hud .warning .icon { display: none; margin-right: .4em; }
+.hud .message.urgent { font-size: calc(38 * var(--play)); line-height: 1.2; color: var(--coral); }
+.hud .message.urgent.good { color: var(--moss); }
+.hud .warning.danger { font-size: var(--large); line-height: 1.3; font-weight: 600; color: var(--coral); }
+.hud .message.urgent:not(.good) .icon, .hud .warning.danger .icon { display: inline-block; }
+.hud .sign { white-space: nowrap; margin: 0 .3em; }
+.hud .sign i { display: inline-block; width: .6em; height: .6em; margin-right: .35em; border-radius: 50%; }
+.hud .sign .out { background: var(--moss); }
+.hud .sign .store { background: var(--amber); }
+.hud .sign .nursery { background: var(--root); }
+.hud .sign .queen { background: var(--violet); }
+
+.hud .blow, .hud .call, .hud .prompt, .hud .hint { position: absolute; left: 50%; max-width: 47vw; transform: translateX(-50%); text-align: center; }
+.hud .blow { top: 62.5%; font-weight: 600; }
+.hud .blow.quiet { color: var(--straw); }
+.hud .call { bottom: calc(132 * var(--play)); }
+.hud .call b, .hud .talk .name { color: var(--straw); font-weight: 600; }
+.hud .prompt { bottom: calc(80 * var(--play)); }
+.hud .hint { bottom: var(--edge); }
+
+.hud .talk { position: absolute; left: 50%; bottom: 7%; width: min(760 * var(--play), 88vw); min-height: calc(120 * var(--play)); transform: translateX(-50%); padding: calc(4 * var(--play)) calc(72 * var(--play)) calc(4 * var(--play)) calc(12 * var(--play)); }
+.hud .talk .line { font-size: var(--large); line-height: 1.35; }
+.hud .talk kbd { position: absolute; right: calc(12 * var(--play)); bottom: calc(8 * var(--play)); }
+
+.hud .boss { width: min(420 * var(--play), 32vw); text-align: center; }
 .hud .boss p { font-weight: 600; }
-.hud .boss .health { height: .625rem; background: var(--straw-faint); }
+.hud .boss .health { height: calc(10 * var(--play)); background: var(--straw-faint); }
 .hud .boss i { display: block; width: 100%; height: 100%; background: var(--blood); }
 .hud .boss.held i { background: var(--moss); }
 
 .hud .edge { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, var(--bruise) 82%, var(--bruise-most) 100%); }
-.hud .dot { position: absolute; left: 50%; top: 50%; width: .375rem; height: .375rem; margin: -.1875rem 0 0 -.1875rem; border-radius: 50%; background: var(--root); box-shadow: 0 0 3px var(--night); opacity: .55; }
+.hud .dot { position: absolute; left: 50%; top: 50%; width: calc(6 * var(--play)); height: calc(6 * var(--play)); margin: calc(-3 * var(--play)) 0 0 calc(-3 * var(--play)); border-radius: 50%; background: var(--root); box-shadow: 0 0 3px var(--night); opacity: .55; }
 
-@media (forced-colors: active) {
-  .hud p, .hud .talk, .hud .boss { border-image: none; background: Canvas; }
-}
+[data-still] .hud .quest { transition: none; }

@@ -11,11 +11,15 @@ export class Messages {
   private now: Message | null = null;
   private waiting: Message[] = [];
 
+  /** Something more urgent stands in its place, or somebody talks: the time of the message stands still, and none comes up. */
+  held = false;
   /** What must be read at once; the others wait while it stands there. */
   private urgent = '';
 
   /** Empty before the first message; the last one stays, for fading out. */
   get text(): string { return this.urgent || (this.now?.text ?? ''); }
+  /** There is something to be told, now or next. */
+  get has(): boolean { return this.left > 0 || this.waiting.length > 0; }
   get isUrgent(): boolean { return this.urgent !== ''; }
   /** Whether something is to be seen, and how clearly: 1, or less while it fades. */
   get shows(): number { return this.urgent ? 1 : Math.max(0, Math.min(1, this.left * 4)); }
@@ -38,7 +42,7 @@ export class Messages {
   }
 
   step(dt: number): void {
-    if (this.urgent) return;
+    if (this.urgent || this.held) return;
     this.left -= dt;
     if (this.left > 0 || !this.waiting.length) return;
     const next = this.waiting.find((m) => m.game) ?? this.waiting[0];
@@ -47,5 +51,5 @@ export class Messages {
   }
 
   /** Another colony begins. */
-  clear(): void { this.waiting = []; this.now = null; this.urgent = ''; this.left = 0; this.turn++; }
+  clear(): void { this.waiting = []; this.now = null; this.urgent = ''; this.held = false; this.left = 0; this.turn++; }
 }

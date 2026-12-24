@@ -4,17 +4,18 @@ import { expect, test as base, type Page } from '@playwright/test';
 interface Hook {
   run: {
     ticks: number; ants: number; energy: { value: number }; ended: boolean; seed: number; playerDeliveries: number;
-    inside: boolean; colony: { giveUp(): boolean; birth(): void; diggers: number; ants: { state: string; x: number; z: number; heading: number }[] }; digging: { wall: number; dumped: number; loose: object[] }; brood: { young: object[]; layFree(n: number, ants: number): number }; health: { value: number }; store: { total: number; add(k: string): void };
+    inside: boolean; colony: { giveUp(): boolean; birth(): void; diggers: number; ants: { state: string; x: number; z: number; heading: number }[] }; digging: { wall: number; dumped: number; loose: object[] }; brood: { young: object[]; layFree(n: number, ants: number): number }; health: { value: number }; combat: { sprays: number }; seconds: number; dying: number; store: { total: number; add(k: string): void };
     body: { position: { x: number; y: number; z: number }; place(p: object): void }; mandibles: { carrying: string | null }; food: { loose: { kind: string; x: number; z: number }[] };
     quests: { state: Record<string, string>; count(id: string): number }; enemy: { all: { state: string; position: { x: number; y: number; z: number } }[]; guard: { health: number; state: string } | null };
-    nettle: { errand: string; waiting: boolean; who: { position: { x: number; y: number; z: number } }; put(errand: string, p: object, ahead: object): void }; dialogue: { people: { who: string; at: { x: number; y: number; z: number } }[] };
+    nettle: { errand: string; waiting: boolean; health: number; who: { position: { x: number; y: number; z: number } }; put(errand: string, p: object, ahead: object): void }; dialogue: { people: { who: string; at: { x: number; y: number; z: number } }[] };
     boss: { state: string; health: number; position: { x: number; z: number }; belly: { x: number; z: number }; hollow: { x: number; z: number } }; battle: string; chapterEnds: boolean; march: { state: string; marchers: { ant: { x: number; z: number } }[]; elder: { put(at: object, ahead: object): void } };
   };
   world: { nest: { digStage: number; mouths(n: string): { x: number; y: number; z: number }[][]; at(n: string): object; floor(n: string, x: number, z: number): { x: number; y: number; z: number } } };
   walk: { place(p: object, heading: object): void };
   view: { auto: boolean; pitch: number; forward: object; up: object };
-  shell: { state: string };
-  stage: { renderer: { onDeviceLost(info: object): void } };
+  shell: { state: string; hud: { read(...x: unknown[]): void; draw(...x: unknown[]): void; tick(...x: unknown[]): void } };
+  menu: { cast: { state: string; x: number; z: number }[] };
+  stage: { camera: { position: { x: number; y: number; z: number } }; renderer: { onDeviceLost(info: object): void } };
   hearing: { step(): void; frame(dt: number): void; engine: { state: string; time: number; mixer: { ctx: AudioContext; last: AudioNode; alive: { effects: number; beds: number; music: number }; play(cue: object): void } | null } };
   go(x: number, z: number): void;
 }
@@ -57,6 +58,15 @@ export class Game {
   /** Lets the rules run on for so many ticks. */
   async run(ticks: number): Promise<void> { const from = await this.ask((a) => a.run.ticks); await expect.poll(() => this.ask((a) => a.run.ticks)).toBeGreaterThanOrEqual(from + ticks); }
   kept(key: string): Promise<string | null> { return this.page.evaluate((k) => localStorage.getItem(k), key); }
+  /** Hints that were learned in an earlier visit. Before `open`. */
+  async learned(...hints: string[]): Promise<void> { const text = JSON.stringify({ version: 1, data: hints }); await this.page.addInitScript((t) => { if (!localStorage.getItem('ant.hints')) localStorage.setItem('ant.hints', t); }, text); }
+  /** The parts of the read-out that can really be seen: larger than a point, and hidden neither themselves nor by what is round them. */
+  seen(): Promise<string[]> {
+    return this.page.evaluate(() => {
+      const parts: Record<string, string> = { quest: '.quest', colony: '.colony-now', health: '.body .bar:nth-of-type(1)', energy: '.body .bar:nth-of-type(2)', acid: '.body .bar:nth-of-type(3)', companion: '.companion', boss: '.boss', message: '.message', warning: '.warning', guide: '.guide', blow: '.blow', call: '.call', prompt: '.prompt', hint: '.hint', talk: '.talk', map: 'canvas' };
+      return Object.keys(parts).filter((k) => { const e = document.querySelector<HTMLElement>(`.hud ${parts[k]}`)!, r = e.getBoundingClientRect(); return !!e && r.width > 1 && r.height > 1 && !e.closest('.sr') && getComputedStyle(e).opacity !== '0'; });
+    });
+  }
   async colony(): Promise<{ seed: number; playS: number; nestmates: number; store: Record<string, number>; counters: Record<string, number>; brood: object[]; quests: Record<string, string>; m1Units: number; loads: number; s1Step: string; s1TickDead: boolean; end: object | null }> { return JSON.parse((await this.kept('ant.save'))!).data; }
 }
 

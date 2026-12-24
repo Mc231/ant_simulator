@@ -7,8 +7,9 @@ import { TickHint } from '../game/hints';
 import { SaveBook, type SaveData } from '../game/save';
 import { Save } from '../game/storage';
 import { Session } from '../game/session';
+import { extras, POSED, troupe } from '../game/title-scene';
 import { Controls } from '../input/controls';
-import { HALF } from '../sim/config';
+import { DT, HALF } from '../sim/config';
 import { feelTarget, Gait, type Frame } from '../sim/gait';
 import { Locomotion, STANCE } from '../sim/locomotion';
 import { headOf } from '../sim/combat';
@@ -33,6 +34,8 @@ import { createWorld } from './world';
 
 /** Where the player of a new colony stands, and where it looks. */
 const START = vec(0, 0, -6), LOOKS = norm(vec(18, 0, -18));
+/** Pictures a second that are enough behind the main menu, and behind every other page. */
+const CALM = 60, STILL = 30;
 
 /** The game: the whole forest floor with the rules running in it. With `?play` it begins at once and touches no saved colony; with `&laying` the queen lays without quest M1. */
 export async function startGame(params: URLSearchParams, done: () => void): Promise<void> {
@@ -77,23 +80,26 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
   stage.lit(world.below, ant.root, loose.group, ...Object.values(pieces));
   scene.add(loose.group);
 
+  // Behind the main menu extras walk instead of the colony, by a clock of their own: the saved colony stands still.
+  const cast = troupe(run.colony.ants.length), menu = { cast, on: false, still: false, ticks: Math.round(POSED / DT), clock: new FixedClock() };
   const boss = await createLongshadow(ground, world.terrain.height, () => run);
-  const [sisters, ticks, people, chapter] = await Promise.all([createSisters(world.terrain, () => run.colony.ants, ground.terrain, boss, () => run.boss.position), createTicks(() => run.enemy.all), createNestPeople(world.nest, ground, () => run), createQuestWorld(ground, () => run, boss)]), spray = createSpray(ground.terrain);
+  const [sisters, ticks, people, chapter] = await Promise.all([createSisters(world.terrain, () => (menu.on ? cast : run.colony.ants), ground.terrain, boss, () => run.boss.position), createTicks(() => run.enemy.all), createNestPeople(world.nest, ground, () => run), createQuestWorld(ground, () => run, boss)]), spray = createSpray(ground.terrain);
   scene.add(sisters.group, ticks.group, spray.mesh, people.group, chapter.group, boss.group);
   stage.lit(people.group, chapter.goes);
   const chamber = queenLight(world.nest);
   stage.chamber(chamber.at);
 
   const hinted = () => new TickHint(save.hintsDone, (seen) => { save.hintsDone = [...new Set([...save.hintsDone, ...seen])]; });
-  let hint = hinted(), dark = 0, nose = 0;
+  let hint = hinted(), dark = 0, nose = 0, /** Another colony is there, of which the read-out knows nothing yet. */ stale = true;
   /** Another colony takes the place of the present one. */
   const begin = (from?: SaveData): Session => {
     run = colony(from);
     last = next = now();
     clock.clear(); ticks.clear(); boss.clear(); holds();
     // Twice, so that nobody is drawn on the way from where they were.
-    for (let i = 0; i < 2; i++) { sisters.tick(); people.tick(); }
-    hint = hinted(); nose = 0;
+    for (let i = 0; i < 2; i++) people.tick();
+    sisters.settle();
+    hint = hinted(); nose = 0; stale = true;
     hearing.begin();
     return run;
   };
@@ -104,12 +110,26 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
   stage.renderer.onDeviceLost = (info) => { lost(info); shell.graphicsLost(); };
 
   /** A waiting tick is hard to see against the sky, but an ant smells it before it walks under it. */
-  const lurks = () => !run.inside && !run.dying && run.enemy.all.some((t) => t.state === 'waiting' && Math.hypot(t.position.x - walk.position.x, t.position.z - walk.position.z) < 5);
+  let lurks = false;
+  // A little farther away before the smell is lost again, so that the word does not come and go at the edge.
+  const smellsTick = () => (lurks = !run.inside && !run.dying && run.enemy.all.some((t) => t.state === 'waiting' && Math.hypot(t.position.x - walk.position.x, t.position.z - walk.position.z) < (lurks ? 5.6 : 5)));
   const aim = () => (view.mode === 'first' ? norm(sub(view.target, view.position)) : view.forward);
   const show = () => {
     if (run.events.includes('spray')) spray.fire(add(headOf(walk.position, walk.heading), walk.up, 0.02), aim());
     if (run.events.includes('takeover')) { last = next; lookAhead(); }
     if (run.events.length) holds();
+  };
+
+  /** The extras of the main menu. @returns seconds since the last picture for them */
+  const act = (title: boolean, still: boolean, passed: number): number => {
+    const { clock: own } = menu, ants = shell.settled ? run.ants : 0, turned = title !== menu.on || (title && still !== menu.still);
+    menu.on = title; menu.still = still;
+    if (!title) { if (turned) sisters.settle(); return 0; }
+    if (still) menu.ticks = Math.round(POSED / DT);
+    if (turned) { own.clear(); extras(menu.ticks * DT, ants, cast); sisters.settle(); }
+    if (still) return 0;
+    for (let n = own.advance(passed); n > 0; n--) { extras(++menu.ticks * DT, ants, cast); sisters.tick(); }
+    return passed;
   };
 
   const timer = new THREE.Timer(), subject = new THREE.Vector3(), warmed = stage.warm();
@@ -127,11 +147,13 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     const steers = view.auto && !walk.stem;
     view.look(m.dx, m.dy, prefs.sensitivity, prefs.invertY);
     view.zoom(m.wheel);
+    let steps = 0, walked = 0;
     for (let n = playing ? clock.advance(dt) : 0; n > 0; n--) {
       const i = controls.read();
       last = next;
       run.tick({ move: view.direction(steers ? 0 : i.right, i.ahead, walk.up), sprint: i.sprint, bite: i.bite, drop: i.drop, scent: i.scent, climb: i.climb, acid: i.acid, alarm: i.alarm, track: i.track, wait: i.wait, aim: aim(), eye: view.position });
       next = now();
+      steps++; walked += Math.min(0.5, len(sub(next.position, last.position)));
       sisters.tick();
       ticks.tick();
       people.tick();
@@ -142,10 +164,10 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
       nose += ((i.smell ? 1 : 0) - nose) * 0.3;
       hearing.step();
     }
+    if (steps || stale) { stale = false; hud.read(steps * DT, run, { walk, walked, lurks: smellsTick(), ticks: hint.showing, smells: nose > 0.5, mouse: controls.locked }); }
     if (frames % 6 === 0) {
       world.showFood(run.food.sources);
       world.showStore(run.store.shown);
-      hud.read(run, walk, lurks(), hint.showing, nose > 0.5);
       // The first page always shows the best light of the day.
       const d = daylight(playing || shell.state === 'paused' ? run.seconds : 0);
       stage.daylight(d.elevation, d.kelvin, d.progress);
@@ -166,7 +188,8 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     const depth = ground.terrain(at.x, at.z) - at.y, away = Math.hypot(at.x, at.y - world.nest.y0, at.z), inside = run.inside && !title;
     // It comes first: whoever holds a leg has to know where that is.
     boss.draw(dt, a, at, !inside);
-    sisters.draw(dt, a, at, lived);
+    const acted = act(title, still, passed), own = menu.clock.alpha;
+    sisters.draw(title ? acted : dt, title ? own : a, at, title ? (menu.ticks - 1 + own) * DT : lived);
     ticks.draw(dt, a, lived, at, frame);
     loose.draw(a);
     if (playing) map.update(dt, view.direction(0, 1, frame.up), frame.up);
@@ -186,8 +209,8 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     stage.camera.lookAt(from.target.x, from.target.y, from.target.z);
     if (Math.abs(stage.camera.fov - from.fov) > 0.01) { stage.camera.fov = from.fov; stage.camera.updateProjectionMatrix(); }
     stage.render(subject.copy((title ? from.target : frame.position) as THREE.Vector3), first && !title, boss.sharp());
-    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__ant = { stage, get run() { return run; }, walk, view, gait, world, ground, people, shell, hearing, boss, go: (x: number, z: number, y?: number) => { walk.place(vec(x, (y ?? ground.terrain(x, z)) + STANCE, z), walk.heading); last = next = now(); world.update(x, z, true); } };
+    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__ant = { stage, get run() { return run; }, walk, view, gait, world, ground, people, shell, hearing, boss, menu, go: (x: number, z: number, y?: number) => { walk.place(vec(x, (y ?? ground.terrain(x, z)) + STANCE, z), walk.heading); last = next = now(); world.update(x, z, true); } };
     document.documentElement.dataset.frames = String(++frames);
     if (frames === 4) { warmed(); people.warmed(); chapter.warmed(); boss.warmed(); shell.ready(); done(); }
-  });
+  }, () => (shell.playing || shell.state === 'loading' ? 0 : shell.state === 'title' ? CALM : STILL));
 }

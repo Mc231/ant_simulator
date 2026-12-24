@@ -39,41 +39,48 @@ export const KEYS = {
   ],
 } as const;
 
-export const HINT = 'Esc: menu and keys';
+// In all words below keys stand in braces too: they are drawn as caps, and read out without the braces.
+/** First steps, at the lower edge. */
+export const HINTS = { mouse: 'Click to look with the mouse', move: '{W} and {S} walk, {A} and {D} turn', scent: 'Hold {Space} on the way home. Your sisters follow the trail', menu: '{Esc}: menu and keys' };
+/** Without the braces. */
+export const bare = (text: string): string => text.replace(/[{}]/g, '');
+/** Body and colony. */
+export const STATE = { health: 'Health', energy: 'Energy', acid: 'Acid', low: 'low', hungry: 'hungry', ants: 'Ants', young: 'Young', food: ['Food', ' in the nest'] };
 /** Until the first talk of a new colony. */
 export const GUIDE = 'Your queen wants to speak to you. Follow the star';
-export const GUIDE_INSIDE = 'Hold F to smell the way to your queen. It goes up walls too';
+export const GUIDE_DOOR = 'Your queen waits below. Walk down into the nest';
+export const GUIDE_INSIDE = 'Hold {F} to smell the way to your queen. It goes up walls too';
 /** While the ways of the nest are smelled. */
-export const SIGNPOSTS = 'The line leads to the star. Green arrows: out. Amber: store. White: nursery. Violet: queen';
+export const SIGNPOSTS = { line: 'The line leads to the star.', ways: { out: 'Green arrows: out.', /** The second line begins here. */ store: 'Amber: store.', nursery: 'White: nursery.', queen: 'Violet: queen' } };
 /** In quest M2: on the way to room D, and in it. */
-export const WAY_TO_DIG = 'The new room lies behind the guard room. Hold F to smell the way';
-export const HELPERS = 'R calls others to dig with you';
+export const WAY_TO_DIG = 'The new room lies behind the guard room. Hold {F} to smell the way';
+export const HELPERS = '{R} calls others to dig with you';
 /** For whoever has come in along the ceiling and cannot find the queen or the nurse. */
 export const BELOW = (name: string) => `${name} is on the floor of this room. Walk down a wall`;
-export const PROMPT = { talk: (name: string) => `E to talk to ${name}`, take: 'Hold E to bite', biting: 'Biting', pickup: 'E to pick up', eat: 'E to eat', enemy: (percent: number) => `E to bite. Tick ${percent}%`, letGo: 'C to let go', climb: 'C to climb the grass', carry: 'Carry it down into the nest', dig: 'Hold E to dig', digging: (share: number) => `Digging ${Math.round(share * 100)}%` };
+export const PROMPT = { talk: (name: string) => `{E} to talk to ${name}`, take: 'Hold {E} to bite', biting: 'Biting', pickup: '{E} to pick up', eat: '{E} to eat', enemy: (percent: number) => `{E} to bite. Tick ${percent}%`, letGo: '{C} to let go', climb: '{C} to climb the grass', carry: 'Carry it down into the nest', dig: 'Hold {E} to dig', digging: (share: number) => `Digging ${Math.round(share * 100)}%` };
 /** Nettle, once she goes with the player. */
-export const COMPANION = { hint: 'G: Nettle waits, or comes', waits: 'Nettle waits here', comes: 'Nettle comes with you', health: (now: number, all: number) => `Nettle ${now} / ${all}`, still: 'waits', down: 'Nettle is hurt. She comes back' };
+export const COMPANION = { hint: '{G}: Nettle waits, or comes', waits: 'Nettle waits here', comes: 'Nettle comes with you', name: NAMES.nettle, still: ', waits', down: 'Nettle is hurt. She comes back' };
 /** With soil in the mandibles, by where it has to go. */
-export const SOIL = { out: 'Carry the soil outside', farther: 'Too close to the entrance', here: 'Q to drop the soil here' };
-export const NOTICE = { empty: 'The store is empty', full: 'Not hungry', loaded: 'Q to drop, then bite', 'no-acid': 'No acid left. It fills up slowly, faster in the nest', 'no-soil': 'Nothing left to dig', near: 'Too close to the entrance. Pick it up and carry it farther', nobody: 'Nobody is free to help', enough: 'They are digging already' };
+export const SOIL = { out: 'Carry the soil outside', farther: 'Too close to the entrance', here: '{Q} to drop the soil here' };
+export const NOTICE = { empty: 'The store is empty', full: 'Not hungry', loaded: '{Q} to drop, then bite', 'no-acid': 'No acid left. It fills up slowly, faster in the nest', 'no-soil': 'Nothing left to dig', near: 'Too close to the entrance. Pick it up and carry it farther', nobody: 'Nobody is free to help', enough: 'They are digging already' };
 export const DYING = 'This ant has died. You go on as another one';
 export const ENDED = { title: 'The colony has died out', text: (minutes: number, food: number) => `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}, ${food} food brought in`, button: 'Start again' };
-export const WARNING = { ridden: 'A tick is on you. Sprint to shake it off', lurks: 'You smell a tick in the grass above you', ticks: 'Ticks are armoured. Spray acid (right mouse button) to turn one over. R calls for help' };
+export const WARNING = { ridden: 'A tick is on you. Sprint to shake it off', lurks: 'You smell a tick in the grass above you', ticks: 'Ticks are armoured. Spray acid (right mouse button) to turn one over. {R} calls for help' };
 export const FLASH = { strike: 'Hit!', clank: 'Armour. Get behind it or use acid', alarm: 'Help is coming', help: 'They come to dig', dump: 'One load less',  shaken: 'It fell off! Attack now', dead: 'Tick killed. Take its meat', auto: 'Automatic camera on', manual: 'Automatic camera off' };
 /** The fight with Longshadow. */
 export const BOSS = {
-  name: 'Longshadow', hold: 'Hold E to bite', blind: 'Acid in its eyes! It cannot see you', rally: 'They run back to its legs',
+  name: 'Longshadow', hold: 'Hold {E} to bite', blind: 'Acid in its eyes! It cannot see you', rally: 'They run back to its legs',
   alert: { lifts: 'It lifts its legs. Run!', leaps: 'It will jump. Move!', held: 'It is held! Bite!' },
-  advice: { breathes: 'Something large is breathing', leaving: 'You are leaving the fight. Go back, or it is lost', alone: 'You cannot win alone. Run, and ask Old Bark for a march', few: 'Too few are left to hold it. Run to the nest', call: 'They let go. R calls them back to its legs', behind: 'Stay behind it until they hold its legs' },
+  advice: { breathes: 'Something large is breathing', leaving: 'You are leaving the fight. Go back, or it is lost', alone: 'You cannot win alone. Run, and ask Old Bark for a march', few: 'Too few are left to hold it. Run to the nest', call: 'They let go. {R} calls them back to its legs', behind: 'Stay behind it until they hold its legs' },
   /** A bite that did next to nothing. */
-  hard: { leaving: 'You are leaving the fight. Go back, or it is lost', alone: 'Its hide is too hard for one ant. Run, and ask Old Bark for a march', few: 'Its hide is too hard, and too few are left. Run to the nest', call: 'Its hide is too hard now. Press R, so that they hold its legs', behind: 'Its hide is too hard now. Bite when they hold its legs' },
+  hard: { leaving: 'You are leaving the fight. Go back, or it is lost', alone: 'Its hide is too hard for one ant. Run, and ask Old Bark for a march', few: 'Its hide is too hard, and too few are left. Run to the nest', call: 'Its hide is too hard now. Press {R}, so that they hold its legs', behind: 'Its hide is too hard now. Bite when they hold its legs' },
   told: { march: 'Twelve march with you. Follow the star to Longshadow', 'march-late': 'The others are still on their way home. Ask Old Bark again when they are back', 'march-over': 'The march is over. Ask Old Bark for another', 'bark-down': 'Old Bark is hurt and must sit down', 'boss-lost': 'The fight is lost. Longshadow heals. Ask Old Bark for another march', 'boss-dead': 'Longshadow is dead' },
 };
 export const CHAPTER = {
   title: 'Chapter 1 complete', next: 'Chapter 2 is not made yet', keep: 'Keep playing', start: 'Start screen',
   figures: { time: 'Playing time', ants: 'Ants', births: 'Born', deaths: 'Died', food: 'Food brought in', ticks: 'Ticks killed', side: 'Side quests done' },
 };
-export const MESSAGE = { born: 'A new ant is born', saved: 'The colony is saved', grown: 'The room is larger now', mouse: 'Click to look with the mouse' };
+export const MESSAGE = { born: 'A new ant is born', saved: 'The colony is saved', grown: 'The room is larger now' };
 export const QUEST = { done: (name: string) => `Quest done: ${name}`, ready: (who: string) => `Done. Go back to ${who}` };
 
 /** A quest with its count, or whom to go to. */

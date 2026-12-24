@@ -1,77 +1,119 @@
 import { NAMES } from '../game/lines';
+import type { Hints } from '../game/hints';
+import { FULL, promptOf, Readout, type Guide, type Shown, type Snapshot, type Upper } from '../game/readout';
 import type { GameEvent, Session } from '../game/session';
+import { TANK } from '../sim/combat';
 import { HEALTH as HERS } from '../sim/companion';
+import { HUNGRY } from '../sim/energy';
 import type { Locomotion } from '../sim/locomotion';
 import { HEALTH } from '../sim/tick';
+import { len, sub } from '../sim/vec';
 import { BossHud } from './boss';
 import { h } from './dom';
+import { icon } from './icons';
 import { Messages } from './messages';
+import { write } from './parts';
+import { StateHud } from './state';
 import { TalkHud } from './talk';
-import { BOSS, COMPANION, DYING, FLASH, HINT, MESSAGE, NOTICE, PROMPT, QUEST, SOIL, WARNING } from './texts';
+import { bare, BELOW, BOSS, COMPANION, DYING, FLASH, GUIDE, GUIDE_DOOR, GUIDE_INSIDE, HELPERS, HINTS, MESSAGE, NOTICE, PROMPT, QUEST, questLine, SIGNPOSTS, SOIL, SOUND, WARNING, WAY_TO_DIG } from './texts';
 
-const SHORT = 0.7, HINTED = 10;
+const SHORT = 0.7;
 /** How long the word on the sound stays, in milliseconds. */
 const SOUND_STAYS = 2000;
 /** What the player is told at once about something that happened. */
 const FLASHES: Partial<Record<GameEvent, keyof typeof FLASH>> = { strike: 'strike', clank: 'clank', alarm: 'alarm', shaken: 'shaken', help: 'help', dump: 'dump', 'tick-dead': 'dead', 'boss-hurt': 'strike' };
+/** In a room no ant is farther from its middle. */
+const ROOM = 4.5;
+/** Around the entrance, where it is said that food goes down into the nest. */
+const NEST = 6, DOOR = 3;
 
-/** What is written over the picture in play. Plain until the designed one is built. */
+/** What the read-out has to know besides the session. */
+export interface Senses {
+  walk: Locomotion;
+  /** Way walked since the last time. */
+  walked: number;
+  /** A tick hangs in the grass above the player. */
+  lurks: boolean;
+  /** The hint about ticks is due. */
+  ticks: boolean;
+  /** The player smells the ways now. */
+  smells: boolean;
+  /** The mouse steers the view. */
+  mouse: boolean;
+}
+
+/** What is written over the picture in play. What is shown when is decided in `game/readout.ts`. */
 export class Hud {
   readonly root = h('div', { class: 'ui hud hidden' });
-  private readonly status = this.line('status');
-  /** Nettle, once she goes with the player. */
-  private readonly companion = this.line('companion');
+  private readonly state = new StateHud();
+  private readonly questText = h('span');
+  private readonly quest = h('p', { class: 'quest plate', testid: 'quest' }, icon('star'), this.questText);
+  private readonly warnText = h('span');
+  private readonly warning = h('p', { class: 'warning plate', testid: 'warning' }, icon('triangle'), this.warnText);
+  private readonly wordsText = h('span');
+  private readonly words = h('p', { class: 'message plate', testid: 'message' }, icon('triangle'), this.wordsText);
+  private readonly guide = this.line('guide');
   private readonly prompt = this.line('prompt');
-  private readonly warning = this.line('warning');
   private readonly blow = this.line('blow');
-  private readonly words = this.line('message');
-  private readonly hint = this.line('hint', HINT);
+  private readonly hint = this.line('hint');
   private readonly edge = h('div', { class: 'edge' });
   private readonly dot = h('div', { class: 'dot' });
   /** For screen readers; it stays there while pages are open. */
   private readonly live = h('p', { class: 'sr', role: 'status', 'aria-live': 'polite', testid: 'live' });
+  /** The word on the sound has its own, or it would cut off what somebody says. */
+  private readonly liveSound = h('p', { class: 'sr', role: 'status', 'aria-live': 'polite', testid: 'live-sound' });
   /** Whether there is sound: also over a page, where the rest of the read-out is hidden and its time stands still. */
-  private readonly sound = h('p', { class: 'ui sound', 'aria-hidden': 'true', testid: 'sound-message' });
+  private readonly sound = h('p', { class: 'ui sound plate', 'aria-hidden': 'true', testid: 'sound-message' });
   private soundOver: ReturnType<typeof setTimeout> | undefined;
   private readonly talk: TalkHud;
   private readonly boss: BossHud;
   private readonly messages = new Messages();
+  private readonly readout: Readout;
   private told = 0;
-  private advised = '';
+  private warned = '';
   private blowLeft = 0;
-  private hintLeft = HINTED;
   private hurt = 0;
+  private shows: Shown | null = null;
+  /** Nettle was told something since the last look. */
+  private called = false;
 
-  constructor() {
-    this.root.prepend(this.edge, this.dot);
+  constructor(hints: Hints) {
+    this.readout = new Readout(hints);
+    const above = h('div', { class: 'above' });
+    this.root.append(this.edge, this.dot, h('div', { class: 'known' }, this.quest), h('div', { class: 'below' }, this.state.companion, this.state.root), above, this.blow, this.prompt, this.hint);
+    this.boss = new BossHud(above);
+    above.append(this.words, this.warning, this.guide);
     this.talk = new TalkHud(this.root, this.live);
-    this.boss = new BossHud(this.root);
-    document.body.append(this.root, this.sound, h('div', { class: 'ui', role: 'presentation' }, this.live));
+    document.body.append(this.root, this.sound, h('div', { class: 'ui', role: 'presentation' }, this.live, this.liveSound));
     this.live.parentElement!.style.pointerEvents = 'none';
   }
 
-  private line(name: string, text = ''): HTMLElement { const p = h('p', { class: name, testid: name }, text); this.root.append(p); return p; }
+  private line(name: string): HTMLElement { return h('p', { class: `${name} plate`, testid: name }); }
 
   set shown(on: boolean) { this.root.classList.toggle('hidden', !on); }
 
   /** A short word on what the player just did. */
-  flash(text: string, bright = true): void { this.blow.textContent = text; this.blow.style.color = bright ? 'var(--root)' : 'var(--straw)'; this.blowLeft = SHORT; }
+  flash(text: string, bright = true): void { write(this.blow, text); this.blow.classList.toggle('quiet', !bright); this.blowLeft = SHORT; }
   /** Something about the colony. @param game it happened in the game, and is not a word of the page round it, which waits */
   tell(text: keyof typeof MESSAGE | { text: string }, game = false): void { this.messages.tell(typeof text === 'string' ? MESSAGE[text] : text.text, game); this.speak(); }
+  /** The browser did not give the mouse. */
+  refused(): void { this.readout.hints.refused(); }
   /** Said at once and for a short time, whatever else is shown. */
-  tellSound(text: string): void {
-    this.sound.textContent = this.live.textContent = text;
+  tellSound(on: boolean): void {
+    const text = on ? SOUND.on : SOUND.off;
+    this.sound.replaceChildren(icon(on ? 'soundOn' : 'soundOff'), h('span', {}, text)); this.liveSound.textContent = text;
     clearTimeout(this.soundOver);
-    this.soundOver = setTimeout(() => { this.sound.textContent = ''; }, SOUND_STAYS);
+    this.soundOver = setTimeout(() => { this.sound.replaceChildren(); }, SOUND_STAYS);
   }
   /** Another colony begins: what was still to be told of the last one is not. */
-  forget(): void { this.messages.clear(); this.boss.clear(); this.speak(); }
-  private speak(): void { const { text, turn } = this.messages; if (turn !== this.told) { this.told = turn; this.words.textContent = this.live.textContent = text; this.words.classList.toggle('urgent', this.messages.isUrgent); } }
+  forget(): void { this.messages.clear(); this.boss.clear(); this.readout.forget(); this.blowLeft = 0; this.warned = ''; this.called = false; this.speak(); }
+  private speak(): void { const { text, turn } = this.messages; if (turn !== this.told) { this.told = turn; write(this.wordsText, text); this.live.textContent = bare(text); } }
 
   /** After every tick of the rules. */
   tick(run: Session): void {
     for (const e of run.events) { const f = FLASHES[e]; if (f) this.flash(FLASH[f], f !== 'clank'); }
     if (run.events.includes('waits')) this.flash(COMPANION.waits); else if (run.events.includes('comes')) this.flash(COMPANION.comes);
+    if (run.events.includes('waits') || run.events.includes('comes')) this.called = true;
     if (run.events.includes('born')) this.tell('born', true);
     if (run.events.includes('grown')) this.tell('grown', true);
     for (const { id, state } of run.quests.news) {
@@ -82,33 +124,84 @@ export class Hud {
     this.talk.tick(run);
     for (const text of this.boss.tick(run)) this.tell({ text }, true);
     if (run.events.includes('boss-blind')) this.flash(BOSS.blind); else if (run.events.includes('rally')) this.flash(BOSS.rally);
-    this.messages.urge(this.boss.alert); this.speak();
-    // What to do, read out once whenever it changes; the usual word comes too often for that.
-    const { advice, usual } = this.boss;
-    if (advice !== this.advised) { this.advised = advice; if (advice && !usual) this.live.textContent = advice; }
+    this.messages.urge(this.boss.alert ? BOSS.alert[this.boss.alert] : ''); this.speak();
   }
 
-  /** What rarely changes; a few times a second are enough. @param smells the player smells the ways now */
-  read(run: Session, walk: Locomotion, lurks: boolean, ticksHint: boolean, smells: boolean): void {
-    const put = (e: HTMLElement, s: string) => { if (e.textContent !== s) e.textContent = s; }, loaded = run.mandibles.carrying, foe = run.target;
-    put(this.status, `Health ${Math.ceil(run.health.value)}   Energy ${Math.round(run.energy.value)}   Food in the nest ${run.store.total}   Ants ${run.ants}   Young ${run.brood.young.length}   Acid ${run.combat.sprays}`);
-    const { errand, health, waiting } = run.nettle;
-    put(this.companion, errand === 'with' ? COMPANION.health(Math.ceil(health), HERS) + (waiting ? `, ${COMPANION.still}` : '') : errand === 'down' ? COMPANION.down : '');
-    this.companion.classList.toggle('low', errand === 'with' && health < HERS / 3);
-    put(this.warning, run.enemy.attached && !run.dying ? WARNING.ridden : this.boss.advice ? this.boss.advice : lurks ? WARNING.lurks : ticksHint ? WARNING.ticks : '');
-    const near = Math.hypot(walk.position.x, walk.position.z) < 6;
-    const { partner } = run, answer = foe && !loaded ? (foe === run.boss ? (run.boss.state === 'held' ? BOSS.hold : '') : PROMPT.enemy(Math.ceil((foe.health / HEALTH) * 100))) : run.dialogue.box ? '' : partner ? PROMPT.talk(NAMES[partner.who]) : run.prompt === 'digging' ? PROMPT.digging(run.mandibles.progress) : run.prompt ? PROMPT[run.prompt] : walk.stem ? PROMPT.letGo : walk.within ? PROMPT.climb : run.soilTo ? SOIL[run.soilTo] : loaded && !run.inside && near ? PROMPT.carry : '';
-    this.talk.read(run, walk.up, smells);
-    put(this.prompt, run.dying ? DYING : run.notice ? NOTICE[run.notice] : answer);
+  /** After the ticks of a picture, or once for another colony. @param dt seconds of play since the last time */
+  read(dt: number, run: Session, senses: Senses): void {
+    const { walk, smells } = senses, { nettle, body: { position: at } } = run, loaded = run.mandibles.carrying, foe = run.target, talks = run.dialogue.box !== null, over = this.roomBelow(run, walk);
+    const health = Math.ceil(run.health.value), energy = Math.round(run.energy.value), quest = questLine(run.quests);
+    const prompt = promptOf({
+      foe: !foe ? null : foe === run.boss ? 'boss' : 'tick', held: run.boss.state === 'held', carries: loaded !== null, talks, partner: run.partner !== null, work: run.prompt, climbs: walk.stem !== null, blade: walk.within !== null && !run.enemy.attached,
+      soil: run.soilTo !== null, inside: run.inside, nearNest: Math.hypot(at.x, at.z) < NEST,
+    });
+    const snapshot: Snapshot = {
+      seconds: run.seconds, inside: run.inside, smells, dying: run.dying > 0 || run.ended, health, energy, hungry: HUNGRY, ants: run.ants, sprays: run.combat.sprays, tank: TANK, quest,
+      enemy: run.enemy.attached ? 0 : Math.min(run.boss.awake ? len(sub(run.boss.position, at)) : Infinity, ...run.enemy.all.map((t) => (t.open ? len(sub(t.position, at)) : Infinity))),
+      nettle: { errand: nettle.errand, hurt: nettle.health < HERS, waits: nettle.waiting, fights: nettle.foe !== null || run.battle === 'on' }, told: this.called,
+      alert: this.boss.alert, advice: this.boss.advice, ridden: run.enemy.attached !== null && !run.dying, lurks: senses.lurks, message: this.messages.has, guides: this.guides(run, over !== undefined, senses),
+      talks, notice: run.notice !== null, prompt: prompt !== null, walked: senses.walked, carriesFood: loaded !== null && loaded !== 'soil', dots: run.playerDeposits, mouse: senses.mouse,
+    };
+    const s = this.shows = this.readout.step(dt, snapshot), { upper } = s;
+    this.called = false;
+    this.messages.held = talks || (upper !== null && upper !== 'message');
+    if (!this.messages.held) { this.messages.step(0); this.speak(); }
+
+    this.state.read(run, s, health, energy);
+    this.writeQuest(quest); this.quest.classList.toggle('hidden', !quest); this.quest.classList.toggle('news', s.news);
+    this.upper(upper, over, run.inside, Math.hypot(at.x, at.z) < DOOR);
+    write(this.prompt, s.lower === 'dying' ? DYING : s.lower === 'notice' ? NOTICE[run.notice!] : !prompt || !s.lower ? '' : prompt === 'talk' ? PROMPT.talk(NAMES[run.partner!.who]) : prompt === 'enemy' ? PROMPT.enemy(Math.ceil((foe!.health / HEALTH) * FULL)) : prompt === 'digging' ? PROMPT.digging(run.mandibles.progress) : prompt === 'soil' ? SOIL[run.soilTo!] : prompt === 'hold' ? BOSS.hold : PROMPT[prompt]);
+    write(this.hint, s.hint ? HINTS[s.hint] : '');
+    this.talk.quiet = !s.words;
+  }
+
+  /** What is to be done stays together: the name of the quest stands in a line of its own. */
+  private writeQuest(text: string): void {
+    if (this.questText.dataset.text === text) return;
+    this.questText.dataset.text = text; const at = text.indexOf(': ') + 1;
+    this.questText.replaceChildren(h('span', { class: 'goal' }, text.slice(0, at)), ...(at ? [' '] : []), h('span', { class: 'goal' }, text.slice(at).trim()));
+  }
+
+  /** Whoever has come into a room along its ceiling sees nobody. */
+  private roomBelow(run: Session, walk: Locomotion): string | undefined {
+    const p = run.inside && walk.up.y < 0.3 && !run.partner ? run.dialogue.people.find((o) => o.inside && o.who !== 'nettle' && len(sub(o.at, run.body.position)) < ROOM) : undefined;
+    return p && NAMES[p.who];
+  }
+
+  private guides(run: Session, below: boolean, { ticks, smells }: Senses): Record<Guide, boolean> {
+    const digs = run.digs && run.inside && !run.mandibles.carrying && run.digging.wall > 0 && !run.colony.diggers && run.callWait === 0, there = digs && (run.nest?.inRoom('D', run.body.position) ?? false);
+    return { ticks, signs: smells && run.inside, below, queen: run.quests.state.M1 === 'open' && run.dialogue.silent, helpers: there, way: digs && !there && run.quests.tracked === 'M2' && !run.digging.dumped };
+  }
+
+  /** One word at a time at the upper place. */
+  private upper(upper: Upper | null, below: string | undefined, inside: boolean, door: boolean): void {
+    const danger = upper === 'ridden' || upper === 'lurks' || upper === 'warns';
+    const warns = upper === 'ridden' ? WARNING.ridden : upper === 'lurks' ? WARNING.lurks : upper === 'ticks' ? WARNING.ticks : upper === 'warns' || upper === 'advises' ? this.boss.words : '';
+    write(this.warnText, warns);
+    this.warning.classList.toggle('hidden', !warns); this.warning.classList.toggle('danger', danger);
+    this.words.classList.toggle('hidden', upper !== 'alert' && upper !== 'message');
+    this.words.classList.toggle('urgent', upper === 'alert'); this.words.classList.toggle('good', this.boss.alert === 'held');
+    if (upper === 'signs') this.signs(); else { delete this.guide.dataset.signs; write(this.guide, upper === 'below' ? BELOW(below!) : upper === 'queen' ? (inside ? GUIDE_INSIDE : door ? GUIDE_DOOR : GUIDE) : upper === 'helpers' ? HELPERS : upper === 'way' ? WAY_TO_DIG : ''); }
+    // Read out once whenever it changes; the usual word of the fight comes too often for that.
+    const spoken = danger || (upper === 'advises' && !this.boss.usual) ? bare(warns) : '';
+    if (spoken !== this.warned) { this.warned = spoken; if (spoken) this.live.textContent = spoken; }
+  }
+
+  /** The colours of the ways, each with a dot of it. */
+  private signs(): void {
+    if (this.guide.dataset.signs) return;
+    this.guide.dataset.signs = 'on'; this.guide.dataset.text = '-';
+    this.guide.replaceChildren(SIGNPOSTS.line, ...Object.entries(SIGNPOSTS.ways).flatMap(([way, text]) => [' ', ...(way === 'store' ? [h('br')] : []), h('span', { class: 'sign' }, h('i', { class: way }), text)]));
   }
 
   /** Every picture. @param fed a tick feeds on the player @param aims shows the dot to aim with */
   draw(dt: number, time: number, fed: boolean, aims: boolean, still: boolean): void {
-    this.blowLeft -= dt; this.hintLeft -= dt;
+    this.blowLeft -= dt;
     this.messages.step(dt); this.speak();
+    const { shows } = this;
+    this.blow.classList.toggle('hidden', this.blowLeft <= 0 || shows?.words === false);
     this.blow.style.opacity = String(Math.max(0, Math.min(1, this.blowLeft * 4)));
     this.words.style.opacity = String(this.messages.shows);
-    this.hint.classList.toggle('hidden', this.hintLeft <= 0);
     this.hurt += ((fed ? 1 : 0) - this.hurt) * (1 - Math.exp(-dt / 0.12));
     this.edge.style.opacity = String(this.hurt * (still ? 0.8 : 0.8 + 0.2 * Math.sin(time * 6)));
     this.dot.classList.toggle('hidden', !aims);

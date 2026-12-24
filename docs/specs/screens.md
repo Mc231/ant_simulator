@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Approved in advance by the owner, review passed. Slices 1 and 2 of §8 are built, see §10 |
+| Status | Approved in advance by the owner, review passed. Slices 1 to 4 of §8 are built, see §10 |
 | Workflow phase | implementation (see ~/.claude/skills/feature) |
 | Platform | Desktop Chrome, 1280×720 to 2560×1440; texts, sizes and display rules are chosen so that phones can follow |
 | Roadmap | F-08 with idea I-07, built after F-07 |
@@ -65,7 +65,7 @@ Delivered as one WOFF2 with the game, reduced to Latin and the axes `wght` 500 t
 Nothing is smaller than 20 except the names on the map. No capitals for whole words, no letter spacing.
 
 ### 3.3 Size, spacing, shape, movement, icons
-- **One scale:** `html { font-size: calc(16 * var(--u)) }` with `--u: clamp(1px, min(100vw / 1280, 100vh / 720), 1.6px)`; every size in `rem`. 1.0 at 1280×720, 1.5 at 1920×1080, 1.6 at 2560×1440. The `zoom` rule goes. Below 1280×720 the scale stays 1 and pages scroll.
+- **One place for the scale,** `tokens.css`, with two steps from the same number. `--page: clamp(1px, min(100vw / 1280, 100vh / 720), 2px)` for pages: `html { font-size: calc(16 * var(--page)) }`, every size of a page in `rem`; 1.0 at 1280×720, 1.5 at 1920×1080, 2.0 at 2560×1440, so that a page looks there as it does at 1280×720. `--play: min(var(--page), 1.6px)` for the read-out and the word on the sound, which stands over both: their sizes are `calc(n * var(--play))`, never `rem`, so nothing jumps when a page opens. The `zoom` rule goes. Below 1280×720 the scale stays 1 and pages scroll.
 - **Spacing:** steps of 4, 8, 12, 20, 32, 56. Read-outs keep 24 from the edges of the window. Words of pages begin at 7% of the width.
 - **Plate:** no frame, no shadow, no bar at the side. Its edge is slightly uneven like cut soil: one small SVG as `border-image` with `fill`, corners about 6, padding 8 by 14. Three uses only: read-outs, talk box, key caps. Pages have no plate: they darken the picture.
 - **Menu choice:** plain words, no box. With the focus: amber trail up to it, the word in `root`; the others in `straw`. The mouse over a choice gives it the focus, but only once it has moved on this page. In forced colours the trail is hidden and the choice has an outline of 3 in `Highlight`. Clickable height at least 44.
@@ -121,7 +121,7 @@ Full `soil`. 24 dots; `floor(24 × share of the files)` are amber, never fewer t
 **What it shows.** Late afternoon light, low over the ground at the foot of the mound, as today: one nestmate stands large in the picture, now at 60 to 68% of the width instead of the middle, her antennae moving. **New:** behind her, others walk along a trail: out with empty jaws, home with a piece of berry. The eye swings slowly round her as today (`overNest`).
 - **How many** walk: 4 without a colony; with one `round(ants / 4)`, halves upwards, at least 4, at most 10; `ants` counts the player as everywhere. The large one in front is not among them. So a grown colony is seen at once.
 - **Extras, not the colony.** `game/title-scene.ts` (new, pure): `extras(time, ants, list)` writes places, headings, `searching` or `returning` and `carrying` into a list of its own that is as long as `colony.ants`. Place 0 is the large one: `searching`, standing at `SISTER` of `standing.ts` (the point moves to this file), looking as today. Then come the walkers; the rest is `unborn`. `createSisters` already asks a function for its ants: in state `title` it gets this list, otherwise the colony. The session is neither ticked nor written to; the menu has a clock of its own, 30 steps a second, that moves the list and calls `sisters.tick`; in state `title` `sisters.draw` gets `dt`, `alpha` and `time` from it, or legs and antennae would stand still.
-- **Where:** two lanes 0.5 apart, 1.2 to 2.5 behind the standing one as seen from the eye. They begin and end outside the picture, keep 1.0 from her and 0.5 from stones, litter and Old Bark, and follow each other with gaps of 1.5 to 4, at 3 units/s. The points are a small table in that file, fixed while looking at the picture.
+- **Where:** two lanes 0.8 apart, behind the standing one as seen from the eye. They begin and end outside the picture, keep 1.0 from her and 0.5 from stones, litter and Old Bark, and follow each other with gaps of at least 1.5, at 3 units/s out and 2.8 home. Some stop beside her for 0.35 to 1.6 s. The points are a small table in that file, fixed while looking at the picture.
 - **Leaving:** when play begins, the views take over the real ants as `begin` does (`tick` twice), also for Continue from the save, so that nobody slides across the picture.
 - **Cost:** no new mesh, material, light or pass. Today the menu makes about 79 pictures a second at 2560×1440 without the limit of the screen (short look, other work running). Limit: median 14 ms with `?gpu`. If it is missed: fewer extras first, then `scale` 0.7 behind this page.
 - **Not faster than needed:** at most 60 pictures a second behind the main menu, 30 behind every other page. This is a limit in `stage.loop`, taken off within one picture when play begins, and with `?gpu`.
@@ -239,7 +239,7 @@ Quest and colony top left, map top right, body and companion bottom left, words 
 | What | Shown | Test id |
 |---|---|---|
 | Quest with star | always, if one is tracked; 4 s in full strength after a change, then the plate at 86% stays and the text turns `straw` | `quest` |
-| Colony: ants, young, food | in the nest; above ground 4 s after one of them changes | `status` |
+| Colony: ants, young, food | in the nest; above ground 4 s after an ant more or less (not after eggs and food, see §10) | `status` |
 | Health | below 100, or a tick or Longshadow within 6; `coral` and the word "low" below 30 | `status` |
 | Energy | from `HUNGRY` (75, from where on the ant can eat) down, with the word "hungry"; `coral` below 30 | `status` |
 | Acid: three drops | below the full number, or an enemy within 6 | `status` |
@@ -262,7 +262,7 @@ Quest and colony top left, map top right, body and companion bottom left, words 
 
 Something of a lower rank waits and comes afterwards (messages) or comes back while it still holds (danger, guide). A guide can stand for minutes, so a message takes its place for its 3 s; otherwise it would never be seen. Messages keep the rules of `messages.ts`. No plate in the middle column is wider than 60% of the window; longer texts break into two lines, so nothing reaches quest or map.
 - **Prompts** show the key as a cap: `[E] to talk to Orsa`, `Hold [E] to dig`. In `texts.ts` a key stands in braces (`'{E} to talk to …'`); the text content stays "E to talk to Orsa".
-- **Hints** (`hint`): one at a time, the first that applies. Time counts only while the hint can be seen: in a pause, behind a talk box, in a hidden tab and while dying it stands still and goes on afterwards. The queen's guide has its own place above and may stand there together with a hint.
+- **Hints** (`hint`): one at a time, the first that applies. Time counts only while the hint can be seen: in a pause, behind a talk box, in a fight with Longshadow or a tick on the back, in a hidden tab and while dying it stands still and goes on afterwards. The queen's guide has its own place above and may stand there together with a hint.
 | Rank | Text | From | Until |
 |---|---|---|---|
 | 1 | "Click to look with the mouse" (no longer a message) | play goes on by key or click and the mouse was refused | mouse taken, or 10 s; anew each time |
@@ -282,7 +282,7 @@ Something of a lower rank waits and comes afterwards (messages) or comes back wh
 
 ### 5.5 Map
 Size as today (27% of the height, now up to 380).
-- **Names and marks are two things.** Marks (dots, arrows at the rim, crosses, star, player) are always drawn, those of star and of nest or exit last. Names are 14 and grow with `--u`, in `root`, the one of the star in `--amber`, each on a small ground of 86% `soil` drawn over all marks but star and player: at least 10.7:1, amber 7.1:1.
+- **Names and marks are two things.** Marks (dots, arrows at the rim, crosses, star, player) are always drawn, those of star and of nest or exit last. Names are 14 and grow with `--play`, in `root`, the one of the star in `--amber`, each on a small ground of 86% `soil` drawn over all marks but star and player: at least 10.7:1, amber 7.1:1.
 - **The star has a name now:** the label it already has for screen readers (`Goal.label`: "Orsa", "Tall blade", "Dig here").
 - **Which names:** in the order star, nest or exit, queen, nursery, store, others. One that would touch a name already placed, or the player, is left out; its mark stays. Only the star's name is certain. If the star stands on a place with a mark (marks nearer than 8 units of the map's canvas of 250), the star covers it and only the star's name is written; the caption still says "Nest 28 cm".
 - Which names stand where is a pure function in `game/minimap.ts` (`names`); it is given the width of each word, measured by the canvas. The caption stands on a plate in 20 `root`; star, dotted way and its arrow in `--amber`; ground of the map 86% `soil`; ticks stay red crosses.
@@ -310,10 +310,10 @@ All other texts of `texts.ts` stay. Spoken lines stay as in the story file.
 | `src/render/play.ts`, `standing.ts`, `stage.ts` | Which ants are drawn; place of the eye; limit of pictures behind pages |
 | `src/ui/shell.ts` | Page `ended`, page `keys`; states stay as they are; `page-ended` stands in `paused`; `onLeave` never ends a colony |
 | `src/game/save.ts`, `session.ts`; `package.json` | `clear()` tells whether it worked; the fight closes the talk box (unit `boss.test.ts`); scripts of §7 |
-- **Screens decide no rules.** `Readout.step(dt, snapshot)` gets plain values (health, energy, sprays, ants, young, food, distance of the nearest enemy, inside, smells, boss, dialogue open, warnings, prompt, way walked, dots laid, mouse held) and gives `{ body, colony, companion, quest, upper, lower, short, hint }`: names of texts and yes or no, never texts, colours or pixels. The order of prompts, today one long expression in `hud.ts`, moves there. The screens never write to the session; they call only what `Shell` calls today.
-- **Canvas and tokens:** the map reads the colours once with `getComputedStyle`; the scale is the font size of `html` / 16, read again when the size of the window changes.
+- **Screens decide no rules.** `Readout.step(dt, snapshot)` gets plain values (health, energy, sprays, ants, distance of the nearest enemy, inside, smells, boss, dialogue open, warnings, prompt, way walked, dots laid, mouse held) and gives `Shown`: `health`, `energy`, `acid`, `colony`, `companion`, `news` (of the quest), `upper`, `lower`, `words` (short word and call-out), `hint`: names of texts and yes or no, never texts, colours or pixels. The order of prompts is there too (`promptOf`). The screens never write to the session; they call only what `Shell` calls today.
+- **Canvas and tokens:** the map reads the colours once with `getComputedStyle`; the scale is `--play`, not the font size of `html`, which belongs to the pages (for example the `font-size` of `.hud` / 20); read again when the size of the window changes.
 - **Live regions,** polite: `live` for messages, danger, talk and call-outs as today; `live-sound` **new** for the sound alone, so that `M` never swallows a spoken line.
-- **For a phone** stay: `readout.ts`, `messages.ts`, `texts.ts`, tokens, pages. New there: `--u` from the short side, places of §5.1, buttons in place of prompts with keys, no `Keys` page. Choices are already 44 high.
+- **For a phone** stay: `readout.ts`, `messages.ts`, `texts.ts`, tokens, pages. New there: `--page` from the short side, places of §5.1, buttons in place of prompts with keys, no `Keys` page. Choices are already 44 high.
 - **No new package.** Playwright compares pictures by itself. The font is made smaller once with `fonttools` on the developer's computer; script and command go into `tools/assets/`, source and checksum into `lock.json`, the result into the repository.
 
 ## 7. Test plan
@@ -377,8 +377,9 @@ Taken without waiting (`CLAUDE.md`); the owner can change each later.
 | 8 | No entry for racing until it exists; the other choices stay in today's order, Keys last | A dead entry promises something; nobody has to learn anew |
 | 9 | Died out becomes a page after 3 s; only its button deletes | Today losing the mouse deletes the save. `Esc` means "back" everywhere, so it must not delete |
 | 10 | One font file, Commissioner | Free to deliver, two voices in one file. Checked on 2026-12-24: licence and axes in the Google Fonts list. `OFL.txt` reserves no name, so the reduced file keeps it |
+| 11 | Pages grow up to 2.0, the read-out in play up to 1.6 (was 1.6 for both) | At 2560×1440 the pages looked small in the corner; in play the forest stays free |
 
-**To be found out while building:** whether 10 extras stay within 14 ms; whether the energy bar is there too often from 75 down.
+**To be found out while building:** whether the energy bar is there too often from 75 down (a question for the owner's play-test). That 10 extras stay within 14 ms is measured, see §10.
 
 ## 10. As built
 ### Slices 1 and 2: ground and pages
@@ -396,7 +397,30 @@ Taken without waiting (`CLAUDE.md`); the owner can change each later.
 | Tab changed (U13) | Loss of the window's focus is real in the test; the hidden tab is played | Playwright cannot make Chrome hide a page |
 | Contrast of a cap | `root` on a cap over white: 5.7 on a page, 7.3 on a plate | Worked out, not measured in the picture (U7, slice 6) |
 
-**In between, until slices 4 and 5:** every text in play already stands on a plate, in the new font and scale, and nothing uses amber for words. Places and rules of what is shown are the old ones, moved a little so that nothing overlaps. Boss bar and warning still have no triangle, prompts name their key without a cap (`keyed` in `parts.ts` makes one from `{E}`), the sound message stands bottom right without its loudspeaker, `live-sound` is missing. The map has its old colours and font. The chapter page already has the new frame. The large ant still stands in the middle of the main menu, partly under the shade, until slice 3.
+### Slices 3 and 4: living picture and read-out
+| What | How it is, or differs from the text above | Why |
+|---|---|---|
+| Trail behind the menu | Seven points in `title-scene.ts`; lanes 0.8 apart, not 0.5; each walker winds a little in its own way. Everything follows from the time alone | At 0.5 legs of those who met went through each other |
+| Stops | 7 of 10 walkers with nobody close behind stop beside the large one for a moment | An even stream looked like a machine |
+| Entering play | `sisters.settle()` puts everybody on their feet at once, instead of `tick` twice | They would have faded in anew |
+| Eye | It looks past her by 0.143 of its distance: she stands at about 64% of the width | |
+| Colony above ground | Shown 4 s after an ant more or less only | Food and eggs change as well: above ground the plate came and went 7 times in 45 s and stood there a fifth of the time |
+| Quest | Always two lines, name and what is to be done | A long line broke in the middle ("0 / 5 pieces") and made the plate as wide as it may be |
+| Widths | Left column at most 26% of the window, upper word 46%, words below 47% (§5.3 allows 60%) | At 60% they would touch quest, map or body |
+| Queen's guide | New within 3 of the entrance: "Your queen waits below. Walk down into the nest" | The star on the map then lies under the player, and "Follow the star" says nothing |
+| Hints | None during a fight; their time stands still | "Esc: menu and keys" stood under "It lifts its legs. Run!" |
+| Climbing | "C to climb the grass" is not said with a tick on the back | It flickered while running through grass |
+| Tick in the grass | Smelled from 5 on, lost again from 5.6 on | The word came and went at the edge |
+| Signs of the nest | The first line also holds "Green arrows: out." | Four in one line are wider than the column |
+| "Something large is breathing", "Stay behind it …", the hint about ticks | Look of a guide, test id still `warning` | Tests and texts stay |
+| Messages | `Messages.held` stops their time while something more urgent stands there or somebody talks | |
+| State | `ui/state.ts` (new) draws body, colony and Nettle; the read-out is worked out after the rules, at most 30 times a second | |
+
+**In between, until slice 5:** talk box, boss bar and map work in their new places but have the old look: "E" without "next" and "close", no notch, no bar for the hold, the map in its old colours and font. The quest line of M4 still says "0 / 1 spider" (U19).
+
+**Speed** (2560×1440, `?gpu`, `scale` 0.8, median and 95%, before → after in turns): main menu with 10 extras 11.9 / 16.8 → 11.7 / 14.6 ms and 14.0 / 19.5 → 12.8 / 22.3 ms; mound in play 11.3 / 14.1 → 10.9 / 15.8 ms and 12.0 / 15.5 → 10.5 / 13.2 ms. The differences are within what the same code varies by. `npm run bench:screens`: menu 11.7 and 11.6 ms; 60 pictures a second behind the menu, 30 behind the pause.
+
+**Pictures:** `docs/pictures/f-08-menu-play.jpg`.
 
 ## Review log
 | Phase | Round | Reviewer | Blockers / should / nits | Result | Link |

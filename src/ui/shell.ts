@@ -1,3 +1,4 @@
+import { Hints } from '../game/hints';
 import { Autosave, SaveBook, type Reading, type SaveData } from '../game/save';
 import type { Session } from '../game/session';
 import type { Save, Settings } from '../game/storage';
@@ -6,7 +7,7 @@ import { h } from './dom';
 import { Hud } from './hud';
 import { Menu } from './menu';
 import { showFailure } from './notices';
-import { MESSAGE, NOTE, questLine, questNotes, SOUND } from './texts';
+import { MESSAGE, NOTE, questLine, questNotes } from './texts';
 
 export interface ShellOptions {
   settings: Save;
@@ -26,7 +27,7 @@ const DUSK = 90;
 
 /** Leads from page to page and back into the game, and keeps the colony saved. */
 export class Shell {
-  readonly hud = new Hud();
+  readonly hud: Hud;
   /** `title`: no game has begun in this visit yet. */
   state: 'loading' | 'title' | 'paused' | 'play' = 'loading';
   prefs: Settings;
@@ -46,6 +47,7 @@ export class Shell {
 
   constructor(private readonly o: ShellOptions) {
     this.prefs = o.settings.settings;
+    this.hud = new Hud(new Hints(o.settings.hintsDone, (seen) => { o.settings.hintsDone = [...new Set([...o.settings.hintsDone, ...seen])]; }));
     this.run = o.run;
     this.real = o.reading.kind === 'colony';
     this.guarded = o.reading.kind === 'broken' && !o.reading.kept;
@@ -54,7 +56,7 @@ export class Shell {
     this.change({}, false);
     // Losing the mouse never ends anything but play.
     o.controls.onLeave = () => { if (!this.run.ended) this.pause(); };
-    o.controls.onMute = () => { this.change({ muted: !this.prefs.muted }); this.hud.tellSound(this.prefs.muted ? SOUND.off : SOUND.on); };
+    o.controls.onMute = () => { this.change({ muted: !this.prefs.muted }); this.hud.tellSound(!this.prefs.muted); };
     // While it gets dark there is no page yet, and the focus is to stay for it.
     addEventListener('keydown', (e) => { if (this.playing && this.run.ended && e.code === 'Tab') e.preventDefault(); });
     // The page may never be seen again after this.
@@ -63,6 +65,8 @@ export class Shell {
   }
 
   get playing(): boolean { return this.state === 'play'; }
+  /** The game in memory is a colony that somebody has, and not only scenery behind the main menu. */
+  get settled(): boolean { return this.real; }
 
   /** There is no sound in this visit, whatever is set. */
   set soundless(none: boolean) { this.mute = none; this.menu.sync(); }
@@ -115,7 +119,7 @@ export class Shell {
     this.menu.close();
     this.state = 'play';
     this.hud.shown = this.o.controls.active = true;
-    if (byHand) void this.o.controls.lock().then((locked) => { if (!locked && this.playing) this.hud.tell('mouse'); });
+    if (byHand) void this.o.controls.lock().then((locked) => { if (!locked && this.playing) this.hud.refused(); });
   }
 
   private pause(): void {

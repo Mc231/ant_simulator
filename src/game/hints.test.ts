@@ -1,12 +1,16 @@
 import { expect, it } from 'vitest';
-import { Hints, TickHint } from './hints';
-const p = { walked: 0, carrying: false, deposits: 0, deliveries: 0 };
-it('shows the hints one by one and stores each finished one', () => {
-  let saved: string[] = []; const h = new Hints([], (d) => { saved = d; });
-  expect(h.update({ ...p, carrying: true })).toBe('move'); expect(h.update({ ...p, walked: 5 })).toBe('berry'); expect(saved).toEqual(['move']);
-  expect(h.update({ ...p, carrying: true })).toBe('scent'); expect(h.update({ ...p, deposits: 9 })).toBe('scent'); expect(h.update({ ...p, deposits: 10 })).toBe('deliver');
-  expect(h.update({ ...p, deliveries: 1 })).toBeNull(); expect(h.update(p)).toBeNull(); expect(new Hints(saved, () => undefined).current).toBeNull();
+import { HINTED, Hints, TickHint, type Progress } from './hints';
+const p: Progress = { walked: 0, food: false, dots: 0, mouse: false, seen: true };
+const make = (done: string[] = []) => { const saved: string[] = [], h = new Hints(done, (d) => { saved.push(...d); }); return { h, saved }; };
+it('shows a new player all four, one after the other, and stores what is learned (U1)', () => {
+  const { h, saved } = make(); h.refused(); expect(h.step(1, p)).toBe('mouse'); expect(h.step(0, { ...p, mouse: true })).toBe('move'); expect(h.step(1, { ...p, walked: 4.9 })).toBe('move'); expect(saved).toEqual([]);
+  expect(h.step(4, { ...p, walked: 0.1 })).toBe('menu'); expect(saved).toEqual(['move']); expect(h.step(1, { ...p, food: true })).toBe('scent'); expect(h.step(1, p)).toBe('menu'); expect(h.step(1, { ...p, food: true, dots: 9 })).toBe('scent'); expect(h.step(1, { ...p, food: true, dots: 10 })).toBe('menu'); expect(saved).toEqual(['move', 'scent']);
+  // It has stood there for 6 s in all.
+  expect(h.step(3.9, p)).toBe('menu'); expect(h.step(1, p)).toBe('menu'); expect(h.step(1, p)).toBeNull(); expect(h.step(1, { ...p, food: true })).toBeNull(); expect(saved).toEqual(['move', 'scent']);
 });
+it('asks for the click for 10 s, and anew each time', () => { const { h } = make(['move', 'scent']); h.step(HINTED, p); for (let k = 0; k < 2; k++) { h.refused(); for (let i = 0; i < HINTED; i++) expect(h.step(1, p)).toBe('mouse'); expect(h.step(1, p)).toBeNull(); } });
+it('counts no time in which it cannot be seen', () => { const { h } = make(['move']); h.refused(); for (let i = 0; i < 99; i++) expect(h.step(1, { ...p, seen: false })).toBeNull(); expect(h.step(1, p)).toBe('mouse'); h.step(0, { ...p, mouse: true, seen: false }); expect(h.step(1, p)).toBe('menu'); });
+it('comes back with what was not learned yet', () => { expect(make(['move', 'saved', 'tick']).h.step(1, { ...p, food: true })).toBe('scent'); expect(make(['move', 'scent']).h.step(1, { ...p, food: true })).toBe('menu'); });
 it('shows the tick hint once ever, for 20 s or until one dies', () => {
   let saved: string[] = []; const make = (done: string[]) => new TickHint(done, (d) => { saved = d; }), h = make(['move']);
   h.update(1, false, false); expect(h.showing).toBe(false); h.update(1, true, false); expect(h.showing).toBe(true); for (let i = 0; i < 18; i++) h.update(1, false, false); expect(h.showing).toBe(true); h.update(1, false, false); expect(h.showing).toBe(false); expect(saved).toEqual(['move', 'tick']); h.update(1, true, false); expect(h.showing).toBe(false);

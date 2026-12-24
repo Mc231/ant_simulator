@@ -2,8 +2,10 @@
 @font-face { font-family: Commissioner; src: url(./fonts/commissioner.woff2) format("woff2"); font-weight: 500 700; font-display: swap; }
 
 :root {
-  /* One scale for everything: 1 at 1280×720, at most 1.6. 1rem is 16 of the sizes in the specification. */
-  --u: clamp(1px, min(100vw / 1280, 100vh / 720), 1.6px);
+  /* The one place for the scale: one of the sizes in the specification, which are those at 1280×720.
+     Pages grow with the window up to twice that, and 1rem is 16 of theirs. The read-out in play stops earlier, so that the forest stays free. */
+  --page: clamp(1px, min(100vw / 1280, 100vh / 720), 2px);
+  --play: min(var(--page), 1.6px);
 
   --soil: #17120c;
   --root: #f3ece0;
@@ -12,6 +14,8 @@
   --amber: #ffb52e;
   --moss: #9fc46a;
   --coral: #ff8f73;
+  /* The way to the queen, as in the nest. */
+  --violet: #b58cff;
 
   /* Pages darken the picture; behind every text it is 78% at least. */
   --shade-most: color-mix(in srgb, var(--soil) 88%, transparent);
@@ -50,4 +54,4 @@
   --s6: 3.5rem;
 }
 
-html { font-size: calc(16 * var(--u)); }
+html { font-size: calc(16 * var(--page)); }

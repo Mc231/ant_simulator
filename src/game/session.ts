@@ -329,7 +329,7 @@ export class Session {
     if (this.ended) return;
     this.ticks++;
     this.boss.begin();
-    if (this.battle === 'coming') { this.battle = 'on'; this.fled = 0; this.boss.wake(); this.march.fight(); }
+    if (this.battle === 'coming') { this.battle = 'on'; this.fled = 0; this.dialogue.close(); this.boss.wake(); this.march.fight(); }
     // The key is watched while nobody lives to use it, too.
     const sprays = !!wish.acid && !this.acidHeld;
     this.acidHeld = !!wish.acid;

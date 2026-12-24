@@ -17,3 +17,4 @@ it('tells what is urgent at once, while the others wait and the page gives way',
   m.urge(''); expect([m.text, m.isUrgent, m.shows]).toEqual(['grown', false, 1]); m.step(STAYS - 1); expect(m.text).toBe('born'); m.step(STAYS); expect(m.shows).toBe(0);
   const p = make(['saved', false]); p.urge('run'); p.urge(''); p.step(0); expect(p.text).toBe(''); p.tell('grown', true); p.urge('run'); p.clear(); expect(p.text).toBe('');
 });
+it('waits while it is held, and goes on from there', () => { const m = make(['a', true]); m.step(1); m.held = true; m.step(9); expect(m.left).toBe(STAYS - 1); m.tell('b', true); expect([m.text, m.has]).toEqual(['a', true]); m.held = false; m.step(STAYS - 1); expect(m.text).toBe('b'); m.step(STAYS); expect(m.has).toBe(false); });

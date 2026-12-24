@@ -58,15 +58,19 @@ Plain DOM and style sheets, no framework. Look and rules: [specs/screens.md](spe
 | `keys.ts` | Which keys count as fresh: a key that was down when the page opened counts only when pressed anew |
 | `parts.ts`, `icons.ts`, `trail.ts` | Headings, choices, key caps, texts with keys in braces; own icons; the dotted scent trail |
 | `tokens.css` | The only style sheet with colours, sizes, scale and font. `ui.css` is shared, `pages.css` for pages, `hud.css` for play |
-| `hud.ts` | What is written over the picture in play, and the live region |
-| `messages.ts` | Which message about the colony is shown, one after the other; the game before the page. `urge` puts what must be read at once in their place |
+| `hud.ts` | What is written over the picture in play, and the live regions (`live`, and `live-sound` for the sound alone). It asks `game/readout.ts` what is shown and chooses texts and places |
+| `state.ts` | Body, colony and Nettle. All words are always there; what does not matter now has the class `sr` and is hidden for the eye only |
+| `messages.ts` | Which message about the colony is shown, one after the other; the game before the page. `urge` puts what must be read at once in their place, `held` stops their time |
 | `boss.ts` | Longshadow's name and health, and the words for what to do; which of them applies is worked out by `game/advice.ts` |
-| `talk.ts` | Quest line, dialogue box, call-outs, first hint |
+| `talk.ts` | Dialogue box, call-outs |
 | `notices.ts` | Loading, no WebGPU, failed files, lost graphics |
 | `texts.ts` | Every text |
 
 - `render/play.ts` puts world, shell and rules together. Another colony replaces the `Session` without loading anew, so views ask for the present one (`() => run`) and never keep it.
-- Sizes are in `rem`; the size of `html` grows with the window (`--u`, 1 to 1.6).
+- What is shown in play and when is a rule of `game/readout.ts` (`Readout`, `promptOf`), first steps are in `game/hints.ts`. Both get plain values and give names, never texts.
+- The scale stands in `tokens.css` only. Pages are in `rem`, and `html` grows with the window (`--page`, 1 to 2). The read-out and the word on the sound use `--play` (1 to 1.6) and no `rem`.
+- In texts keys stand in braces (`{E}`): `write` in `parts.ts` draws them as caps, `bare` in `texts.ts` takes the braces away for live regions.
+- Behind the main menu extras walk, not the colony: `game/title-scene.ts` writes them into a list of its own by a clock of its own, and `sisters.ts` draws that list instead. The session is neither run nor changed.
 - A save is deleted in one place, `Shell.bury`, from the button on the page of a colony that has died out. `SaveBook.clear` tells whether it worked.
 - The font in `src/ui/fonts` is made by `tools/assets/font.sh`; the game needs neither the script nor Python.
 - `Controls.active` is off while a page is open; switching it forgets held keys and gives the mouse back.
@@ -92,7 +96,7 @@ Everything is made by code from noise and tones; there are no sound files. See [
 
 - `/` start screen. **`/?play`** a new colony (seed 1) at once, without reading or writing a save: for scripts and measurements, also `/?play&gpu`, and `/?play&laying` for a queen that lays without quest M1. `scale=`, `taps=` lighten the picture. `?view=`, `?set=`, `?scene=nest-life` and `?scene=spider` (Longshadow alone, in every state) are the look tests.
 - The dev server offers `window.__ant` (session, body, camera, world, shell, hearing); a build does not.
-- `npm run bench:sound` measures what the sound costs (`e2e/sound.bench.ts`, about four minutes, with nothing else running). Files `*.bench.ts` are left out of `npm run e2e`.
+- `npm run bench:sound` measures what the sound costs (`e2e/sound.bench.ts`, about four minutes), `npm run bench:screens` the main menu and the limit of pictures behind pages (`e2e/screens.bench.ts`, about one minute), both with nothing else running. Files `*.bench.ts` are left out of `npm run e2e`.
 - `npm run e2e` runs `e2e/` in the installed Chrome with a window, so that the real graphics card draws. It starts its own server on a free port with its own cache; `E2E_URL=http://localhost:5199 npm run e2e` uses a running one. Its own server does not watch the files, so that a file saved meanwhile loads no page anew in a test; one at `E2E_URL` does. A test waits for the first pictures with `game.open()` and `game.reload()`, never with `page.reload()` alone. A window steered by a test does not get the mouse lock, so that is played in the test. Chrome runs with `--mute-audio`; the tests of the sound measure inside Web Audio, before the loudspeaker.
 
 ## How the forest stays fast
@@ -110,7 +114,7 @@ Everything is made by code from noise and tones; there are no sound files. See [
 - `render/longshadow.ts`: the boss, its hollow and the shadow of its leap; also drawn once during the first pictures, and only within 60 of the camera. It is drawn before the ants of a frame, because those who hold a leg ask it where that leg is (`Hands`). `seen` is the ground for the camera, which also stays out of its body. While M4 is active the sleeping boss is drawn rising (`SpiderPose.stirs`, `beside`), which the rules know nothing of; `sharp()` tells `Stage.render` how far the ant's eyes must see sharp.
 - `render/spider-coat.ts`: skin and fur of the boss are three meshes moved by one block of matrices. The fur thins with the distance of the camera, and the hairs that are left get wider.
 - `render/nettle.ts`: Nettle's body and her place. She belongs to `quest-world.ts` but is drawn in the nest too, there without a shadow.
-- `render/stage.ts`: at most 4 frames wait for the graphics card.
+- `render/stage.ts`: at most 4 frames wait for the graphics card. `loop` takes a limit of pictures a second: 60 behind the main menu, 30 behind other pages, none in play and with `?gpu`.
 - Never give an attribute `DynamicDrawUsage`: three.js then sends it again in every pass.
 - Measure with `?gpu`, and with Chrome's `--disable-frame-rate-limit --disable-gpu-vsync`; otherwise the screen's own rate is measured.
 

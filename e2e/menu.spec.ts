@@ -11,7 +11,7 @@ test('start screen, settings and play by keyboard alone', async ({ game, page })
   await expect(page.locator('html')).toHaveAttribute('data-still', '');
   expect(JSON.parse((await game.kept('ant.settings'))!).data).toMatchObject({ autoCamera: false, sensitivity: 1.2, invertY: true, reducedMotion: true });
   await game.press('Escape'); await game.focused('start-settings'); await game.press('ArrowUp', 'Enter'); await game.playing();
-  await expect(game.id('hint')).toHaveText('Esc: menu and keys'); await expect.poll(() => game.ask((a) => a.view.auto)).toBe(false);
+  await expect(game.id('hint')).toHaveText('Click to look with the mouse'); await expect.poll(() => game.ask((a) => a.view.auto)).toBe(false);
 
   // The keys belong to the ant again; Tab does not move the focus out of the picture.
   const from = await game.ask((a) => a.run.body.position); await page.keyboard.down('KeyW'); await game.press('Tab'); await game.run(15);

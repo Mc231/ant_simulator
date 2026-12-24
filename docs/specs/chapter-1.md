@@ -118,7 +118,7 @@ Added 2026-12-24 ([decision 11](../decisions.md)). Replaces "`Q` drops the piece
 
 - **Where they are:** characters stand on the floor below the point given, body centre at their own standing height (Orsa 0.5, others 0.155). Orsa blocks (decided 2026-12-24, since one looked into her hollow body): the player's centre stays out of a capsule along her body, from 1.6 behind to 1.3 in front of her centre, radius 0.7, and slides along it. Old Bark blocks too, in the same way (since 2026-12-24, [decision 13](../decisions.md)): 0.3 behind to 0.3 in front, radius 0.5, for the player and for nestmates above ground. Tilly and Nettle do not block. Distances are to that centre.
 - **Talk:** within 1.5 (Orsa 2.2) of a character, the prompt says "E to talk to Orsa". `E` opens the box, `E` shows the next line, the last `E` closes it. Carrying does not matter.
-- **Order of `E`** on pressing: finish a started bite → bite an enemy that is a target → next line of an open box → talk → pick up → bite food → dig → eat. A press does one thing; the key must be released before the next, except where holding is asked for. The world does not stop. Moving more than 2.5 away or being hurt closes it; the lines start again at the next talk, and only the last line changes the quest.
+- **Order of `E`** on pressing: finish a started bite → bite an enemy that is a target → next line of an open box → talk → pick up → bite food → dig → eat. A press does one thing; the key must be released before the next, except where holding is asked for. The world does not stop. Moving more than 2.5 away, being hurt or the start of the fight with Longshadow closes it; the lines start again at the next talk, and only the last line changes the quest.
 - **Box:** name and one line, bottom centre, at most 90 characters, at least 20 px, contrast 4.5:1, text at once. Who has something new carries an amber mark above the head and on the mini map.
 - **What a character says,** first that applies: `again` once after a death (only the character spoken to last) → the end of a quest whose goal is reached → the start of a quest that is open → `wait` of an active one → `idle`.
   Several quests of one character: the order of the table below. A character without `idle` or `wait` lines for a case says nothing and shows no prompt.
@@ -282,16 +282,16 @@ After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, a
 - While the start screen, the question, settings, the list of keys or the chapter page is open: the simulation stands still, the mouse is released, held keys are cleared, and keys go only to the page (`Tab`, arrows, `Enter`, `Esc` = Cancel or back). In play `Tab` changes the tracked quest and does not move the focus.
   **Where pages lead:** Settings and the question return to the page they were opened from. **Keep playing** and `Esc` on the chapter page return to play. `Esc` in play opens the start screen over the standing game, which stays in memory; there **Continue** (or `Esc`) goes on with exactly that game, also in the middle of a fight, and loads nothing.
   Only after opening the page anew does Continue load the save. On the first start screen `Esc` does nothing. Closing the page during a fight loses what happened since the last successful save, normally the one at the start of the fight; the start screen says so then: "In a fight the colony is not saved".
-  In play the automatic camera needs no mouse, so a refused mouse lock changes nothing: "Click to look with the mouse".
+  In play the automatic camera needs no mouse, so a refused mouse lock changes nothing: "Click to look with the mouse" (`hint`, 10 s).
 - **Start screen** from the chapter page or from `Esc` in play saves first, where saving is allowed.
-- First-run hint after New colony: "Your queen wants to speak to you. Follow the star" until the first talk.
+- First-run hint after New colony: "Your queen wants to speak to you. Follow the star" until the first talk; other words at the entrance and in the nest. First steps at the lower edge (`hint`) and what is shown when: [screens.md](screens.md) §5.
 
 | Case | Text | Test id |
 |---|---|---|
 | dialogue | name, line, "E" | `talk`, `talk-name`, `talk-line` |
 | tracked quest | "Room to Grow: 7 / 9 loads" | `quest` |
 | prompts | "E to talk to Orsa", "Hold E to dig", "Q to drop the soil here", "Carry the soil outside", "Too close to the entrance", "Nothing left to dig" | `prompt` |
-| Nettle | "Nettle waits here", "Nettle comes with you", "Nettle 34 / 60" | `companion` |
+| Nettle | "Nettle waits here", "Nettle comes with you" (`blow`); name, bar and number | `companion` |
 | events | "A new ant is born", "Quest done: Room to Grow", "The colony is saved" (first time only) | `message` |
 | boss | "Longshadow" and bar; "It is held! Bite!", "It lifts its legs. Run!", "It will jump. Move!" | `boss`, `message` |
 | pages | as above | `start-continue`, `start-new`, `start-settings`, `start-keys`, `keys-back`, `replace-yes`, `replace-no`, `chapter-page`, `chapter-keep`, `chapter-start`, `page-ended`, `ended-start` |

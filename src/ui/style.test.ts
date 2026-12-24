@@ -14,3 +14,4 @@ it('nothing is smaller than 20 of the sizes at 1280×720, and no size of letters
   for (const f of sheets) for (const [, size] of plain(f).matchAll(/font(?:-size)?:[^;]*?([\d.]+)rem/g)) expect(Number(size), f).toBeGreaterThanOrEqual(1.25);
   for (const f of sheets) expect(plain(f), f).not.toMatch(/font(?:-size)?:[^;]*\dpx/);
 });
+it('the read-out keeps its own scale', () => { expect(plain('hud.css')).not.toMatch(/\drem\b/); });

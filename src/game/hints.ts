@@ -1,25 +1,45 @@
-export const HINTS = ['move', 'berry', 'scent', 'deliver'] as const;
-export type Hint = (typeof HINTS)[number];
-export interface Progress { walked: number; carrying: boolean; deposits: number; deliveries: number }
+/** First steps, by rank: the first that applies is shown. */
+export type Hint = 'mouse' | 'move' | 'scent' | 'menu';
+export interface Progress {
+  /** Way walked since the last step. */
+  walked: number;
+  /** Food is in the jaws. */
+  food: boolean;
+  /** Dots of scent laid in this colony. */
+  dots: number;
+  /** The mouse steers the view. */
+  mouse: boolean;
+  /** A hint can be seen now; otherwise its time stands still. */
+  seen: boolean;
+}
 
-const DONE: Record<Hint, (p: Progress) => boolean> = {
-  move: (p) => p.walked >= 5,
-  berry: (p) => p.carrying,
-  scent: (p) => p.deposits >= 10,
-  deliver: (p) => p.deliveries >= 1,
-};
+const WALKED = 5, DOTS = 10;
+/** Seconds for which the word on the mouse and the one on the menu stand there. */
+export const HINTED = 10;
 
-/** First-run tips, one at a time and in order; a finished one never returns. */
+/** What a new player is told at the lower edge, one at a time. One belongs to each visit; what is learned never returns, not even in the next visit. */
 export class Hints {
   private readonly done: Set<string>;
-  constructor(done: string[], private readonly save: (done: string[]) => void) { this.done = new Set(done); }
+  private walked = 0;
+  /** Seconds that are left for each. */
+  private mouse = 0;
+  private menu = HINTED;
+  constructor(done: readonly string[], private readonly save: (done: string[]) => void) { this.done = new Set(done); }
 
-  get current(): Hint | null { return HINTS.find((h) => !this.done.has(h)) ?? null; }
+  /** The browser did not give the mouse. */
+  refused(): void { this.mouse = HINTED; }
 
-  update(p: Progress): Hint | null {
-    const h = this.current;
-    if (h && DONE[h](p)) { this.done.add(h); this.save([...this.done]); }
-    return this.current;
+  private learned(h: Hint): void { if (!this.done.has(h)) { this.done.add(h); this.save([h]); } }
+
+  step(dt: number, p: Progress): Hint | null {
+    this.walked += p.walked;
+    if (p.mouse) this.mouse = 0;
+    if (this.walked >= WALKED) this.learned('move');
+    if (p.dots >= DOTS) this.learned('scent');
+    if (!p.seen) return null;
+    const hint = this.mouse > 0 ? 'mouse' : !this.done.has('move') ? 'move' : p.food && !this.done.has('scent') ? 'scent' : this.menu > 0 ? 'menu' : null;
+    if (hint === 'mouse') this.mouse -= dt; else if (hint === 'menu') this.menu -= dt;
+    return hint;
   }
 }
 

@@ -6,6 +6,9 @@ export const cap = (name: string): HTMLElement => h('kbd', {}, name);
 /** Words with keys in braces: "{E} to talk" has a cap and three words; its text stays "E to talk". */
 export const keyed = (text: string): (Node | string)[] => text.split(/\{([^}]+)\}/).map((s, i) => (i % 2 ? cap(s) : s)).filter((s) => s !== '');
 
+/** Writes words with keys into an element, if they are others than now. */
+export function write(e: HTMLElement, text: string): void { if (e.dataset.text !== text) { e.dataset.text = text; e.replaceChildren(...keyed(text)); } }
+
 /** Name of a page. */
 export const heading = (text: string): HTMLElement => h('h1', { id: 'page-title' }, text);
 

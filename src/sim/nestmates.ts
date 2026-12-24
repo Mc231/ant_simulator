@@ -60,7 +60,8 @@ export const DIG_CREW = 4, LOAD = secs(20);
 const CALLABLE: readonly State[] = ['searching', 'following', 'lost', 'fetching', 'returning'];
 
 const lives = (a: Nestmate) => a.state !== 'dead' && a.state !== 'unborn', goes = (a: Nestmate) => lives(a) && a.state !== 'homing';
-const fresh = (state: State): Nestmate => ({ state, x: 0, z: 0, heading: 0, carrying: null, time: 0, noScent: 0, source: null, piece: null, layer: new ScentLayer(0.15), health: FULL, body: false, struck: 0, place: 0 });
+/** Somebody in good health who has just begun with something. */
+export const fresh = (state: State): Nestmate => ({ state, x: 0, z: 0, heading: 0, carrying: null, time: 0, noScent: 0, source: null, piece: null, layer: new ScentLayer(0.15), health: FULL, body: false, struck: 0, place: 0 });
 /** How far a place is from the line in a solid body, seen from above. */
 const beside = (c: Capsule, x: number, z: number) => len(fromAxis(c, vec(x, c.a.y, z)));
 const wrap = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));

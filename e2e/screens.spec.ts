@@ -136,3 +136,63 @@ test.describe('faults', () => {
     await game.ask((a) => { a.stage.renderer.onDeviceLost({ api: 'WebGPU', message: 'test', reason: null }); }); await expect(game.id('failed-graphics')).toContainText('Graphics were reset');
   });
 });
+
+test.describe('read-out in play', () => {
+  const calm = { S1: 'done', S2: 'done' };
+  const start = async (game: Game, data: object | null = colony(calm, { nettle: true })) => { await game.mouse(); await game.learned('move', 'scent', 'saved', 'tick'); if (data) await game.keep(data); await game.open(); await game.press('Enter'); await game.playing(); await game.ask((a) => { a.go(0, -9); }); await game.run(3); };
+  const sees = (game: Game, parts: string[]) => expect.poll(() => game.seen(), { timeout: 20_000 }).toEqual(parts);
+  /** The state in words, which is always all there. */
+  const told = async (game: Game, ...words: string[]) => { for (const w of ['Health', 'Energy', 'Acid', 'Ants', 'Young', 'Food in the nest', ...words]) await expect(game.id('status')).toContainText(w); };
+
+  test('what is really seen (U20)', async ({ game, page }) => {
+    test.setTimeout(90_000); await start(game); await sees(game, ['quest', 'map']); await told(game, 'Health 100', 'Acid 3');
+    await game.ask((a) => { a.run.health.value = 25; }); await sees(game, ['quest', 'health', 'map']); await told(game, 'low'); await game.ask((a) => { a.run.health.value = 100; a.run.energy.value = 70; }); await sees(game, ['quest', 'energy', 'map']); await told(game, 'Energy 70 hungry');
+    await game.ask((a) => { a.run.energy.value = 100; }); await sees(game, ['quest', 'map']); await page.keyboard.down('KeyF'); await sees(game, ['quest', 'colony', 'health', 'energy', 'acid', 'companion', 'map']); await page.keyboard.up('KeyF'); await sees(game, ['quest', 'map']);
+    await game.press('KeyG'); await expect.poll(() => game.seen()).toContain('companion'); await game.press('KeyG'); await sees(game, ['quest', 'map']);
+    await game.ask((a) => { a.run.body.place(a.world.nest.at('G')); }); await expect.poll(() => game.seen()).toContain('colony');
+    await game.ask((a) => { a.run.health.value = 40; a.run.body.place(a.run.dialogue.people.find((p) => p.who === 'tilly')!.at); }); await expect(game.id('prompt')).toHaveText('E to talk to Tilly'); await expect(game.id('prompt').locator('kbd')).toHaveText('E'); await game.press('KeyE'); await sees(game, ['quest', 'colony', 'talk', 'map']); await told(game, 'Health');
+    // Nothing of it is there for the ear while a page is open.
+    await game.press('Escape'); await game.playing(false); await expect(game.id('status')).toBeHidden(); expect(await game.seen()).toEqual([]);
+  });
+
+  test('a new colony shows the body for a minute; a tick, dying', async ({ game }) => {
+    await start(game, null); await expect.poll(() => game.seen()).toEqual(expect.arrayContaining(['health', 'energy', 'acid', 'guide', 'hint'])); expect(await game.seen()).not.toContain('colony');
+    await game.ask((a) => { const t = a.run.enemy.all[0]; a.go(t.position.x + 4, t.position.z); }); await expect(game.id('warning')).toHaveText('You smell a tick in the grass above you'); await expect(game.id('live')).toHaveText('You smell a tick in the grass above you'); expect(await game.seen()).not.toContain('guide'); await expect(game.id('warning').locator('.icon')).toBeVisible();
+    await game.ask((a) => { a.go(0, -8); }); await sees(game, ['quest', 'health', 'energy', 'acid', 'guide', 'hint', 'map']); await game.ask((a) => { a.run.health.value = 0; }); await expect(game.id('prompt')).toContainText('This ant has died'); expect(await game.seen()).not.toContain('hint');
+  });
+
+  test('every hint at its place for a new colony, by keyboard and with a refused mouse (U21)', async ({ game, page }) => {
+    test.setTimeout(90_000); await page.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.reject(new Error('refused')); });
+    await game.open(); await game.press('Enter'); await game.playing(); const hint = game.id('hint'); await expect(hint).toHaveText('Click to look with the mouse');
+    // In a pause its time stands still; coming back asks anew.
+    await game.press('Escape'); await game.playing(false); await page.waitForTimeout(500); await game.press('Enter'); await game.playing(); await expect(hint).toHaveText('Click to look with the mouse');
+    await expect(hint).toHaveText('W and S walk, A and D turn', { timeout: 15_000 }); await page.keyboard.down('KeyW'); await expect(hint).toHaveText('Esc: menu and keys'); await page.keyboard.up('KeyW'); expect(JSON.parse((await game.kept('ant.hints'))!).data).toContain('move');
+    await game.ask((a) => { a.go(0, -12); a.run.mandibles.carrying = 'fruit'; }); await expect(hint).toHaveText('Hold Space on the way home. Your sisters follow the trail'); await game.ask((a) => { a.run.mandibles.carrying = null; }); await expect(hint).toHaveText('Esc: menu and keys');
+    await game.ask((a) => { a.run.mandibles.carrying = 'fruit'; }); await expect(hint).toContainText('Space'); await page.keyboard.down('Space'); await page.keyboard.down('KeyW'); await expect(hint).toHaveText('Esc: menu and keys', { timeout: 15_000 }); await page.keyboard.up('KeyW'); await page.keyboard.up('Space'); await expect(hint).toHaveText('', { timeout: 15_000 });
+    expect(JSON.parse((await game.kept('ant.hints'))!).data).toEqual(expect.arrayContaining(['move', 'scent']));
+    // Whoever comes back has learned them, and hears once in each visit where the menu is.
+    await page.reload(); await game.focused('start-continue'); await game.press('Enter'); await game.playing(); await expect(hint).toHaveText('Click to look with the mouse'); await expect(hint).toHaveText('Esc: menu and keys', { timeout: 15_000 });
+  });
+
+  test('hints with a blocked storage last for the visit (U12)', async ({ game, page }) => {
+    await page.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get: () => { throw new DOMException('blocked', 'SecurityError'); } }); }); await game.mouse();
+    await game.open(); await game.press('Enter'); await game.playing(); await expect(game.id('hint')).toHaveText('W and S walk, A and D turn'); await page.keyboard.down('KeyW'); await expect(game.id('hint')).toHaveText('Esc: menu and keys'); await page.keyboard.up('KeyW');
+    await game.press('Escape'); await game.focused('start-continue'); await page.waitForTimeout(300); await game.press('ArrowDown', 'Enter', 'ArrowUp', 'Enter'); await game.playing(); await expect(game.id('hint')).toHaveText('Esc: menu and keys');
+  });
+
+  test('live regions: each word once, numbers never, the sound apart (U6)', async ({ game, page }) => {
+    await page.addInitScript(() => { addEventListener('DOMContentLoaded', () => { const said: string[] = []; (window as unknown as { said: string[] }).said = said; new MutationObserver((all) => { for (const m of all) { const e = (m.target as Element).closest?.('[data-testid^=live]'); if (e?.textContent) said.push(`${e.getAttribute('data-testid')}: ${e.textContent}`); } }).observe(document, { subtree: true, childList: true }); }); });
+    await start(game); const said = () => page.evaluate(() => (window as unknown as { said: string[] }).said), count = async (s: string) => (await said()).filter((x) => x === s).length;
+    await game.ask((a) => { a.run.body.place(a.run.dialogue.people.find((p) => p.who === 'tilly')!.at); }); await expect(game.id('prompt')).toHaveText('E to talk to Tilly'); await game.press('KeyE'); await expect(game.id('talk')).toBeVisible(); const line = await game.id('live').textContent(); expect(line).toMatch(/^Tilly: /);
+    await game.press('KeyM'); await expect(game.id('sound-message')).toBeVisible(); await expect(game.id('live-sound')).toHaveText('Sound off'); await expect(game.id('live')).toHaveText(line!); await page.waitForTimeout(1500); await expect(game.id('sound-message')).toBeVisible(); await expect(game.id('sound-message')).toBeHidden({ timeout: 1500 }); expect(await count(`live: ${line!}`)).toBe(1);
+    await game.ask((a) => { const t = a.run.enemy.all[0]; a.go(t.position.x + 4, t.position.z); }); await expect(game.id('live')).toHaveText('You smell a tick in the grass above you'); await game.press('KeyM'); await expect(game.id('live-sound')).toHaveText('Sound on'); await game.run(20); expect(await count('live: You smell a tick in the grass above you')).toBe(1);
+    await game.ask((a) => { a.go(0, -8); a.run.colony.birth(); a.run.health.value = 55; }); await game.run(20); expect(await game.seen()).toContain('colony'); expect((await said()).filter((x) => /\d/.test(x))).toEqual([]);
+  });
+});
+
+test('behind the menu: still with reduced motion, alive without, and the colony untouched (U2, U9)', async ({ game, page }) => {
+  const look = () => page.evaluate(async () => { const a = window.__ant, c = a.stage.camera.position; await new Promise((f) => setTimeout(f, 700)); return JSON.stringify([c.x, c.y, c.z, a.menu.cast.filter((n) => n.state !== 'unborn').map((n) => [n.state, n.x, n.z])]); }), of = () => game.ask((a) => JSON.stringify([a.run.ticks, a.run.colony.ants.map((n) => [n.state, n.x, n.z])]));
+  await game.keep(colony()); await game.open(); const run = await of(), first = await look(); expect(await look()).not.toBe(first);
+  await game.press('ArrowDown', 'ArrowDown', 'Enter', 'Tab', 'Tab', 'Tab', 'Space'); await expect(page.locator('html')).toHaveAttribute('data-still', ''); const still = await look(); expect(await look()).toBe(still); await game.press('Escape'); expect(await look()).toBe(still); expect(await of()).toBe(run);
+  await page.reload(); await page.waitForFunction(() => window.__ant?.shell.state === 'title', null, { timeout: 40_000 }); expect(await look()).toBe(still);
+});

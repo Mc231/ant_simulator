@@ -20,9 +20,9 @@ const settings = async (game: Game) => JSON.parse((await game.kept('ant.settings
 test('M turns the sound off and on, once for each press, in play and on every page', async ({ game, page }) => {
   await game.open(); await game.press('ArrowUp', 'Enter'); await expect(game.id('keys')).toContainText('Sound on or off'); await game.press('Escape', 'ArrowDown'); await game.focused('start-new'); await expect(game.id('sound-message')).toHaveText('');
   // On the first page, before there is any colony. The key is also the first one of the visit.
-  await game.press('KeyM'); await expect(game.id('sound-message')).toHaveText('Sound off', { timeout: 500 }); await expect(game.id('sound-message')).toBeVisible(); await expect(game.id('live')).toHaveText('Sound off'); expect((await settings(game)).muted).toBe(true);
+  await game.press('KeyM'); await expect(game.id('sound-message')).toHaveText('Sound off', { timeout: 500 }); await expect(game.id('sound-message')).toBeVisible(); await expect(game.id('live-sound')).toHaveText('Sound off'); expect((await settings(game)).muted).toBe(true);
   const at = Date.now(); await expect(game.id('sound-message')).toBeHidden({ timeout: 3000 }); expect(Date.now() - at).toBeGreaterThan(1000); await expect.poll(() => state(game)).toBe('running'); expect(await loudest(game)).toBe(0);
-  await game.press('KeyM'); await expect(game.id('sound-message')).toHaveText('Sound on'); await expect(game.id('live')).toHaveText('Sound on'); await sounds(game); await game.focused('start-new');
+  await game.press('KeyM'); await expect(game.id('sound-message')).toHaveText('Sound on'); await expect(game.id('live-sound')).toHaveText('Sound on'); await sounds(game); await game.focused('start-new');
   // In play; held down it changes once, and with Cmd, Ctrl or Alt not at all.
   await game.press('Enter'); await game.playing(); for (let i = 0; i < 5; i++) await page.keyboard.down('KeyM'); await page.keyboard.up('KeyM'); expect((await settings(game)).muted).toBe(true); await expect(game.id('sound-message')).toHaveText('Sound off'); await expect.poll(() => loudest(game)).toBe(0);
   for (const with_ of ['Meta', 'Control', 'Alt']) { await game.press(`${with_}+KeyM`); expect((await settings(game)).muted, with_).toBe(true); }
