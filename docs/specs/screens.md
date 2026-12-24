@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Status | Approved in advance by the owner, review passed. All six slices of §8 are built, see §10. Open: an independent look at the pictures of U10, U11 and Q16, and the code review |
-| Workflow phase | implementation (see ~/.claude/skills/feature) |
+| Status | Approved in advance by the owner, review passed. All six slices of §8 are built, see §10. Code review 4 and three independent looks at the pictures are done, no blockers open. Finished 2026-12-24; the owner's play-test is still to come |
+| Workflow phase | beta (see ~/.claude/skills/feature) |
 | Platform | Desktop Chrome, 1280×720 to 2560×1440; texts, sizes and display rules are chosen so that phones can follow |
 | Roadmap | F-08 with idea I-07, built after F-07 |
 | Builds on | [chapter-1.md](chapter-1.md) §5, §7 to §9, [sound.md](sound.md) §5. Where §9 of this document lists a difference, this document counts |
@@ -471,10 +471,10 @@ After [look review 1](reviews/screens/look-r1.md) loading, map, bar of the boss,
 - U7, lowest contrast over white, black and forest: pages 4.7 (pause over white), read-out 5.6, names on the map 7.3; sign of the focus 5.3.
 - U14: menu 12.6 and 12.3 ms; read-out 0.044 ms of script for each picture, 0.74% fewer pictures (112.3 against 113.1). U17: 60.0 behind the menu, 29.8 behind the pause, 206 in play.
 - `?gpu`, before and after in turns, median: near the mound 11.4 and 11.4 → 11.3 and 11.5 ms; fight 12.2 to 12.6 → 12.1 to 12.4 ms. No difference.
-- After look review 2, `?gpu` in turns against 7c18f26, other programs running, median: nursery 13.0 → 13.4 ms, room of the queen 13.3 → 13.5, menu 15.0 and 15.3 in both versions. The menu passed its 14 ms in the run before that. U17: 60.0 and 30.0. The loss through the read-out could not be measured anew: U14 failed under the load of other programs, with 7c18f26 too.
+- After look review 2, `?gpu` in turns against 7c18f26, other programs running, median: nursery 13.0 → 13.4 ms, room of the queen 13.3 → 13.5, menu 15.0 and 15.3 in both versions. The menu passed its 14 ms in the run before that. U17: 60.0 and 30.0. U14 anew on a quiet Mac, commit e2be050: the read-out costs 0.037 ms of script and no pictures (136.9 against 136.5). Menu, four rounds in turns with 52eb246 and 7c18f26: median 11.2 to 11.5 ms, the older ones 11.3 to 12.6. Two runs before that gave 14.0 to 15.8 ms with the same code; why is not known, so measure in rounds before believing one.
 - Q15: [chapter-1.md](chapter-1.md) §12.
 
-**Not met by a test:** U11 and Q16 ask for an independent reviewer. [Look review 1](reviews/screens/look-r1.md) saw the first pictures; those taken after it were only looked at by whoever changed the screens.
+**Not met by a test:** U11 and Q16 ask for an independent reviewer. All their pictures are approved, see [look review 3](reviews/screens/look-r3.md); what is left is polish (B-22 in the roadmap).
 
 **Pictures:** `docs/pictures/f-08-talk-fight-map.jpg`, `docs/pictures/f-08-screens.jpg`.
 

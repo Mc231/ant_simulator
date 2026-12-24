@@ -6,13 +6,13 @@ The one list of everything we build, plan or might build. Order = priority. How 
 
 | Id | What | State | Spec |
 |---|---|---|---|
-| F-08 | Designed screens with the full main menu (I-07) | all 6 steps are built; code review 4 and the findings on the screens are answered; the look of the nest and the characters is changed ([look-r1](specs/reviews/screens/look-r1.md)); open: a second look by an independent reviewer, one full run of `npm run e2e`, and the speed of the fight on a quiet Mac (slowest hundredth 42 to 45, goal 45) | [screens](specs/screens.md) §8 |
+| B-22 | Polish left by [look review 3](specs/reviews/screens/look-r3.md) (P1 to P13, no blockers) | first: soil that still reads as fibre close up (P1), the wet-looking stone on Nettle's leg (P2), Longshadow held as seen from the front (P3), web that shines through the player's antenna (P4) | [look-r3](specs/reviews/screens/look-r3.md) |
 
-## Next: chapter 1, "The Hungry Queen" (approved)
+## Next
 
 | Id | What | You get | Spec |
 |---|---|---|---|
-| – | Nothing: F-08 is the last step of chapter 1 | Chapter 1 finished | chapter-1 §12 |
+| – | The small things and faults below, from the top; what the owner finds while testing goes first | A calmer chapter 1 | – |
 
 ## For the owner to test (no hurry; work goes on)
 
@@ -96,6 +96,8 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | F-07 Longshadow: march, fight, sounds, the page "Chapter 1 complete" | 2026-12-24 |
 | B-13 Seven findings of the third code review; B-14 Longshadow is seen from afar and rises when one comes near; the whole quest played in one go | 2026-12-24 |
 | B-17 The test of a window that really loses the focus takes the focus away reliably | 2026-12-24 |
+| F-08 Designed screens, living main menu, read-out, talk, fight and map; look of the nest and the characters; four code reviews, three looks at the pictures; B-19 own head no longer seen | 2026-12-24 |
+| **Chapter 1, "The Hungry Queen"**: all is built and tested by machine, the owner's play-test is still to come | 2026-12-24 |
 
 ## How to use it
 

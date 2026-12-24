@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Status | Approved by the owner (2026-12-23). Reviewed three times; the answers to round 3 are not reviewed again |
-| Workflow phase | implementation, slice 2 (see ~/.claude/skills/feature) |
+| Workflow phase | beta: all is built, the owner's play-test is still to come (see ~/.claude/skills/feature) |
 | Platform | Desktop Chrome with WebGPU, keyboard and mouse |
 | Language | English |
 | Builds on | [colony.md](colony.md) and [mvp-forager.md](mvp-forager.md); replaces steps 3 and 4 of colony.md. Characters and lines: [../story/chapter-1.md](../story/chapter-1.md) |
@@ -418,7 +418,7 @@ Each slice is tested, committed and playable.
 | Q13 | Real keys: new colony → talk to Orsa → deliver 5 → eggs are seen → reload → Continue shows the same colony | E2E `chapter.spec.ts`; the pieces are put into the mandibles by the hook |
 | Q14 | Real keys with test hooks: dig one load, dump it; free Nettle; fight won; chapter page; keep playing; replace dialog by keyboard; walking to Orsa with real keys and finishing her lines; retreat from the fight into the nest, after which a save is written; `Esc` in play and in a fight, Continue from memory also with blocked storage, settings and cancelling back to the start screen | E2E `chapter.spec.ts` (digging, queen, chapter page), `nettle.spec.ts`, `boss.spec.ts` (fight, retreat, `Esc` in it), `menu.spec.ts`, `save.spec.ts`, `screens.spec.ts` (question, settings, blocked storage) |
 | Q15 | Frame rate of §1 at 30 ants outside and in the nest, and in the fight with 12 marchers | `e2e/chapter-perf.bench.ts`, `npm run bench:chapter` |
-| Q16 | Fixed views match approved pictures: Orsa, Tilly with brood, Old Bark, Nettle, D before and after, the boss lifting and held, dialogue, start screen, chapter page; the same pictures give the contrast; live region, focus order and reduced motion | world: E2E `chapter-visual.spec.ts`; pages, dialogue and contrast: `screens-look.spec.ts`; live region, focus order, reduced motion: `screens.spec.ts`. **The first pictures still wait for an independent reviewer** |
+| Q16 | Fixed views match approved pictures: Orsa, Tilly with brood, Old Bark, Nettle, D before and after, the boss lifting and held, dialogue, start screen, chapter page; the same pictures give the contrast; live region, focus order and reduced motion | world: E2E `chapter-visual.spec.ts`; pages, dialogue and contrast: `screens-look.spec.ts`; live region, focus order, reduced motion: `screens.spec.ts`. Approved by an independent reviewer, [look review 3](reviews/screens/look-r3.md) |
 
 **Benchmark for Q15:** seed 1, High, 2560×1440, first person, 5 s warm-up, 20 s of measuring while the view turns once round: (a) on the mound at (3, −6) with 30 ants out; (b) centre of N with 4 brood and 6 caretakers; (c) the fight, 3 from the boss, 12 marchers whose health the hooks keep full. Also measured: time to the first picture, at most 1.0 s more than before the chapter.
 
