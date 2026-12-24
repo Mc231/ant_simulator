@@ -96,7 +96,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     return run;
   };
   const shell = new Shell({ settings: save, controls, book, reading, run, begin }), { hud } = shell;
-  const hearing = createHearing({ run: () => run, shell, view, up: () => walk.up, soil: ground.terrain, scent: () => nose, touched: gait.touched });
+  const hearing = createHearing({ run: () => run, tune: direct ? 1 : undefined, shell, view, up: () => walk.up, soil: ground.terrain, scent: () => nose, touched: gait.touched });
   const map = createMinimap(() => run, world.nest, hud.root);
   const lost = stage.renderer.onDeviceLost.bind(stage.renderer);
   stage.renderer.onDeviceLost = (info) => { lost(info); shell.graphicsLost(); };

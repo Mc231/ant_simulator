@@ -42,6 +42,13 @@ kbd { display: inline-block; min-width: 34px; padding: 0 9px; border: 1px solid 
 .row input[type=checkbox]:checked::before { left: 30px; background: #1d1605; }
 .row .state { min-width: 2.2em; text-align: right; }
 
+.rows .none { padding-top: 14px; color: var(--amber); }
+.rows .none:empty { padding: 0; }
+
+/* Over pages and play alike */
+.ui.sound { inset: auto auto 18px 50%; z-index: 15; transform: translateX(-50%); margin: 0; padding: 4px 18px 6px; border-radius: 6px; background: rgba(var(--dark), .84); font-size: 22px; pointer-events: none; }
+.ui.sound:empty { display: none; }
+
 /* Loading and faults */
 .plain { display: flex; z-index: 20; background: #0b0c08; }
 .plain > div { margin: auto; width: min(26em, 90vw); }
@@ -78,5 +85,5 @@ kbd { display: inline-block; min-width: 34px; padding: 0 9px; border: 1px solid 
 .hud .dot { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 3px #000; opacity: .55; }
 
 /* On large windows the pages grow with the picture. */
-@media (min-width: 2000px) and (min-height: 1100px) { .page > div, .plain > div, .hud .talk, .hud .call, .hud .guide { zoom: 1.4; } }
+@media (min-width: 2000px) and (min-height: 1100px) { .page > div, .plain > div, .hud .talk, .hud .call, .hud .guide, .ui.sound { zoom: 1.4; } }
 @media (max-width: 1100px) { .page.title { background: rgba(var(--dark), .80); } }

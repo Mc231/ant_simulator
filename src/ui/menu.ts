@@ -1,6 +1,6 @@
 import type { Settings } from '../game/storage';
 import { h } from './dom';
-import { antsOf, ASK, duration, KEYS, NAME, SETTINGS, START } from './texts';
+import { antsOf, ASK, duration, KEYS, NAME, SETTINGS, SOUND, START } from './texts';
 
 /** What the start screen shows. */
 export interface Standing {
@@ -12,7 +12,7 @@ export interface Standing {
   title: boolean;
   note: string;
 }
-export interface Actions { proceed(): void; fresh(): void; settings(): Settings; change(s: Settings): void }
+export interface Actions { proceed(): void; fresh(): void; settings(): Settings; change(s: Settings): void; /** There is no sound in this browser. */ soundless(): boolean }
 type PageName = 'start' | 'replace' | 'settings';
 
 /** Esc comes twice when the browser lets go of the mouse with it: once as a lost mouse, once as a key. */
@@ -23,6 +23,8 @@ export class Menu {
   private page: PageName | null = null;
   private standing: Standing = { colony: null, ask: null, title: true, note: '' };
   private opened = 0;
+  /** Brings the open page up to date with what was changed outside it. */
+  sync: () => void = () => { /* no page shows it */ };
   private readonly root = h('div', { class: 'ui page hidden' });
 
   constructor(private readonly on: Actions) {
@@ -33,15 +35,16 @@ export class Menu {
   get isOpen(): boolean { return this.page !== null; }
 
   open(standing: Standing): void { this.standing = standing; this.opened = performance.now(); this.show('start'); }
-  close(): void { this.page = null; this.root.replaceChildren(); this.root.classList.add('hidden'); }
+  close(): void { this.page = null; this.sync = () => { /* no page shows it */ }; this.root.replaceChildren(); this.root.classList.add('hidden'); }
 
   private show(page: PageName, focus?: string): void {
-    this.page = page;
+    this.page = page; this.sync = () => { /* no page shows it */ };
     const { title } = this.standing, body = { start: () => this.start(), replace: () => this.question(), settings: () => this.options() }[page]();
     this.root.className = `ui page${title ? ' title' : ''}`;
     for (const [k, v] of Object.entries({ role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'page-title', 'data-testid': `page-${page}` })) this.root.setAttribute(k, v);
     this.root.replaceChildren(h('div', {}, ...body));
     this.root.scrollTop = 0;
+    this.sync();
     (this.root.querySelector<HTMLElement>(focus ? `[data-testid=${focus}]` : '[data-first]') ?? this.stops[0]).focus();
   }
 
@@ -63,23 +66,32 @@ export class Menu {
   }
 
   private options(): Node[] {
-    const now = this.on.settings(), set = (s: Partial<Settings>) => { this.on.change({ ...this.on.settings(), ...s }); };
-    const onOff = (key: 'autoCamera' | 'invertY' | 'reducedMotion') => {
-      const box = h('input', { type: 'checkbox', role: 'switch', id: `set-${key}`, testid: `set-${key}` }), state = h('span', { class: 'state', 'aria-hidden': 'true' }), tell = () => { state.textContent = box.checked ? 'On' : 'Off'; };
+    const outside: (() => void)[] = [], now = this.on.settings(), set = (s: Partial<Settings>) => { this.on.change({ ...this.on.settings(), ...s }); };
+    const onOff = (key: 'autoCamera' | 'invertY' | 'reducedMotion' | 'muted', testid = `set-${key}`) => {
+      const box = h('input', { type: 'checkbox', role: 'switch', id: `set-${key}`, testid }), state = h('span', { class: 'state', 'aria-hidden': 'true' }), tell = () => { state.textContent = box.checked ? 'On' : 'Off'; };
       box.checked = now[key]; tell();
+      outside.push(() => { box.checked = this.on.settings()[key]; tell(); });
       box.addEventListener('change', () => { tell(); set({ [key]: box.checked }); });
       return h('div', { class: 'row' }, h('label', { for: box.id }, SETTINGS[key]), state, box);
     };
-    const range = h('input', { type: 'range', id: 'set-sensitivity', testid: 'set-sensitivity', min: '0.2', max: '3', step: '0.1', value: String(now.sensitivity) }), shown = h('output', { for: range.id }, now.sensitivity.toFixed(1));
-    range.addEventListener('input', () => { shown.textContent = range.valueAsNumber.toFixed(1); set({ sensitivity: range.valueAsNumber }); });
-    const rows = [onOff('autoCamera'), h('div', { class: 'row' }, h('label', { for: range.id }, SETTINGS.sensitivity), shown, range), onOff('invertY'), onOff('reducedMotion')];
+    const slider = (key: 'sensitivity' | 'volume' | 'music', [min, max, step]: readonly string[], digits: number, testid: string) => {
+      const range = h('input', { type: 'range', id: `set-${key}`, testid, min, max, step, value: String(now[key]) }), shown = h('output', { for: range.id }), tell = () => { shown.textContent = range.valueAsNumber.toFixed(digits); };
+      tell();
+      range.addEventListener('input', () => { tell(); set({ [key]: range.valueAsNumber }); });
+      return h('div', { class: 'row' }, h('label', { for: range.id }, SETTINGS[key]), shown, range);
+    };
+    // Filled once it stands on the page, or it would not be read out.
+    const none = h('p', { class: 'none', role: 'status', testid: 'sound-unavailable' }), percent = ['0', '100', '5'];
+    outside.push(() => { const text = this.on.soundless() ? SOUND.none : ''; if (none.textContent !== text) none.textContent = text; });
+    const rows = [onOff('autoCamera'), slider('sensitivity', ['0.2', '3', '0.1'], 1, 'set-sensitivity'), onOff('invertY'), onOff('reducedMotion'), slider('volume', percent, 0, 'volume'), slider('music', percent, 0, 'music'), onOff('muted', 'muted'), none];
+    this.sync = () => { for (const f of outside) f(); };
     return [h('div', {}, h('h2', { id: 'page-title' }, SETTINGS.title), h('div', { class: 'rows' }, ...rows), h('button', { type: 'button', testid: 'settings-back', click: () => { this.back(); } }, SETTINGS.back))];
   }
 
   private back(): void { this.show('start', this.page === 'settings' ? 'start-settings' : 'start-new'); }
   private get stops(): HTMLElement[] { return [...this.root.querySelectorAll<HTMLElement>('button, input')]; }
 
-  /** Keys go to the page only. Tab and the arrows go round; left and right move a slider. */
+  /** Keys go to the page only. Tab and the arrows go round; on a slider the arrows change its value. */
   private key(e: KeyboardEvent): void {
     if (e.code === 'Enter' && e.repeat) { e.preventDefault(); return; }
     if (e.code === 'Escape') {
@@ -90,7 +102,7 @@ export class Menu {
       return;
     }
     const by = e.code === 'Tab' ? (e.shiftKey ? -1 : 1) : e.code === 'ArrowDown' ? 1 : e.code === 'ArrowUp' ? -1 : 0;
-    if (!by) return;
+    if (!by || (e.code !== 'Tab' && document.activeElement?.matches('input[type=range]'))) return;
     e.preventDefault();
     const { stops } = this, at = stops.indexOf(document.activeElement as HTMLElement);
     stops[at < 0 ? 0 : (at + by + stops.length) % stops.length].focus();

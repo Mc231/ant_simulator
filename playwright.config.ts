@@ -9,7 +9,8 @@ if (!process.env.E2E_URL) process.env.E2E_PORT ??= String(await free());
 const port = process.env.E2E_PORT, baseURL = process.env.E2E_URL ?? `http://localhost:${port}`;
 
 export default defineConfig({
-  testDir: 'e2e', workers: 2, fullyParallel: true, timeout: 45_000, expect: { timeout: 10_000 }, reporter: 'list', forbidOnly: true,
+  // Measurements take minutes and want the computer for themselves, so they run only when asked for.
+  testDir: 'e2e', testMatch: process.env.BENCH ? '*.bench.ts' : '*.spec.ts', workers: 2, fullyParallel: true, timeout: 45_000, expect: { timeout: 10_000 }, reporter: 'list', forbidOnly: true,
   // Headed, so that WebGPU uses the real graphics card. Without the loudspeaker: Web Audio runs all the same, and the tests of the sound listen inside it.
   use: { baseURL, channel: 'chrome', headless: false, viewport: { width: 1280, height: 720 }, launchOptions: { args: ['--mute-audio'] }, trace: 'retain-on-failure' },
   webServer: process.env.E2E_URL ? undefined : { command: `npx vite --port ${port} --strictPort`, url: baseURL, env: { VITE_CACHE: 'node_modules/.vite-e2e' }, timeout: 60_000 },

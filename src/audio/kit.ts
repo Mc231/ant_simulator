@@ -11,7 +11,7 @@ interface Shape {
   from: number; to?: number;
 }
 export interface NoiseShape extends Shape { type?: BiquadFilterType; q?: number; deep?: true }
-export interface ToneShape extends Shape { wave?: OscillatorType }
+export interface ToneShape extends Shape { wave?: OscillatorType | PeriodicWave }
 
 const SECONDS = 2, QUIET = 0.001;
 
@@ -65,7 +65,7 @@ export class Kit {
 
   tone(out: AudioNode, start: number, pitch: number, s: ToneShape): void {
     const t = start + (s.at ?? 0), o = this.ctx.createOscillator();
-    o.type = s.wave ?? 'sine';
+    if (typeof s.wave === 'object') o.setPeriodicWave(s.wave); else o.type = s.wave ?? 'sine';
     o.frequency.setValueAtTime(s.from * pitch, t);
     if (s.to) o.frequency.exponentialRampToValueAtTime(s.to * pitch, t + s.length);
     o.connect(this.envelope(out, t, s));

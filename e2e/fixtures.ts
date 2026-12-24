@@ -3,17 +3,17 @@ import { expect, test as base, type Page } from '@playwright/test';
 /** The hook of the dev server, as far as the tests use it. */
 interface Hook {
   run: {
-    ticks: number; ants: number; ended: boolean; seed: number; playerDeliveries: number;
-    inside: boolean; colony: { giveUp(): boolean; diggers: number }; digging: { wall: number; dumped: number; loose: object[] }; brood: { young: object[]; layFree(n: number, ants: number): number }; health: { value: number }; store: { total: number; add(k: string): void };
+    ticks: number; ants: number; energy: { value: number }; ended: boolean; seed: number; playerDeliveries: number;
+    inside: boolean; colony: { giveUp(): boolean; birth(): void; diggers: number; ants: { state: string; x: number; z: number; heading: number }[] }; digging: { wall: number; dumped: number; loose: object[] }; brood: { young: object[]; layFree(n: number, ants: number): number }; health: { value: number }; store: { total: number; add(k: string): void };
     body: { position: { x: number; y: number; z: number }; place(p: object): void }; mandibles: { carrying: string | null }; food: { loose: { kind: string; x: number; z: number }[] };
-    quests: { state: Record<string, string>; count(id: string): number }; enemy: { guard: { health: number; state: string } | null };
+    quests: { state: Record<string, string>; count(id: string): number }; enemy: { all: { state: string; position: { x: number; y: number; z: number } }[]; guard: { health: number; state: string } | null };
     nettle: { errand: string; waiting: boolean; who: { position: { x: number; y: number; z: number } }; put(errand: string, p: object, ahead: object): void }; dialogue: { people: { who: string; at: { x: number; y: number; z: number } }[] };
   };
   world: { nest: { digStage: number; mouths(n: string): { x: number; y: number; z: number }[][]; at(n: string): object; floor(n: string, x: number, z: number): { x: number; y: number; z: number } } };
   walk: { place(p: object, heading: object): void };
   view: { auto: boolean; pitch: number; forward: object };
   shell: { state: string };
-  hearing: { engine: { state: string; time: number; mixer: { ctx: AudioContext; last: AudioNode; alive: { effects: number; beds: number }; play(cue: object): void } | null } };
+  hearing: { step(): void; frame(dt: number): void; engine: { state: string; time: number; mixer: { ctx: AudioContext; last: AudioNode; alive: { effects: number; beds: number; music: number }; play(cue: object): void } | null } };
   go(x: number, z: number): void;
 }
 declare global { interface Window { __ant: Hook } }

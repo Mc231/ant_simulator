@@ -4,7 +4,7 @@ import { FlatBody, grass, OPEN } from '../sim/fixtures';
 import { Gait, stepRate, type Footing, type Frame, type Leg, type Touch } from '../sim/gait';
 import type { TickState } from '../sim/tick';
 import { vec, type Vec3 } from '../sim/vec';
-import { ANT, Cues, CUES, EVENTS, fades, LAST, LEVEL, PAST, PITCH, STEP, TAPS, TICK, type Cue, type CueId, type Snapshot, type Where } from './cues';
+import { ANT, CALMS, Cues, CUES, EVENTS, fades, LAST, LEVEL, PAST, PITCH, STEP, TAPS, TICK, type Cue, type CueId, type Snapshot, type Where } from './cues';
 import { company } from './company.fixtures';
 import { LINES } from './lines';
 import { NO_INPUT, Session, type GameEvent, type Heard } from './session';
@@ -136,6 +136,21 @@ describe('scene', () => {
     const c = new Cues(1), s = world({ health: 5, enemies: [{ id: 1, state: 'crawling', position: vec(2, 0, 0) }] }); steps(c, s, 3); s.heard = [{ id: 'alarm' }]; expect(count(steps(c, s, 1), 'alarm')).toBe(1);
     for (let i = 0; i < 600; i++) at({ page: true }, c); expect(at({}, c)[0]).toBe(1); expect(steps(c, s, 1)).toEqual([]);
   });
+});
+
+describe('mood', () => {
+  const PLAY: Where = { page: false, hidden: false, dying: false, ended: false, session: true }, mood = (c: Cues, more: Partial<Where> = {}) => c.scene({ ...PLAY, ...more }).mood;
+  const after = (more: Partial<Scene>) => { const c = new Cues(1); c.step(world(more)); return mood(c); }, tick = (state: TickState, x: number) => ({ enemies: [{ id: 1, state, position: vec(x, 0, 0) }] });
+  it('is calm outside and home in the nest', () => { expect(after({})).toBe('calm'); expect(after({ inside: true })).toBe('home'); expect(mood(new Cues(1))).toBe('calm'); const c = new Cues(1); c.step(world({ inside: true })); expect(mood(c, { session: false })).toBe('calm'); });
+  it.each<[TickState, boolean]>([['attached', true], ['dropping', true], ['crawling', true], ['flipped', true], ['waiting', false], ['climbing', false], ['dead', false]])('a tick nearby that is %s: danger %s', (state, is) => {
+    expect(after(tick(state, 6))).toBe(is ? 'danger' : 'calm'); expect(after({ ...tick(state, 6), inside: true })).toBe(is ? 'danger' : 'home'); expect(after(tick(state, 6.01))).toBe(state === 'attached' ? 'danger' : 'calm');
+  });
+  it('of the events only a fight is danger, food is none', () => { for (const id of Object.keys(EVENTS) as GameEvent[]) expect(after({ heard: [{ id }] }), id).toBe(['strike', 'clank', 'spray', 'attached', 'nettle-bite'].includes(id) ? 'danger' : 'calm'); });
+  it('Nettle fights near the player or it is no danger', () => { const at = (x: number) => after({ heard: [{ id: 'nettle-bite', at: vec(x, 0, 0), who: 'nettle' }] }); expect(at(6)).toBe('danger'); expect(at(7)).toBe('calm'); });
+  it.each([false, true])('danger ends 5 s after its last cause, inside %s', (inside) => {
+    const c = new Cues(1), s = world({ inside, heard: [{ id: 'clank' }] }), n = CALMS / DT; steps(c, s, 60); s.heard = [{ id: 'strike' }]; steps(c, s, 1); steps(c, s, n - 1); expect(mood(c)).toBe('danger'); steps(c, s, 1); expect(mood(c)).toBe(inside ? 'home' : 'calm');
+  });
+  it('stays as it is while the game stands still', () => { const c = new Cues(1); c.step(world({ heard: [{ id: 'spray' }] })); for (let i = 0; i < 900; i++) mood(c, { page: true }); expect(mood(c)).toBe('danger'); });
 });
 
 it('the game is the same with and without it', () => {

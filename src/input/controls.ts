@@ -1,5 +1,8 @@
 export interface Intent { right: number; ahead: number; sprint: boolean; bite: boolean; drop: boolean; scent: boolean; smell: boolean; climb: boolean; acid: boolean; alarm: boolean; track: boolean; wait: boolean }
 
+/** Whether letters go into a text there. */
+const writes = (at: EventTarget | null) => at instanceof HTMLElement && (at.isContentEditable || at.matches('textarea, select, input:not([type=range], [type=checkbox], [type=radio], [type=button])'));
+
 /** Keyboard and mouse. The mouse steers the camera once the picture has been clicked. */
 export class Controls {
   private readonly keys = new Set<string>();
@@ -21,9 +24,13 @@ export class Controls {
   private on = false;
   /** Esc was pressed in play, or the browser took the mouse back, which is all it tells of an Esc while it held it. */
   onLeave: () => void = () => { /* nobody asked yet */ };
+  /** The key for the sound was pressed, in play or on a page. */
+  onMute: () => void = () => { /* nobody asked yet */ };
 
   constructor(private readonly view: HTMLElement) {
     addEventListener('keydown', (e) => {
+      // The one key that works on every page. With Cmd it hides the window on a Mac.
+      if (e.code === 'KeyM' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !writes(e.target)) this.onMute();
       if (!this.on) return;
       if (e.code === 'Escape') { e.preventDefault(); if (!e.repeat) this.onLeave(); return; }
       // It would move the focus out of the picture.

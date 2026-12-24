@@ -24,7 +24,7 @@ A layer imports only from the layers below it. `npm run lint` checks this.
 - Talking and quests: `game/quests.ts` (states) reads the table `quest-data.ts`; `dialogue.ts` chooses lines from `lines.ts` and reports a finished talk to `Quests`; `goals.ts` says where the star stands. `Session` feeds both and gives the rewards. A new quest is a row in the table with its switch `made`.
 - Solid bodies that nobody climbs (the queen, Old Bark) are capsules (`sim/queen.ts`, `barkBody` in `game/people.ts`); `Locomotion` slides along them, and nestmates go round those in `Colony.solid`. A character that moves must move its capsule with it.
 - Nettle: `sim/companion.ts` is one ant beside the colony, never counted among `Colony.ants`. It sees the player as `Lead` and the world as `Paths`, and walks with `tread` over a `Surface` (`sim/walkway.ts`). `Session.escort` drives it after the enemies, turns what she does into events (`freed`, `waits`, `comes`, `nettle-bite`, `nettle-down`, `nettle-back`) and shows her to enemies as a `helper`. Whoever adds an enemy gives it the same list.
-- Sound: `game/cues.ts` works out what is heard (which sound, how loud, from which side, how loud the beds), `game/voices.ts` who gets one of the 24 voices. `Session.heard` holds the events of a step with their places. `Cues` has random numbers of its own and changes nothing in the game. A new `GameEvent` needs a row in `EVENTS`, with a sound or silent.
+- Sound: `game/cues.ts` works out what is heard (which sound, how loud, from which side, how loud the beds), `game/voices.ts` who gets one of the 24 voices. `Session.heard` holds the events of a step with their places. `Cues` also gives the mood of the music, and `game/music.ts` its tones: `until(t, mood)` by the clock of the sound system, which goes on behind a page; the plan is fixed by a seed of the visit, and the mood only chooses from it. `Cues` has random numbers of its own and changes nothing in the game. A new `GameEvent` needs a row in `EVENTS`, with a sound or silent.
 - Nothing in it reads a clock, the screen or an unseeded random number. Same seed and inputs give the same game.
 
 ## What a shell must provide
@@ -68,17 +68,21 @@ Everything is made by code from noise and tones; there are no sound files. See [
 | File | What it does |
 |---|---|
 | `engine.ts` | The life of the sound system: begins with the first key or click, rests while the tab is hidden |
+| `music.ts` | Plays the tones that `game/music.ts` gives; one gain for each mood, so that one fades into the other |
+| `level.ts` | A value of the sound system that glides, touched only when it changes |
 | `mixer.ts` | Gains, voices, filter and echo of the nest, limiter. Knows no page, so tests render it offline |
 | `sounds.ts`, `beds.ts` | One recipe per sound; forest, nest and scent, which always run |
 | `kit.ts` | Shared noise, shaped noise and tones |
 
 - `render/hearing.ts` joins it to the game: once per step `cues.step`, once per frame `cues.feet` and `cues.scene`.
 - A sound for a new cue: its name in `CUES`, its recipe in `sounds.ts`. The length given there must be true: it frees the voice.
+- `Shell.soundless` tells the settings page that there is no sound. `M` comes from `Controls.onMute`, the one key that works on every page.
 
 ## Addresses and tests with real keys
 
 - `/` start screen. **`/?play`** a new colony (seed 1) at once, without reading or writing a save: for scripts and measurements, also `/?play&gpu`, and `/?play&laying` for a queen that lays without quest M1. `scale=`, `taps=` lighten the picture. `?view=`, `?set=` and `?scene=nest-life` are the look tests.
 - The dev server offers `window.__ant` (session, body, camera, world, shell, hearing); a build does not.
+- `npm run bench:sound` measures what the sound costs (`e2e/sound.bench.ts`, about four minutes, with nothing else running). Files `*.bench.ts` are left out of `npm run e2e`.
 - `npm run e2e` runs `e2e/` in the installed Chrome with a window, so that the real graphics card draws. It starts its own server on a free port with its own cache; `E2E_URL=http://localhost:5199 npm run e2e` uses a running one. Its own server does not watch the files, so that a file saved meanwhile loads no page anew in a test; one at `E2E_URL` does. A test waits for the first pictures with `game.open()` and `game.reload()`, never with `page.reload()` alone. A window steered by a test does not get the mouse lock, so that is played in the test. Chrome runs with `--mute-audio`; the tests of the sound measure inside Web Audio, before the loudspeaker.
 
 ## How the forest stays fast

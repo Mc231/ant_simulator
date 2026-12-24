@@ -5,6 +5,7 @@ import { Rng } from '../sim/rng';
 import type { TickState } from '../sim/tick';
 import type { Vec3 } from '../sim/vec';
 import type { Speaker } from './lines';
+import type { Mood } from './music';
 import type { GameEvent, Heard } from './session';
 
 /** Every sound that is made for a moment. */
@@ -65,6 +66,8 @@ export interface Scene {
   seconds: number;
   /** The beds themselves. */
   forest: number; nest: number; scent: number;
+  /** What the music is like. */
+  mood: Mood;
   /** How much the nest dulls the effects and echoes: 0 at the entrance to 1. */
   deep: number;
 }
@@ -109,6 +112,12 @@ const PAGE = 0.3, DYING = 0.2;
 export const LAST = 3;
 
 const lives = (state: TickState) => state !== 'attached' && state !== 'dead';
+/** What a tick does that comes for somebody nearby or is fought with. */
+const fights = (state: TickState) => state === 'dropping' || state === 'crawling' || state === 'flipped';
+/** Events of a fight, whoever is in it. Biting food is none. */
+const BLOWS: ReadonlySet<GameEvent> = new Set<GameEvent>(['strike', 'clank', 'spray', 'attached', 'nettle-bite']);
+/** How long danger outlasts its last cause. */
+export const CALMS = 5;
 /** How loud something is at a distance. */
 export const fades = (d: number): number => 1 / (1 + (d / 2) ** 2);
 const keyOf = (id: number) => `tick-near:${id}`;
@@ -135,8 +144,10 @@ export class Cues {
   private readonly was: { x: number; z: number; wait: number }[] = [];
   private readonly nearest: { i: number; d: number; at: Vec3 }[] = [];
   private sinceEnd = 0;
-  private readonly now: Scene = { effects: 0, signals: 0, beds: 0, music: 0, seconds: 0.5, forest: 1, nest: 0, scent: 0, deep: 0 };
-  private readonly beds = { forest: 1, nest: 0, scent: 0, deep: 0 };
+  private readonly now: Scene = { effects: 0, signals: 0, beds: 0, music: 0, seconds: 0.5, forest: 1, nest: 0, scent: 0, deep: 0, mood: 'calm' };
+  private readonly beds: Pick<Scene, 'forest' | 'nest' | 'scent' | 'deep' | 'mood'> = { forest: 1, nest: 0, scent: 0, deep: 0, mood: 'calm' };
+  /** When danger is over. */
+  private calms = 0;
   private state = '';
 
   constructor(seed: number) { this.rng = new Rng(seed ^ 0x50a0d); this.feetRng = new Rng(seed ^ 0xfee7); }
@@ -156,7 +167,15 @@ export class Cues {
     beds.forest = 1 - beds.deep;
     beds.nest = beds.deep * (ALONE + (1 - ALONE) * Math.min(1, Math.max(0, (s.ants - 1) / (MANY - 1))));
     beds.scent = s.scent;
+    if (this.threatened(s)) this.calms = this.clock + CALMS;
+    beds.mood = this.clock < this.calms - 1e-6 ? 'danger' : s.inside ? 'home' : 'calm';
     return this.cues;
+  }
+
+  /** Whether there is a cause of danger in this step. What has a place counts only near the player. */
+  private threatened(s: Snapshot): boolean {
+    const near = (p: Vec3) => Math.hypot(p.x - s.position.x, p.y - s.position.y, p.z - s.position.z) <= TICK.near;
+    return s.heard.some((h) => BLOWS.has(h.id) && (!h.at || near(h.at))) || s.enemies.some((t) => t.state === 'attached' || (fights(t.state) && near(t.position)));
   }
 
   private event(h: Heard, s: Snapshot): void {
@@ -260,7 +279,7 @@ export class Cues {
     now.music = w.hidden || fading ? 0 : dying ? DYING : 1;
     if (state !== this.state) now.seconds = { hidden: 0.2, page: 0.2, ended: 2, dying: 1, playing: this.state === 'dying' ? 1 : 0.5 }[state];
     this.state = state;
-    if (w.session) Object.assign(now, beds); else { now.forest = 1; now.nest = now.scent = now.deep = 0; }
+    if (w.session) Object.assign(now, beds); else { now.forest = 1; now.nest = now.scent = now.deep = 0; now.mood = 'calm'; }
     return now;
   }
 }

@@ -9,6 +9,8 @@ import { TalkHud } from './talk';
 import { COMPANION, DYING, ENDED, FLASH, HINT, MESSAGE, NOTICE, PROMPT, QUEST, SOIL, WARNING } from './texts';
 
 const SHORT = 0.7, HINTED = 10;
+/** How long the word on the sound stays, in milliseconds. */
+const SOUND_STAYS = 2000;
 /** What the player is told at once about something that happened. */
 const FLASHES: Partial<Record<GameEvent, keyof typeof FLASH>> = { strike: 'strike', clank: 'clank', alarm: 'alarm', shaken: 'shaken', help: 'help', dump: 'dump', 'tick-dead': 'dead' };
 
@@ -27,6 +29,9 @@ export class Hud {
   private readonly dot = h('div', { class: 'dot' });
   /** For screen readers; it stays there while pages are open. */
   private readonly live = h('p', { class: 'sr', role: 'status', 'aria-live': 'polite', testid: 'live' });
+  /** Whether there is sound: also over a page, where the rest of the read-out is hidden and its time stands still. */
+  private readonly sound = h('p', { class: 'ui sound', 'aria-hidden': 'true', testid: 'sound-message' });
+  private soundOver: ReturnType<typeof setTimeout> | undefined;
   private readonly talk: TalkHud;
   private readonly messages = new Messages();
   private told = 0;
@@ -37,7 +42,7 @@ export class Hud {
   constructor() {
     this.root.prepend(this.edge, this.dot);
     this.talk = new TalkHud(this.root, this.live);
-    document.body.append(this.root, h('div', { class: 'ui', role: 'presentation' }, this.live));
+    document.body.append(this.root, this.sound, h('div', { class: 'ui', role: 'presentation' }, this.live));
     this.live.parentElement!.style.pointerEvents = 'none';
   }
 
@@ -49,6 +54,12 @@ export class Hud {
   flash(text: string, bright = true): void { this.blow.textContent = text; this.blow.style.color = bright ? 'var(--amber)' : '#d6d0c0'; this.blowLeft = SHORT; }
   /** Something about the colony. @param game it happened in the game, and is not a word of the page round it, which waits */
   tell(text: keyof typeof MESSAGE | { text: string }, game = false): void { this.messages.tell(typeof text === 'string' ? MESSAGE[text] : text.text, game); this.speak(); }
+  /** Said at once and for a short time, whatever else is shown. */
+  tellSound(text: string): void {
+    this.sound.textContent = this.live.textContent = text;
+    clearTimeout(this.soundOver);
+    this.soundOver = setTimeout(() => { this.sound.textContent = ''; }, SOUND_STAYS);
+  }
   /** Another colony begins: what was still to be told of the last one is not. */
   forget(): void { this.messages.clear(); this.speak(); }
   private speak(): void { const { text, turn } = this.messages; if (turn !== this.told) { this.told = turn; this.words.textContent = this.live.textContent = text; } }

@@ -12,7 +12,8 @@
     "test:coverage": "npm run test:long & npm run test:unit; unit=$?; wait $! && exit $unit",
     "test:unit": "vitest run --coverage --exclude '**/*.long.test.ts'",
     "test:long": "vitest run long.test",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "bench:sound": "BENCH=1 playwright test --workers=1"
   },
   "dependencies": {
     "meshoptimizer": "^1.3.0",

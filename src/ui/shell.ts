@@ -5,7 +5,7 @@ import type { Controls } from '../input/controls';
 import { Hud } from './hud';
 import { Menu } from './menu';
 import { showFailure } from './notices';
-import { MESSAGE, NOTE, questLine } from './texts';
+import { MESSAGE, NOTE, questLine, SOUND } from './texts';
 
 export interface ShellOptions {
   settings: Save;
@@ -35,6 +35,7 @@ export class Shell {
   private guarded: boolean;
   private note = '';
   private complained = false;
+  private mute = false;
 
   constructor(private readonly o: ShellOptions) {
     this.prefs = o.settings.settings;
@@ -42,9 +43,10 @@ export class Shell {
     this.real = o.reading.kind === 'colony';
     this.guarded = o.reading.kind === 'broken' && !o.reading.kept;
     if (o.reading.kind === 'broken') this.note = o.reading.kept ? NOTE.broken : NOTE.lost;
-    this.menu = new Menu({ proceed: () => { this.play(); }, fresh: () => { this.fresh(); }, settings: () => this.prefs, change: (s) => { this.change(s); } });
+    this.menu = new Menu({ proceed: () => { this.play(); }, fresh: () => { this.fresh(); }, settings: () => this.prefs, change: (s) => { this.change(s); }, soundless: () => this.mute });
     this.change({}, false);
     o.controls.onLeave = () => { if (this.run.ended) this.over(); else this.pause(); };
+    o.controls.onMute = () => { this.change({ muted: !this.prefs.muted }); this.hud.tellSound(this.prefs.muted ? SOUND.off : SOUND.on); };
     addEventListener('keydown', (e) => { if (e.code === 'Enter' && !e.repeat && this.state === 'play' && this.run.ended) { e.preventDefault(); this.over(); } });
     // The page may never be seen again after this.
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') this.save(); });
@@ -52,6 +54,9 @@ export class Shell {
   }
 
   get playing(): boolean { return this.state === 'play'; }
+
+  /** There is no sound in this visit, whatever is set. */
+  set soundless(none: boolean) { this.mute = none; this.menu.sync(); }
 
   /** The first pictures are drawn. */
   ready(): void {
@@ -62,6 +67,7 @@ export class Shell {
     this.prefs = { ...this.prefs, ...s };
     document.documentElement.toggleAttribute('data-still', this.prefs.reducedMotion);
     if (keep) this.o.settings.settings = this.prefs;
+    this.menu.sync();
   }
 
   /** After every tick of the rules. */

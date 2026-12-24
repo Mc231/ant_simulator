@@ -9,7 +9,8 @@ export const ASK = {
   replace: { title: 'Start a new colony?', text: (ants: number) => `This replaces your colony of ${ants} ${ants === 1 ? 'ant' : 'ants'}`, yes: 'Replace', no: 'Cancel' },
   lose: { title: 'Start a new colony?', text: () => 'The old save cannot be kept. Start anyway?', yes: 'Start anyway', no: 'Cancel' },
 };
-export const SETTINGS = { title: 'Settings', autoCamera: 'Automatic camera', sensitivity: 'Mouse sensitivity', invertY: 'Invert mouse up and down', reducedMotion: 'Reduced motion', back: 'Back' };
+export const SETTINGS = { title: 'Settings', autoCamera: 'Automatic camera', sensitivity: 'Mouse sensitivity', invertY: 'Invert mouse up and down', reducedMotion: 'Reduced motion', volume: 'Volume', music: 'Music', muted: 'Mute', back: 'Back' };
+export const SOUND = { on: 'Sound on', off: 'Sound off', none: 'Sound is not available in this browser' };
 export const NOTE = {
   broken: 'The saved colony could not be read. A copy was kept',
   lost: 'The saved colony could not be read, and no copy of it could be made',
@@ -25,7 +26,7 @@ export const LOADING = 'Loading the forest';
 
 export const KEYS: readonly (readonly [readonly string[], string])[] = [
   [['W', 'S'], 'Walk'], [['A', 'D'], 'Turn'], [['Shift'], 'Run'], [['Mouse'], 'Look, after a click'], [['E'], 'Talk, bite, take food, dig, eat'], [['Q'], 'Put down'], [['C'], 'Climb grass, let go'],
-  [['Space'], 'Lay a scent trail'], [['F'], 'Smell trails, and the way in the nest'], [['R'], 'Call for help, also to dig'], [['X', 'Right mouse'], 'Spray acid'], [['G'], 'Nettle waits, or comes'], [['Tab'], 'Next quest'], [['V'], 'View from behind'], [['T'], 'Automatic camera'], [['Esc'], 'This menu'],
+  [['Space'], 'Lay a scent trail'], [['F'], 'Smell trails, and the way in the nest'], [['R'], 'Call for help, also to dig'], [['X', 'Right mouse'], 'Spray acid'], [['G'], 'Nettle waits, or comes'], [['Tab'], 'Next quest'], [['V'], 'View from behind'], [['T'], 'Automatic camera'], [['M'], 'Sound on or off'], [['Esc'], 'This menu'],
 ];
 
 export const HINT = 'Esc: menu and keys';

@@ -1,7 +1,10 @@
 import { PAST, type Cue, type Scene } from '../game/cues';
+import type { Music } from '../game/music';
 import { HANDOVER, VOICES, Voices } from '../game/voices';
 import { forest, nest, scent, type Bed } from './beds';
 import { Kit } from './kit';
+import { Level } from './level';
+import { Player } from './music';
 import { SOUNDS, STEPS } from './sounds';
 
 /** What the player has set, 0 to 100 each. */
@@ -19,25 +22,6 @@ const LIMIT = { threshold: -9, ratio: 20 }, MADE_UP = 10 ** ((-LIMIT.threshold *
 const AHEAD = 1.5, SMOOTH = 0.1;
 export const HUSH = 0.2;
 
-/** Leads a value to another one and arrives there exactly. */
-export function glide(p: AudioParam, to: number, now: number, seconds: number): void {
-  p.cancelAndHoldAtTime(now);
-  p.setValueAtTime(p.value, now);
-  p.linearRampToValueAtTime(to, now + seconds);
-}
-
-/** A value that is only touched when it changes. */
-class Level {
-  private aim: number;
-  constructor(private readonly p: AudioParam, start: number) { p.value = this.aim = start; }
-  /** Changes too small to hear wait, but the ends are always reached. */
-  to(v: number, now: number, seconds: number, least = 0): void {
-    if (v === this.aim || (Math.abs(v - this.aim) < least && v !== 0 && v !== 1)) return;
-    this.aim = v;
-    glide(this.p, v, now, seconds);
-  }
-}
-
 /** One place for a voice. It is kept, and only what sounds in it is made anew. */
 interface Strip { gain: GainNode; pan: StereoPannerNode; bus: GainNode | null; sources: AudioScheduledSourceNode[]; key?: string; from: number; until: number; /** Below 0 while it fades out. */ level: number }
 
@@ -45,8 +29,7 @@ interface Strip { gain: GainNode; pan: StereoPannerNode; bus: GainNode | null; s
 export class Mixer {
   /** The last node: its output is what is heard. */
   readonly last: WaveShaperNode;
-  /** Where the music goes in. Its level follows the scene and the setting. */
-  readonly music: GainNode;
+  private readonly music: Player;
   private readonly kit: Kit;
   private readonly voices = new Voices();
   private readonly strips: Strip[];
@@ -57,9 +40,9 @@ export class Mixer {
   private readonly beds: Bed[];
   private open = { effects: false, signals: false, master: false };
 
-  constructor(readonly ctx: BaseAudioContext) {
+  constructor(readonly ctx: BaseAudioContext, tunes: Music) {
     const gain = () => ctx.createGain(), kit = this.kit = new Kit(ctx);
-    const effects = this.effects = gain(), signals = this.signals = gain(), beds = gain(), music = this.music = gain(), master = gain();
+    const effects = this.effects = gain(), signals = this.signals = gain(), beds = gain(), music = gain(), master = gain();
     const dull = ctx.createBiquadFilter(), send = gain(), echo = ctx.createConvolver(), limiter = ctx.createDynamicsCompressor(), even = gain(), last = this.last = ctx.createWaveShaper();
     dull.type = 'lowpass'; dull.Q.value = 0.5;
     echo.normalize = false; echo.buffer = this.room();
@@ -69,6 +52,7 @@ export class Mixer {
     even.gain.value = 1 / MADE_UP;
     last.curve = Float32Array.from({ length: 4097 }, (_, i) => Math.max(-BOUND, Math.min(BOUND, i / 2048 - 1)));
     master.connect(limiter).connect(even).connect(last).connect(ctx.destination);
+    this.music = new Player(kit, tunes, music, (p) => new Level(p, 0));
     const [f, n, s] = this.beds = [forest(kit), nest(kit), scent(kit)];
     for (const b of this.beds) b.out.connect(beds);
     this.levels = {
@@ -92,16 +76,17 @@ export class Mixer {
     return b;
   }
 
-  /** Once per drawn frame: brings all levels to where they should be, and keeps the beds going. @param rise seconds for a change of the volume */
+  /** Once per drawn frame: brings all levels to where they should be, and keeps the beds and the music going. @param rise seconds for a change of the volume */
   follow(s: Scene, v: Volumes, rise = 0.05, until = this.ctx.currentTime + AHEAD): void {
-    const { levels: l, open } = this, now = this.ctx.currentTime, master = v.muted ? 0 : (v.volume / 100) ** 2;
+    const { levels: l, open } = this, now = this.ctx.currentTime, master = v.muted ? 0 : (v.volume / 100) ** 2, music = s.music * MUSIC * (v.music / 100) ** 2;
     l.master.to(master, now, rise);
     l.effects.to(s.effects, now, s.seconds); l.signals.to(s.signals, now, s.seconds); l.beds.to(s.beds, now, s.seconds);
-    l.music.to(s.music * MUSIC * (v.music / 100) ** 2, now, s.seconds);
+    l.music.to(music, now, s.seconds);
     l.forest.to(s.forest, now, SMOOTH, 0.01); l.nest.to(s.nest, now, SMOOTH, 0.01); l.scent.to(s.scent, now, SMOOTH, 0.02);
     l.dull.to(OPEN * (DULL / OPEN) ** s.deep, now, SMOOTH, 20); l.echo.to(ECHO * s.deep, now, SMOOTH, 0.004);
     open.master = master > 0; open.effects = s.effects > 0; open.signals = s.signals > 0;
     for (const b of this.beds) b.tend(until, !master || s.forest < 0.05);
+    this.music.follow(s.mood, master > 0 && music > 0);
   }
 
   /** Makes a sound, if it would be heard and there is a place for it. @param when by the clock of the sound system */
@@ -149,9 +134,9 @@ export class Mixer {
     if (this.heart.until > now) this.stop(this.heart, now, HUSH);
   }
 
-  /** What is alive now: sources of the effects, and the nodes of the beds, which never change. */
-  get alive(): { effects: number; beds: number } {
+  /** What is alive now: sources of the effects, tones of the music, and the nodes of the beds, which never change. */
+  get alive(): { effects: number; beds: number; music: number } {
     const now = this.ctx.currentTime;
-    return { effects: [...this.strips, this.heart].reduce((n, s) => n + (s.until > now ? s.sources.length : 0), 0), beds: this.beds.reduce((n, b) => n + b.nodes, 0) };
+    return { effects: [...this.strips, this.heart].reduce((n, s) => n + (s.until > now ? s.sources.length : 0), 0), beds: this.beds.reduce((n, b) => n + b.nodes, 0), music: this.music.alive };
   }
 }

@@ -1,6 +1,7 @@
 import { Engine } from '../audio/engine';
 import type { FollowCamera } from '../game/camera';
 import { Cues, type Snapshot, type Where } from '../game/cues';
+import { Music } from '../game/music';
 import type { Session } from '../game/session';
 import type { Touch } from '../sim/gait';
 import type { Vec3 } from '../sim/vec';
@@ -9,6 +10,8 @@ import type { Shell } from '../ui/shell';
 export interface HearingOptions {
   /** The present session. */
   run(): Session;
+  /** What the music is made from. Without it another one in every visit, so that no two sound the same. */
+  tune?: number;
   shell: Shell; view: FollowCamera;
   /** The player's own up. */
   up(): Vec3;
@@ -30,11 +33,13 @@ export interface Hearing {
 
 /** Joins the rules of what is heard (`game/cues.ts`) to the sound system. */
 export function createHearing(o: HearingOptions): Hearing {
-  const engine = new Engine(), where: Where = { page: true, hidden: false, dying: false, ended: false, session: false };
+  const engine = new Engine(new Music(o.tune ?? crypto.getRandomValues(new Uint32Array(1))[0])), where: Where = { page: true, hidden: false, dying: false, ended: false, session: false };
   let cues = new Cues(o.run().seed), stopped = true;
   // One object for the whole visit, filled anew in every step.
   const heard = {} as { -readonly [K in keyof Snapshot]: Snapshot[K] };
   heard.soil = o.soil;
+
+  engine.onChange = () => { o.shell.soundless = engine.state === 'failed'; };
 
   const step = () => {
     const run = o.run(), p = run.body.position;

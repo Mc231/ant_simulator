@@ -1,4 +1,5 @@
 import type { Cue, Scene } from '../game/cues';
+import type { Music } from '../game/music';
 import { HUSH, Mixer, type Volumes } from './mixer';
 
 /** `waiting`: for the first key or click. `failed`: there is no sound in this visit. */
@@ -17,7 +18,7 @@ export class Engine {
   private first = 0;
   private pause: ReturnType<typeof setTimeout> | undefined;
 
-  constructor() {
+  constructor(private readonly music: Music) {
     const wake = () => { this.wake(); };
     // Before anybody can stop the event.
     addEventListener('keydown', wake, true); addEventListener('pointerdown', wake, true);
@@ -40,7 +41,7 @@ export class Engine {
     try {
       if (!this.ctx) {
         const ctx = this.ctx = new AudioContext({ latencyHint: 'interactive' });
-        this.mixer = new Mixer(ctx);
+        this.mixer = new Mixer(ctx, this.music);
         ctx.addEventListener('statechange', () => { this.changed(); });
         this.changed();
       }

@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Status | Approved in advance by the owner. Reviewed three times; the answers to round 3 are not reviewed again |
-| Workflow phase | implementation: steps 1 and 2 of §8 are built, see §10; music, moods, sliders and `M` are open (see ~/.claude/skills/feature) |
+| Workflow phase | implementation: all steps of §8 are built, see §10; the owner has not listened yet (see ~/.claude/skills/feature) |
 | Platform | Desktop Chrome; the parts are chosen so that phones can follow |
 | Roadmap | F-10, built after F-06 and before the spider (F-07) |
 | Builds on | [colony.md](colony.md), [chapter-1.md](chapter-1.md); replaces the line "Sound" in §7 of [mvp-forager.md](mvp-forager.md) and its criterion A18 |
@@ -171,7 +171,9 @@ Coverage at least 90% per file in `src/game`. New E2E tests run twice. How it *s
 1. Generated instead of recorded sounds: no licences, no download, small on phones. If the owner finds them artificial, single recipes can be replaced by CC0 recordings without touching the rules.
 2. Sound comes before the spider (owner approved, 2026-12-23).
 
-## 10. As built (steps 1 and 2)
+## 10. As built
+
+### Steps 1 and 2: effects and surroundings
 
 | What | Differs from the text above | Why |
 |---|---|---|
@@ -187,7 +189,36 @@ Coverage at least 90% per file in `src/game`. New E2E tests run twice. How it *s
 | Files | `src/audio/mixer.ts` (everything between cues and loudspeaker, can be rendered offline), `kit.ts` (noise, tones), `beds.ts`; `src/render/hearing.ts` joins the parts instead of `play.ts` | `engine.ts` keeps only the life of the sound system; `play.ts` does not grow |
 | Voices | Go by time: a sound says how long it lasts | No calls back from the browser, and it can be tested without one |
 
-**For part 2:** the music plays into `Mixer.music`, whose level already follows the scene and the setting `music`. `Engine.time` is its clock. `Engine.onChange` tells of a new `state`, for "Sound is not available". `Shell.change({ muted })` is heard at the next frame. Moods go into `Cues`; the snapshot has all they need. The counts of S10 are in `Mixer.alive`.
+### Steps 3 and 4: music, sliders, `M`
+
+| What | Differs from the text above, or was left open there | Why |
+|---|---|---|
+| Danger comes in 1 s, not 4 | §4.3 asks for both "changed over 4 s" and "it begins at once". All other changes, and the way back, take 4 s (`CHANGE` in `music.ts`) | With 4 s its first pulses would hardly be heard, in a rest least of all. 1 s is there at once and startles nobody |
+| `nettle-bite` is a cause of danger | Only within 6 of the player | She bites enemies only, so it is a fight. Far away it is no danger to the player; an enemy counts from 6 on too |
+| `home` | Begins where `inside` begins, not with the depth | 4 s of change are slower than anyone walks in and out |
+| Mood behind a page | Stays as it was, danger too | Moods follow the simulation step (§6), which stands still |
+| Scales | Outside C D E G A, in the nest F G A C D | The hum of the nest lies on F and C. Four notes are the same, so that one mood can fade into the other |
+| Harmony | No two notes closer than three half tones below middle C; no single tone within two half tones of a chord that sounds with it | Nothing harsh, checked by a test |
+| The plan | Starts 2 s after the sound clock with a playing part. For every part both quiet moods are made in advance | So neither danger nor the way into the nest changes the plan |
+| `until` | Gives a list; `drops` beside it says that tones not begun yet are not to be played | The rules keep no list of what the shell plays |
+| Arrow keys | Change the value on every slider, that of the mouse too, where up and down moved the focus | One behaviour for all sliders. Tab leads on |
+| Message | At the bottom, over pages as well; the live region is the one of the read-out | The read-out is hidden behind pages |
+| Without Web Audio | `M` and the sliders still change and store the settings | They hold for a visit with sound |
+| Files | `src/audio/music.ts` plays the tones, `level.ts` is taken out of `mixer.ts` | |
+| Benchmark | `e2e/sound.bench.ts`, `npm run bench:sound`, not in `audio.spec.ts` | About four minutes, and it wants the computer for itself |
+| `Mixer.alive.music` | Counts tones, as `effects` counts sources | |
+
+**Measured** (2026-12-24, S10, two runs each, frame rate not bound to the screen):
+
+| | Sound | Muted | Limit |
+|---|---|---|---|
+| Frames per second | 112.7 and 112.2 | 112.6 and 113.0 | at most 2% lower; it is 0.3% |
+| Script per frame, `cues`, `voices` and engine | 0.026 and 0.024 ms | 0.011 and 0.013 ms | 0.3 ms |
+| Alive after 4 s on a page, first and second time: effects, beds, music | 0, 48, 4 and 0, 48, 6 | 0, 48, 0 both times | effects 0, beds equal, music 40 |
+
+Download: 435,987 bytes gzip of `.js`, 10.4 KB more than before F-10 (limit 30).
+
+Nobody has listened to the music yet: levels, spectrum, gaps and intervals were only measured.
 
 ## Review log
 

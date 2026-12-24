@@ -6,13 +6,12 @@ The one list of everything we build, plan or might build. Order = priority. How 
 
 | Id | What | State | Spec |
 |---|---|---|---|
-| F-10 | Sound and music: steps, wind, nest, fights | effects and surroundings are done; music, sliders and `M` are being built | [sound](specs/sound.md) |
+| F-07 | Longshadow, the spider; end of the chapter | being built: body and rules first, then the fight in the picture and the chapter page | [chapter-1](specs/chapter-1.md) §7, §8 |
 
 ## Next: chapter 1, "The Hungry Queen" (approved)
 
 | Id | What | You get | Spec |
 |---|---|---|---|
-| F-07 | Longshadow, the spider; end of the chapter | Pictures first, then the fight | chapter-1 §7, §8 |
 | F-08 | Designed screens, among them the main menu (I-07), tests with real keys, code review, play-test | Chapter 1 finished | chapter-1 §11, §12 |
 
 ## For the owner to test (no hurry; work goes on)
@@ -28,7 +27,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | F-04 First quests | New colony, follow the star down to Orsa, do "A Hungry Queen"; then Old Bark on the mound and his three tall blades. Hold F over a trail. Is it always clear where to go? [Pictures](pictures/f-04-quests.jpg) |
 | F-05 Digging | After "A Hungry Queen" talk to Tilly. Dig with E, press R for helpers, drop the soil outside. Hold F in the nest: does the line always show the way? [Pictures](pictures/f-05-digging.jpg) |
 | F-06 Nettle | After "A Hungry Queen" talk to Old Bark, find Nettle at the big stone, bring her home. She then follows and fights; `G` tells her to wait or come. Then "Meat for the Young" (20 ants): is it too long? [Pictures](pictures/f-06-nettle.jpg) |
-| F-10 Sound, first half | Play with sound on, or listen: [forest](sounds/f-10-forest.m4a), [nest](sounds/f-10-nest.m4a), [fight](sounds/f-10-fight.m4a). Nobody has listened yet. Does any sound annoy you? Are the steps too loud after some minutes? |
+| F-10 Sound and music | Play with sound on, or listen: [forest](sounds/f-10-forest.m4a), [nest](sounds/f-10-nest.m4a), [fight](sounds/f-10-fight.m4a); music [outside](sounds/f-10-music-calm.m4a), [in the nest](sounds/f-10-music-home.m4a), [danger and back](sounds/f-10-music-change.m4a). Nobody has listened yet. Does any sound annoy you? Are the steps too loud after some minutes? `M` mutes, sliders in Settings |
 | Vision | Read [vision](vision.md), correct what is wrong |
 
 ## Later (wanted, no approved spec yet)
@@ -83,6 +82,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | B-05 Independent review of the nest and the fighting | 2026-12-24 |
 | F-06 Quests "Nettle Is Missing" and "Meat for the Young"; Nettle as companion | 2026-12-24 |
 | B-11 Five faults of the second code review: never more than 60 ants, star and line end where one can dig or store | 2026-12-24 |
+| F-10 Sound and music, all made by code; volume, music, mute (`M`) | 2026-12-24 |
 
 ## How to use it
 
