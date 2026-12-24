@@ -60,6 +60,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | B-02 | Files are 185 MB; goal 120 MB | medium, needed for F-11 |
 | B-04 | View rolls a lot when walking over stones with the automatic camera | small |
 | B-07 | One frame in twenty takes 16 to 17 ms in the queen's room and the nursery (goal 16.6); it was so before the characters came in, cause unknown | small |
+| B-13 | Six faults and a nit from [code review 3](specs/reviews/code/r3-boss-nettle-sound.md): starving in the fight, a second march, ticks at Nettle's place, figures of the chapter, place of voices, a weak test | **right after F-07** |
 | B-12 | In a pause the eggs and young in sight are still sent to the graphics card in every picture (`render/brood.ts`) | small |
 
 ## Done
