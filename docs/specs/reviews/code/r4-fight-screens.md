@@ -1,19 +1,20 @@
-# Code review 4: the fight in the game, end of chapter 1, designed screens
+# Code review 4: the fight in the game, end of chapter 1, designed screens (F-08)
 
-Reviewer: fresh independent subagent (Codex had no connection), 2026-12-24, range a6e8823..91ce696, reading, with trial runs of the rules in a copy. No blockers. Lines are those of 91ce696.
+Reviewer: fresh independent subagent (Codex could not connect), 2026-12-24, commits a6e8823..91ce696, reading only, with short trial runs of its own. No blockers.
 
 | Id | Severity | Where | Fault | Suggested fix | Answer |
 |---|---|---|---|---|---|
-| R4-1 | should | `game/save.ts:192`, `ui/shell.ts:56` | "Start screen" on the chapter page does not save that the page was answered: `Autosave.now()` returns null because no tick has passed and `due` is only worked out in `step()`. The page comes again in the next visit. Only the flag is lost. Proved by a run | Compare `turns` and `known` in `now()` too; test `step()`, `seeChapter()`, `now()` without a tick between | open |
-| R4-2 | should | `render/play.ts:109, 214`, `ui/shell.ts:76, 115` | Graphics lost while loading. (a) Before the 4th picture: the menu opens under the fault page and takes the keys; Enter plays unseen and saves over the colony. (b) Before the handler is set: no fault page at all. After any loss the loop goes on | A final state `failed` in `Shell` that `ready`, `play` and `open` respect; handler set in `createStage`, an early loss remembered; loop stopped on loss; test before picture 4 | open |
-| R4-3 | should | `ui/messages.ts:20, 28`, `ui/hud.ts:112, 129` | For screen readers an old message is said again after every alert of the fight, and it can replace Old Bark's line at the win. Proved by a run | Raise `turn` at the end of an alert only if the message still has time; collect what is said in one tick, write it once; test with alert and message | open |
-| R4-4 | should | `game/save.ts` write, clear; `ui/shell.ts:119, 153` | Two tabs overwrite or delete each other's colony without a word. Screens §4.9 names only two other ways to lose a save | Keep the text last read or written, compare before writing and deleting; if it differs, do not write, and say so | open |
-| R4-5 | nit | `ui/hud.ts:142` | A dead Longshadow still counts as an enemy near by: health and acid show without a reason | `run.boss.open` | open |
-| R4-6 | nit | `ui/hud.css` | Fading of plates and the pulse of danger (§3.3) are neither built nor in §10 | Build, or write down why not | open |
-| R4-7 | nit | `ui/pages.ts:43` | Notes on a page are probably not read out: `role=status` arrives with its text. Not tried with a screen reader | Fill it in `sync()`, or `aria-describedby` | open |
-| R4-8 | nit | `ui/shell.ts:115` | The read-out stays in the accessibility tree behind the fault page; `dusk` can stay too | Hide both there | open |
-| R4-9 | nit | `e2e/chapter.spec.ts:53` | The test of "Start screen" passes even if nothing is saved, so R4-1 went unseen | Read the save at once, reload, Continue, expect no page | open |
+| R4-1 | should | `ui/shell.ts` leave, `game/save.ts` Autosave.now | "Start screen" on the chapter page does not save: `now()` does not see that `chapterSeen` changed, so the page comes again after a reload. Reproduced. The E2E test plays 20 ticks before it looks and cannot see it | `now()` also goes on when `turns !== known`; unit test, and E2E with a live end and a reload at once | open |
+| R4-2 | should | `render/play.ts`, `game/save.ts` write, clear, `ui/shell.ts` bury | A second tab overwrites or deletes a newer save without a word | Remember the text last read or written; if the stored one differs, do not touch it and say so; read again on Continue at the title | open |
+| R4-3 | should | `render/play.ts`, `ui/shell.ts` ready, graphicsLost | Graphics lost before picture 4: the menu opens behind the fault and takes the keys; the colony can run unseen. After any loss the loop never ends | A final state in which `ready`, `open` and `play` do nothing; stop the loop; test a loss before picture 4 | open |
+| R4-4 | should | `ui/messages.ts`, `ui/hud.ts` speak | After each order in the fight an old message goes to the live region again (reproduced); the line at the win is overwritten and never read out | Raise `turn` only while a message still has time; write once per tick; test U6 with a message and an order | open |
+| R4-5 | should | `input/controls.ts` blur, `ui/shell.ts` | Without the mouse lock a window that loses the focus plays on, at full speed: the ant can die unattended, and that is saved | On `blur` in play the same as a lost mouse | open |
+| R4-6 | nit | `ui/hud.ts` | A dead Longshadow still counts as an enemy nearby (reproduced) | Use `boss.open` | open |
+| R4-7 | nit | `render/stage.ts` loop | An error in a picture uses up one of 4 places for good; after four the game stands still without a message | `try/finally`, count down on rejection too | open |
+| R4-8 | nit | `render/play.ts`, `game/hints.ts` TickHint | The hint about ticks uses up its 20 s while it cannot be seen | Count only while it is shown | open |
+| R4-9 | nit | `ui/pages.ts` | Notes on the start page are not read out | Fill after insertion, or `aria-describedby` | open |
+| R4-10 | nit | `ui/hud.css` | Plates do not fade and danger does not pulse, against screens §3.3 | Build it, or decide in §10 | open |
+| R4-11 | nit | `render/play.ts` | How far an ant smells a tick is decided outside the rules | Into `src/game` with a test at 5 and 5.6 | open |
 
-Checked, nothing found: lost mouse, hidden tab, reload and Esc during and after dying out; broken and blocked storage; Replace; saving around a fight; at most 4 pictures wait for the graphics card, and a hidden page stops drawing; new colonies again and again leave nothing behind; no clock, frame rate or `Math.random` in the rules.
-
-Not reached: anything that needs a browser; sound recipes, tools and comparison pictures; whether the drawn spider is right again when a new colony begins after a win; the balance of the fight.
+Looked at without a finding: dying out and `bury`, Replace, broken and blocked storage, saving around the fight; keys reaching two pages; hidden pages draw nothing; no clock, frame rate or `Math.random` in the rules; no listeners added by new colonies.
+Not reached: anything in a real browser, graphics memory over many colonies, sound recipes, shapes in `spider.ts` and `hollow.ts`.
