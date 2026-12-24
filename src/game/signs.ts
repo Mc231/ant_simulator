@@ -16,6 +16,8 @@ export const SIGN_LENGTH = 2;
 /** Points of the line lie this far apart, and it is so long at most. */
 export const LINE_STEP = 0.6, LINE_POINTS = 24;
 const PACE = 9, EACH = 2;
+/** The line stops so far from its goal: before somebody, or the pile in the store, which take up room themselves, and at a place on the floor. */
+const BEFORE = 1, AT = 0.3;
 
 /** The signs at the mouths of one room or junction. Rooms have them too: from inside one sees what lies beyond each tunnel. */
 export function postsOf(nest: Nest, node: NodeId): Post[] {
@@ -39,6 +41,7 @@ export function guideLine(run: Session): Vec3[] {
   const star = starOf(run), goal = wayOf(run, star).goal as NodeId;
   const p = body.position, end = goal === 'E' ? undefined : star?.room === goal ? star.at : nest.floor(goal, 0, 0);
   const from = standing(nest, p, run.heading), there = nest.inRoom(goal, p) && end;
-  const steps = walked(nest, from, there ? [{ at: there, near: 0.15, along: null }] : marksTo(nest, p, goal, end), PACE, LINE_POINTS * EACH, (q) => q.y > nest.y0 || (!!end && len(sub(q, end)) < 1));
+  const stop = goal === 'S' || !star || run.dialogue.people.some((q) => q.at === star.at) ? BEFORE : AT;
+  const steps = walked(nest, from, there ? [{ at: there, near: 0.15, along: null }] : marksTo(nest, p, goal, end), PACE, LINE_POINTS * EACH, (q) => q.y > nest.y0 || (!!end && len(sub(q, end)) < stop));
   return steps.filter((_, i) => i % EACH === 0).map((w) => add(w.position, w.up, -STANCE));
 }

@@ -6,13 +6,12 @@ The one list of everything we build, plan or might build. Order = priority. How 
 
 | Id | What | State | Spec |
 |---|---|---|---|
-| B-11 | Five smaller faults from [code review 2](specs/reviews/code/r2-nest-digging.md): 61 ants after loading, guiding line in the new room, a weak test, two nits | being fixed | - |
+| F-10 | Sound and music: steps, wind, nest, fights | being built: first effects and surroundings, then music and settings | [sound](specs/sound.md) |
 
 ## Next: chapter 1, "The Hungry Queen" (approved)
 
 | Id | What | You get | Spec |
 |---|---|---|---|
-| F-10 | Sound and music: steps, wind, nest, fights | The forest can be heard | [sound](specs/sound.md) |
 | F-07 | Longshadow, the spider; end of the chapter | Pictures first, then the fight | chapter-1 §7, §8 |
 | F-08 | Designed screens, among them the main menu (I-07), tests with real keys, code review, play-test | Chapter 1 finished | chapter-1 §11, §12 |
 
@@ -60,6 +59,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | B-02 | Files are 185 MB; goal 120 MB | medium, needed for F-11 |
 | B-04 | View rolls a lot when walking over stones with the automatic camera | small |
 | B-07 | One frame in twenty takes 16 to 17 ms in the queen's room and the nursery (goal 16.6); it was so before the characters came in, cause unknown | small |
+| B-12 | In a pause the eggs and young in sight are still sent to the graphics card in every picture (`render/brood.ts`) | small |
 
 ## Done
 
@@ -81,6 +81,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | B-10 Six faults of the first code review, 9 loads instead of 12, nobody walks through Old Bark (B-09), messages wait for each other | 2026-12-24 |
 | B-05 Independent review of the nest and the fighting | 2026-12-24 |
 | F-06 Quests "Nettle Is Missing" and "Meat for the Young"; Nettle as companion | 2026-12-24 |
+| B-11 Five faults of the second code review: never more than 60 ants, star and line end where one can dig or store | 2026-12-24 |
 
 ## How to use it
 

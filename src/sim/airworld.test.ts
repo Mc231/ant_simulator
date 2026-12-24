@@ -43,9 +43,15 @@ describe('walking in the nest', () => {
   it('goes in and out of room D at every stage of digging, and along its walls', () => {
     const wide = new Nest(soil(1.2, 0)), all = airWorld(soil, wide);
     for (const stage of [0, 1, 2, 3]) {
-      wide.digStage = stage; const l = new Locomotion(all, add(wide.floor('G', 0, 0), vec(0, STANCE, 0))), h = wide.half('D')!, c = wide.at('D'); let falls = 0;
-      const ring = [0, 1, 2, 3, 4].map((i) => add(c, vec(h.x * 0.5 * Math.cos(i * 1.5), -h.y * 0.5, h.z * 0.5 * Math.sin(i * 1.5))));
-      for (const p of [...wide.path(l.position, 'D'), ...ring, ...wide.path(ring[4], 'G')]) for (let i = 0; i < 90 && len(sub(l.position, p)) > Math.max(0.8, 0.4 - wide.distance(p)); i++) { l.step(sub(p, l.position), 5); if (l.falling) falls++; expect(wide.distance(l.position)).toBeLessThan(0); }
+      wide.digStage = stage; const l = new Locomotion(all, add(wide.floor('G', 0, 0), vec(0, STANCE, 0))), h = wide.half('D')!; let falls = 0;
+      const ring = [0, 1, 2, 3, 4].map((i) => add(wide.floor('D', h.x * 0.6 * Math.cos(i * 1.5), h.z * 0.6 * Math.sin(i * 1.5)), vec(0, STANCE, 0)));
+      // Points of a tunnel that hang in the air of a room lead nowhere for somebody on its floor; the way ends at the mouth.
+      const free = (points: Vec3[]) => points.filter((p) => !wide.inRoom('D', p) && !wide.inRoom('G', p)), into = free(wide.path(l.position, 'D')), out = free(wide.path(ring[4], 'G'));
+      const walk = (points: Vec3[], what: string, near: number) => points.forEach((p, k) => {
+        for (let i = 0; i < 90 && len(sub(l.position, p)) > near; i++) { l.step(sub(p, l.position), 5); if (l.falling) falls++; expect(wide.distance(l.position)).toBeLessThan(0); }
+        expect(len(sub(l.position, p)), `stage ${stage}, ${what} ${k}`).toBeLessThanOrEqual(near);
+      });
+      expect(into.length).toBeGreaterThan(8); walk(into, 'way in', 1.15); walk(ring, 'floor of D', 0.5); expect(wide.inRoom('D', l.position)).toBe(true); walk(out, 'way out', 1.15); walk([add(wide.floor('G', 0, 0), vec(0, STANCE, 0))], 'middle of G', 0.5);
       expect(falls).toBe(0); expect(wide.inRoom('G', l.position)).toBe(true);
     }
   });

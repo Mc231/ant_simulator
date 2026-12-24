@@ -107,7 +107,7 @@ Added 2026-12-24 ([decision 11](../decisions.md)). Replaces "`Q` drops the piece
 ### 4.1 As built (slice 4)
 
 - **Where:** `sim/dig.ts` keeps the 9 loads and sets `nest.digStage`; `sim/food.ts` holds the act of digging (`Mandibles.did`, `DIG_SECONDS`); `sim/nestmates.ts` has the state `digging`; `Session` joins them. `nest.half(room)` gives the present half axes; nothing else may read the size of a room from the table.
-- **Star with soil:** inside to the entrance, above ground to a "Soil heap" at (6.6, 0.9), because the entrance itself is too near to count. With no load left in the wall it leads to loose soil. Without soil: "Dig here" in room D, which the map calls "New room".
+- **Star with soil:** inside to the entrance, above ground to a "Soil heap" at (6.6, 0.9), because the entrance itself is too near to count. With no load left in the wall it leads to loose soil. Without soil: "Dig here" on the floor of room D as deep as it is dug by then, which the map calls "New room". The guiding line ends there; in the store it ends before the pile.
 - **Soil above ground nearer than 5** lies there and says so; `Q` further away counts it.
 - **Helpers** are shown walking in, digging and carrying out while the player could see them (`sim/diggers.ts`). That is a picture only: the rules count the 20 s. An alarm takes diggers only when the idle ones are not enough.
 - **`R`** says "They come to dig", "Nobody is free to help" or "They are digging already"; the last two start no wait of 15 s.
@@ -250,7 +250,7 @@ After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, a
 | `seed` | 0 to 2³² − 1 | 1 |
 | `playS`, `gapS`, `longestGapS` | 0 to 10⁷, decimals allowed | 0 |
 | `store` | `{ fruit, seed, meat, pile }`: counts from 0 to 2⁵³ − 1; `pile`: kinds of the first 60 units in their order, unknown entries left out | 0; `pile` built from the counts |
-| `nestmates` | 0 to 60 | reject |
+| `nestmates` | 0 to 59: with the player 60 ants | reject |
 | `brood` | list of `{ age }`, 0 to 240 s, oldest first. Saves from before 2026-12-24 keep their seconds | empty |
 | `eggTimer`, `energy`, `health` | 0–30; 0–100; 20–100, decimals allowed | 0; 100; 100 |
 | `quests` | per id a state of §5 | `closed`; M1 `open` |
@@ -267,7 +267,7 @@ After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, a
 - **Worked out, not saved,** so that it cannot contradict: `digStage` from `loads`; brood places from M2; helpers per alarm from M3; map reach from S2; Nettle as companion from S1; the boss being dead from M4 `ready` or `done`.
 - **Repair,** in this order, after bringing numbers into range: main quests: after the first that is not `done`, all later ones are `closed`, **even if they were `done`** (this rule comes before all others); a quest that should be open by §5 and is `closed` becomes `open`; M2 `ready` or `done` sets `loads` to 9; a quest that is **`active`** and whose goal is reached becomes `ready`, one that is `done` after the first rule stays `done`; S1 `ready` or `done` sets `s1Step` to `home`, and `freed` or `home` sets `s1TickDead` to yes;
   S1 not yet `active` sets `s1Step` to `searching` and keeps `s1TickDead`: her tick can be killed before the quest, and stays dead;
-  brood beyond the places or beyond 60 with the nestmates is cut, youngest first.
+  brood beyond the places or beyond 60 with all ants, the player's included, is cut, youngest first.
   Repairing a repaired save changes nothing. Rewards are never given by loading: those that last are worked out from the states, and M1's 3 free eggs are laid only in the tick in which M1 turns `done`.
 - **Reject** only: text that is no JSON, not this version, `data` no object, or `nestmates` missing or not a number. A number out of range is brought into range, a fraction rounded down. A save is written only while the player lives, so 0 nestmates and no brood is a valid colony of one ant.
 - **Loading:** the player starts in G; with what it carried (`load`); a third of the nestmates (rounded down) searching at radius 8, the rest idle, **all at full health**; the first of them, one for each entry of `carried`, are `returning` with that piece from its place instead (from where they begin, if nobody can stand there); Nettle by `s1Step`: `searching` at her place by the stone, with her tick unless `s1TickDead`; `freed` beside Old Bark, and the step becomes `home` in the first tick (she found the way while you slept); S1 `ready`: beside Old Bark; S1 `done`: beside the player at 60; ticks placed anew; carcasses and scent are gone; loose food lies where it lay (§3.1); soil that was not dumped is in the wall again; the hit timers and the alarm wait are 0; an open dialogue starts again.

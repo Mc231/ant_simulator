@@ -19,10 +19,11 @@ export function createLoose(game: () => Session): LooseThings {
   const list = <T extends Loose>(kinds: readonly Load[], kindOf: (p: T) => Load) => {
     let shown = '', of: unknown = null;
     return (pieces: readonly T[], owner: unknown, alpha: number) => {
-      const falls = pieces.some((p) => !landed(p)), now = falls ? '' : pieces.map((p) => p.id).join();
+      // While one falls also how far: in a pause nothing moves.
+      const falls = pieces.some((p) => !landed(p)), now = falls ? `${pieces.map((p) => `${p.id}:${p.time}`).join()} ${alpha}` : pieces.map((p) => p.id).join();
       // Another colony has another list, whose numbers begin anew.
-      if (!falls && now === shown && of === owner) return;
-      shown = falls ? 'falling' : now; of = owner;
+      if (now === shown && of === owner) return;
+      shown = now; of = owner;
       for (const k of kinds) meshes[k].count = 0;
       for (const p of pieces.slice(-MOST_LOOSE)) {
         const kind = kindOf(p), m = meshes[kind], q = flying(p, alpha), left = landed(p) ? 0 : 1 - Math.min(1, (p.time + alpha) / p.flight);

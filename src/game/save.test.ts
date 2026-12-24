@@ -34,7 +34,7 @@ describe('repair', () => {
     expect(low).toEqual({ ...plain, seed: 0, nestmates: 0, brood: [{ age: 0 }], energy: 0, health: 20, sources: { ...plain.sources, F1: { left: 0, empty: 0 } } });
     const text = '{"seed":1e999,"playS":1e999,"gapS":2.5,"longestGapS":1e9,"store":{"fruit":2.9,"seed":1e300,"meat":1e999},"nestmates":1e999,"eggTimer":99,"energy":100.5,"health":55.5,"sources":{"F1":{"left":99},"F2":{"left":0,"empty":9999},"F3":{"left":7.7,"empty":50}},"counters":{"deaths":3.9}}';
     const high = repair(JSON.parse(text))!;
-    expect(high).toMatchObject({ seed: 2 ** 32 - 1, playS: 1e7, gapS: 2.5, longestGapS: 1e7, nestmates: 60, eggTimer: 30, energy: 100, health: 55.5, sources: { F1: { left: 12, empty: 0 }, F2: { left: 0, empty: 3600 }, F3: { left: 7, empty: 0 } }, counters: { deaths: 3 } });
+    expect(high).toMatchObject({ seed: 2 ** 32 - 1, playS: 1e7, gapS: 2.5, longestGapS: 1e7, nestmates: 59, eggTimer: 30, energy: 100, health: 55.5, sources: { F1: { left: 12, empty: 0 }, F2: { left: 0, empty: 3600 }, F3: { left: 7, empty: 0 } }, counters: { deaths: 3 } });
     expect([high.store.fruit, high.store.seed, high.store.meat, high.store.pile.length]).toEqual([2, 2 ** 53 - 1, 2 ** 53 - 1, 60]);
   });
   it('fits the step of S1 to the state of the quest', () => {
@@ -53,9 +53,13 @@ describe('repair', () => {
     expect(pile({ fruit: 1, seed: 1, meat: 1, pile: ['meat', 'stone', 'fruit', 'fruit', 3] })).toEqual(['meat', 'fruit', 'seed']); expect(pile({ meat: 1, fruit: 2 })).toEqual(['fruit', 'fruit', 'meat']);
     expect(pile({ fruit: 100, meat: 9, pile: ['meat'] })).toEqual(['meat', ...Array<string>(59).fill('fruit')]);
   });
-  it('sorts the brood and cuts it to its places and to 60 with the nestmates, youngest first', () => {
+  it('sorts the brood and cuts it to its places and to 60 with all ants, youngest first', () => {
     const brood = [5, 500, 40, 31.9, 7].map((age) => ({ age }));
-    expect(repair({ ...least, brood })!.brood.map((b) => b.age)).toEqual([240, 40, 31, 7]); expect(repair({ nestmates: 58, brood })!.brood.map((b) => b.age)).toEqual([240, 40]); expect(repair({ nestmates: 60, brood })!.brood).toEqual([]);
+    expect(repair({ ...least, brood })!.brood.map((b) => b.age)).toEqual([240, 40, 31, 7]); expect(repair({ nestmates: 57, brood })!.brood.map((b) => b.age)).toEqual([240, 40]);
+  });
+  it.each([[58, 58, 1], [59, 59, 0], [60, 59, 0]])('keeps to 60 ants with the player: %i nestmates and ripe cocoons', (nestmates, kept, young) => {
+    const d = repair({ nestmates, brood: [{ age: 240 }, { age: 240 }] })!; expect([d.nestmates, d.brood.length]).toEqual([kept, young]); expect(repair(d)).toEqual(d);
+    const run = session(d); for (let i = 0; i < 300; i++) { run.tick(NO_INPUT); expect(run.ants + run.brood.young.length).toBeLessThanOrEqual(60); } expect(run.ants).toBe(60); expect(repair(snapshot(run))).toEqual(snapshot(run));
   });
   it('changes nothing when done again', () => { for (const v of [least, { nestmates: 59.5, brood: [{ age: 3 }], gapS: 9, store: { fruit: 80, pile: ['fruit'] }, sources: { F1: { left: 0, empty: 9 } } }]) { const once = repair(v); expect(repair(once)).toEqual(once); expect(repair(JSON.parse(JSON.stringify(once)))).toEqual(once); } });
   it('rejects only what has no number of nestmates', () => { for (const v of [null, 3, 'x', [], {}, { nestmates: '12' }, { nestmates: null }]) expect(repair(v)).toBeNull(); expect(repair({ nestmates: 0 })).not.toBeNull(); });

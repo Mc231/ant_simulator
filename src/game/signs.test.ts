@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { FlatBody } from '../sim/fixtures';
+import { STANCE } from '../sim/locomotion';
 import { Nest, type NodeId } from '../sim/nest';
 import { add, dot, len, norm, sub, vec, type Vec3 } from '../sim/vec';
+import { standing } from '../sim/walkway';
 import { starOf, wayOf } from './goals';
 import { repair } from './save';
 import { NO_INPUT, Session } from './session';
@@ -29,6 +31,20 @@ describe('the line', () => {
   });
   it('leads the player out with soil, and to the store with food', () => { const run = game({ M1: 'done', M2: 'active' }, at('D')); run.mandibles.carrying = 'soil'; const out = guideLine(run); expect(wayOf(run, starOf(run)).goal).toBe('E'); expect(nest.inRoom('G', out[out.length - 1]) || len(sub(out[out.length - 1], nest.at('G'))) < 6).toBe(true); const m1 = game({ M1: 'active' }, at('G')); m1.mandibles.carrying = 'seed'; expect(wayOf(m1, starOf(m1)).goal).toBe('S'); expect(guideLine(m1)).toHaveLength(LINE_POINTS); });
   it('ends at whoever or whatever the star marks in the room itself', () => { const run = game({ M1: 'open' }, add(nest.at('Q'), vec(2.5, -1, 1.5))), line = guideLine(run), orsa = starOf(run)!.at; expect(line.length).toBeLessThan(8); expect(len(sub(line[line.length - 1], orsa))).toBeLessThan(1.6); });
+  it('ends in room D where one can dig, at every stage and from everywhere in the room', () => {
+    for (const loads of [0, 3, 6, 8]) for (const [n, from] of [['G', null], ['D', 0], ['D', 1.5], ['D', 3], ['D', 4.5]] as const) {
+      const run = game({ M1: 'done', M2: 'active' }, at('G'), { loads }), h = nest.half('D')!, star = starOf(run)!; if (from !== null) { run.body.position = add(nest.floor('D', h.x * 0.6 * Math.cos(from), h.z * 0.6 * Math.sin(from)), vec(0, STANCE, 0)); run.tick(NO_INPUT); }
+      const line = guideLine(run), name = `${loads} loads, from ${n} ${from}`, end = line[line.length - 1], w = standing(nest, end, vec(1, 0, 0)).position;
+      expect(Math.abs(nest.distance(star.at)), name).toBeLessThan(0.05); expect(run.digging.diggable(standing(nest, star.at, vec(1, 0, 0)).position), name).toBe(true);
+      expect(line.length, name).toBeLessThan(LINE_POINTS); expect(run.digging.diggable(w), name).toBe(true); expect(len(sub(end, star.at)), name).toBeLessThan(0.9);
+    }
+  });
+  it('ends in the store for whoever brings food there for a quest', () => {
+    for (const quests of [{ M1: 'active' }, { M1: 'done', M2: 'done', M3: 'active' }]) for (const from of [0, 1.5, 3, 4.5]) {
+      const run = game(quests, at('S')), h = nest.half('S')!; run.mandibles.carrying = 'meat'; run.body.position = add(nest.floor('S', h.x * 0.6 * Math.cos(from), h.z * 0.6 * Math.sin(from)), vec(0, STANCE, 0));
+      const line = guideLine(run); expect(line.length).toBeLessThan(LINE_POINTS); expect(len(sub(line[line.length - 1], starOf(run)!.at))).toBeLessThan(1.6);
+    }
+  });
   it('is not there above ground, nor without a nest', () => { expect(guideLine(game({ M1: 'open' }, vec(12, 0, 0)))).toEqual([]); const r = new Session({ seed: 1, body: new FlatBody() }); r.inside = true; expect(guideLine(r)).toEqual([]); });
   it('leads out without a star, and to the store with food', () => { const all = { M1: 'done', M2: 'done', M3: 'done', S1: 'done', S2: 'done' }, run = game(all, at('D')); expect(starOf(run)).toBeNull(); expect(guideLine(run)).toHaveLength(LINE_POINTS); run.mandibles.carrying = 'seed'; expect(wayOf(run, null).goal).toBe('S'); run.body.position = at('S', 1.5); const line = guideLine(run); expect(len(sub(line[line.length - 1], nest.floor('S', 0, 0)))).toBeLessThan(1.6); });
   it('ends at the top of the shaft', () => { const run = game({ M1: 'active' }, add(nest.at('J1'), vec(0, -0.6, 0))), line = guideLine(run); expect(line.length).toBeLessThan(LINE_POINTS); expect(line[line.length - 1].y).toBeGreaterThan(-1); });

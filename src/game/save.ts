@@ -1,8 +1,7 @@
-import { GROWS } from '../sim/brood';
+import { GROWS, MOST as MOST_ANTS } from '../sim/brood';
 import { DT, HALF, LAYOUT, type FoodKind } from '../sim/config';
 import { LOADS } from '../sim/dig';
 import { MOST_LOOSE } from '../sim/food';
-import { COUNT } from '../sim/nestmates';
 import { KINDS, pileOf, PILE } from '../sim/store';
 import { QUEST_IDS, QUEST_STATES, type QuestState } from './quest-data';
 import { BLADES, freshQuests, Quests, repairQuests, S1_STEPS, type QuestRecord, type S1Step } from './quests';
@@ -33,6 +32,8 @@ export const SAVE_KEY = 'ant.save', CHAPTER_KEY = 'ant.chapter', BROKEN_KEYS = [
 /** No place in the world is so high or deep; a piece without a height lies above ground. */
 const HIGH = 1000;
 const VERSION = 1, LONG = 1e7, EMPTY = 3600, MOST = 2 ** 53 - 1, PLACES = 4, MORE_PLACES = 6;
+/** The limit counts the player, who lives in every save. */
+const MATES = MOST_ANTS - 1;
 
 type Fields = Record<string, unknown>;
 const isObject = (v: unknown): v is Fields => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -57,7 +58,7 @@ function questsOf(v: Fields, grown: boolean): QuestRecord {
 /** Makes valid data of whatever was read. @returns null if nothing can be made of it */
 export function repair(v: unknown): SaveData | null {
   if (!isObject(v) || !isNumber(v.nestmates)) return null;
-  const nestmates = whole(v.nestmates, 0, COUNT, 0), gapS = real(v.gapS, 0, LONG, 0);
+  const nestmates = whole(v.nestmates, 0, MATES, 0), gapS = real(v.gapS, 0, LONG, 0);
   const store = fields(v.store), counts = { fruit: whole(store.fruit, 0, MOST, 0), seed: whole(store.seed, 0, MOST, 0), meat: whole(store.meat, 0, MOST, 0) };
   const pile = (Array.isArray(store.pile) ? store.pile : []).slice(0, PILE).filter((k): k is FoodKind => KINDS.includes(k as FoodKind));
   const ages = (Array.isArray(v.brood) ? v.brood : []).map((y: unknown) => fields(y).age).filter(isNumber).map((a) => whole(a, 0, GROWS, 0)).sort((a, b) => b - a);
@@ -70,7 +71,7 @@ export function repair(v: unknown): SaveData | null {
     playS: real(v.playS, 0, LONG, 0), gapS, longestGapS: Math.max(gapS, real(v.longestGapS, 0, LONG, 0)),
     store: { ...counts, pile: pileOf(counts, pile) },
     nestmates,
-    brood: ages.slice(0, Math.min(places, COUNT - nestmates)).map((age) => ({ age })),
+    brood: ages.slice(0, Math.min(places, MATES - nestmates)).map((age) => ({ age })),
     eggTimer: real(v.eggTimer, 0, 30, 0), energy: real(v.energy, 0, 100, 100), health: real(v.health, 20, 100, 100),
     sources: Object.fromEntries(LAYOUT.sources.map(({ id, units }) => {
       const s = fields(sources[id]), left = whole(s.left, 0, units, units);

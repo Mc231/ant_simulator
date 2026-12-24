@@ -14,7 +14,7 @@ export const FOOD_NAMES: Record<FoodKind, string> = { fruit: 'Berry', seed: 'See
 /** From where on the star of S1 shows Nettle herself: when she is looked for, and when she has fallen behind. */
 const SMELLS = 14, STRAYS = 10;
 
-/** Where the star stands for the tracked quest (§5), or null. Quests that are not made yet add their goals here. */
+/** Where the star stands for the tracked quest (§5), or null. In a room it is a place on the floor or somebody there: nobody gets to the middle of a room, which is in the air. Quests that are not made yet add their goals here. */
 export function starOf(run: Session): Goal | null {
   const { quests, dialogue, body: { position: p }, food } = run, id = quests.tracked, far = (q: { x: number; z: number }) => Math.hypot(q.x - p.x, q.z - p.z);
   if (!id) return null;
@@ -24,7 +24,7 @@ export function starOf(run: Session): Goal | null {
     return person ? { at: person.at, label: NAMES[who], room: ROOM_OF[who] } : null;
   }
   if (id === 'M1') {
-    if (run.mandibles.carrying && run.nest) return { at: run.nest.at('S'), label: 'Store', room: 'S' };
+    if (run.mandibles.carrying && run.nest) return { at: run.nest.floor('S', 0, 0), label: 'Store', room: 'S' };
     const s = food.sources.filter((f) => f.left > 0).sort((a, b) => far(a) - far(b))[0];
     return s ? { at: s, label: s.once ? 'Meat' : FOOD_NAMES[s.kind] } : null;
   }
@@ -32,10 +32,11 @@ export function starOf(run: Session): Goal | null {
     const { digging, nest } = run, clod = digging.wall ? undefined : [...digging.loose].sort((a, b) => far(a) - far(b))[0];
     if (run.mandibles.carrying === 'soil') return { at: vec(HEAP.x, digging.level(HEAP), HEAP.z), label: 'Soil heap' };
     if (clod) return { at: clod, label: 'Soil', room: clod.inside && nest ? nest.nearest(clod) : undefined };
-    return nest ? { at: nest.at('D'), label: 'Dig here', room: 'D' } : null;
+    // From its floor one can dig, at every stage.
+    return nest ? { at: nest.floor('D', 0, 0), label: 'Dig here', room: 'D' } : null;
   }
   if (id === 'M3') {
-    if (run.mandibles.carrying && run.nest) return { at: run.nest.at('S'), label: 'Store', room: 'S' };
+    if (run.mandibles.carrying && run.nest) return { at: run.nest.floor('S', 0, 0), label: 'Store', room: 'S' };
     const lying = food.loose.filter((l) => l.kind === 'meat').map((l) => ({ at: l, label: 'Meat', room: l.inside && run.nest ? run.nest.nearest(l) : undefined }));
     const there = food.sources.filter((f) => f.kind === 'meat' && f.left > 0).map((f) => ({ at: f, label: f.once ? 'Meat' : FOOD_NAMES.meat, room: undefined }));
     return [...there, ...lying].sort((a, b) => far(a.at) - far(b.at))[0] ?? null;

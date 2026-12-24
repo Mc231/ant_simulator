@@ -28,17 +28,21 @@ export function createCrumbs(nest: Nest): Crumbs {
   for (const m of [stones, clouds]) { m.frustumCulled = false; group.add(m); }
   const bits = Array.from({ length: MOST }, () => ({ at: vec(0, -40, 0), speed: vec(0, 0, 0), age: LASTS, size: 0, spin: 0, lies: false }));
   const puffs = Array.from({ length: CLOUDS }, () => ({ at: vec(0, -40, 0), speed: vec(0, 0, 0), age: DRIFTS, size: 0 }));
-  let bit = 0, puff = 0;
+  /** `sent`: the graphics card has everything as it is now. */
+  let bit = 0, puff = 0, sent = false;
 
   const burst: Crumbs['burst'] = (at, out, count, dust) => {
     for (let i = 0; i < count; i++) Object.assign(bits[bit++ % MOST], { at: add(add(at, out, 0.04), vec(spread(), spread(), spread()), 0.12), speed: add(scale(out, 0.8 + Math.random() * 1.6), vec(spread(), spread(), spread()), 1.3), age: -Math.random() * 0.12, size: 0.09 + 0.42 * Math.random() ** 3, spin: Math.random() * 9, lies: false });
     for (let i = 0; i < dust; i++) Object.assign(puffs[puff++ % CLOUDS], { at: add(add(at, out, 0.15), vec(spread(), spread(), spread()), 0.2), speed: add(scale(out, 0.35), vec(spread(), spread() - 0.3, spread()), 0.25), age: -Math.random() * 0.15, size: 0.35 + Math.random() * 0.45 });
-    stones.visible = true; clouds.visible ||= dust > 0;
+    stones.visible = true; clouds.visible ||= dust > 0; sent = false;
   };
 
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), size = new THREE.Vector3(), place = new THREE.Vector3(), look = new THREE.Matrix4(), up = new THREE.Vector3(0, 1, 0), to = new THREE.Vector3();
   const distance = (p: Vec3) => nest.distance(p);
   const draw: Crumbs['draw'] = (dt, eye) => {
+    // In a pause nothing moves.
+    if (!dt && sent) return;
+    sent = true;
     if (stones.visible) {
       let alive = false;
       bits.forEach((b, i) => {

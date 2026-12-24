@@ -1,8 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { Speaker } from '../game/lines';
 import type { Session } from '../game/session';
-import type { Nest } from '../sim/nest';
-import { gradient } from '../sim/nest';
+import { DUG, gradient, Nest } from '../sim/nest';
 import { Diggers } from '../sim/diggers';
 import { headOf } from '../sim/combat';
 import { DIG_CREW } from '../sim/nestmates';
@@ -65,8 +64,9 @@ export async function createNestPeople(nest: Nest, ground: ClimbWorld, game: () 
   stand(queen.root, 'Q', QUEEN_HEIGHT, toDoor);
   stand(nurse.root, 'N', NURSE_HEIGHT, toBeds);
 
-  // The young lie on the slope of the floor.
-  const slopes = young.places.map((p) => norm(add(scale(gradient((q) => nest.distance(q), p, 0.2), -1), UP, 0.6)));
+  // The young lie on the slope of the floor; those in room D on that of the finished room, however far it is dug now.
+  const finished = new Nest(nest.y0); finished.digStage = DUG.length - 1;
+  const slopes = young.places.map((p) => norm(add(scale(gradient((q) => finished.distance(q), p, 0.2), -1), UP, 0.6)));
   const items = (): BroodItem[] => game().brood.young.map((y) => ({ id: y.id, stage: y.stage, progress: y.progress, at: y.at, up: slopes[y.place] }));
 
   /** Whether nothing but air, or only the edge of a wall, lies between the eye and a point. */
