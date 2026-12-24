@@ -65,6 +65,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | B-07 | One frame in twenty takes 16 to 17 ms in the queen's room and the nursery (goal 16.6); it was so before the characters came in, cause unknown | small |
 | B-15 | In the view from behind (`V`) the spider can stand between camera and ant during its leap and hide much of the picture | small |
 | B-16 | To check by hand: can one get lost at the ceiling of the queen's room? A test script hung there for up to 27 s, probably because of its own steering | small |
+| B-20 | On 2026-12-24 at 11:23 the display service of the Mac (WindowServer) hung for 40 s during `npm run e2e`, and macOS ended the login session. Two test windows of Chrome used the most processor time then; that they caused it is likely, not proven. Until it is understood: no `npm run e2e` and no benchmarks without the owner's go-ahead; then one window at a time (`--workers=1`) | **first** |
 | B-18 | Somebody with news has an amber mark in the world, but not on the map as chapter-1 §5 says | small |
 | B-19 | In the undug new room the player sees its own head, because the eye is so close to the wall | small |
 | B-12 | In a pause the eggs and young in sight are still sent to the graphics card in every picture (`render/brood.ts`) | small |
