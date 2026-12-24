@@ -1,4 +1,5 @@
 import { writeFileSync } from 'node:fs';
+import { LINES, NAMES, type LineId } from '../src/game/lines';
 import * as texts from '../src/ui/texts';
 import { against, ground, measure, type Ground, type Sign } from './contrast';
 import { expect, test, type Game } from './fixtures';
@@ -11,19 +12,36 @@ const SIZES = [[1280, 720], [1366, 768], [1920, 1080], [2560, 1440]] as const;
 const quests = { M1: 'done', M2: 'done', M3: 'done', M4: 'active', S1: 'done', S2: 'active' };
 const colony = (more: object = {}) => ({ seed: 3, playS: 1500, nestmates: 59, quests, loads: 9, store: { fruit: 90, meat: 40 }, nettle: true, ...more });
 const strings = (o: unknown): string[] => (typeof o === 'string' ? [o] : o && typeof o === 'object' ? Object.values(o).flatMap(strings) : []);
+const keyOf = (o: object) => Object.entries(o).reduce((a, b) => (texts.bare(b[1] as string).length > texts.bare(a[1] as string).length ? b : a))[0];
 const longest = (o: unknown) => strings(o).reduce((a, b) => (texts.bare(b).length > texts.bare(a).length ? b : a));
 
-/** Stops the read-out and fills every place; of the three words above one at a time. @returns what touches what, or leaves the window */
-const full = (game: Game, w: { above: string; text: string; quest: string; call: string; prompt: string; blow: string; hint: string; talks: boolean }) => game.page.evaluate((o) => {
-  const { hud } = window.__ant.shell, $ = (s: string) => document.querySelector<HTMLElement>(s)!; hud.read = hud.draw = hud.tick = () => { /* stands still */ };
-  for (const e of document.querySelectorAll('.hud .sr:has(b), .hud .sr.plate, .hud .bar.sr, .hud .hidden')) e.classList.remove('sr', 'hidden');
-  const say = (s: string, t: string) => { const e = $(s), into = e.querySelector<HTMLElement>(':scope > span') ?? e; into.innerHTML = t.replace(/\{([^}]+)\}/g, '<kbd>$1</kbd>'); };
-  say('.quest', o.quest.replace(/: (.*)/, ': <span class="goal">$1</span>')); say('.call', o.call); say('.prompt', o.prompt); say('.blow', o.blow); say('.hint', o.hint); $('.blow').style.opacity = '1'; $('.message').style.opacity = '1';
-  for (const n of ['message', 'warning', 'guide']) $(`.${n}`).classList.toggle('hidden', n !== o.above); say(`.${o.above}`, o.text); const held = o.text.startsWith('It is held'); $('.message').classList.toggle('urgent', o.text.endsWith('!')); $('.message').classList.toggle('good', held); $('.hold').classList.toggle('hidden', !held); $('.warning').classList.add('danger');
-  $('.talk .line').textContent = o.call.replace('Old Bark ', ''); $('.talk .name').textContent = 'Old Bark'; $('.talk .key span').textContent = 'close';
-  for (const n of ['.call', '.prompt', '.blow', '.hint', '.body', '.companion']) $(n).classList.toggle('hidden', o.talks); $('.talk').classList.toggle('hidden', !o.talks);
-  for (const word of document.querySelectorAll('.body .word')) { word.textContent = ' hungry'; word.closest('.bar')!.querySelector('b')!.textContent = '70'; }
-  const all = ['.quest', '.colony-now', '.body', '.companion', '.boss', '.message', '.warning', '.guide', '.blow', '.call', '.prompt', '.hint', '.talk', 'canvas', '.map .plate'].map((n) => ({ n, r: $(`.hud ${n}`).getBoundingClientRect() })).concat({ n: 'sound', r: $('.ui.sound').getBoundingClientRect() }).filter(({ r }) => r.width > 1), bad: string[] = [];
+/** What stands at the upper place, by the names of `Upper` in game/readout.ts, with what belongs to it. */
+interface Above { upper: string; text?: string; alert?: 'lifts' | 'leaps' | 'held'; advice?: string; hard?: boolean; below?: string; inside?: boolean }
+interface Filling { above: Above; line: LineId; /** Without it the prompt for a talk. */ notice?: string; blow: string; hint: keyof typeof texts.HINTS; talks: boolean }
+/** What may stand above an open talk box (docs/specs/screens.md §5.3). The game closes the box when the fight begins, so that box and boss are never seen together; here they are, as the fullest case. */
+const OVER_TALK = ['alert', 'ridden', 'lurks', 'warns'];
+
+/** Stops the read-out and lets the game's own functions fill every place at once: only the choice of what is shown is the test's. The ant is hurt, health 25, and everything else is as in a long fight. @returns what touches what, or leaves the window */
+const full = (game: Game, w: Filling) => game.page.evaluate((o) => {
+  type Any = Record<string, unknown>;
+  /** The inside of the read-out, as far as it is used here. */
+  interface Inner { forget(): void; tick(run: object): void; read(dt: number, run: object, senses: object): void; draw(dt: number, time: number, fed: boolean, aims: boolean, still: boolean): void; tell(t: { text: string }, game: boolean): void; flash(t: string): void; upper(what: string, below: string | undefined, inside: boolean, door: boolean): void; boss: { advice: string | null; hard: number }; readout: { step(dt: number, s: object): object } }
+  const a = window.__ant, { run } = a, hud = a.shell.hud as unknown as Inner, own = Object.getPrototypeOf(hud) as Inner, step = (Object.getPrototypeOf(hud.readout) as Inner['readout']).step, { above } = o;
+  hud.read = hud.draw = hud.tick = () => { /* stands still */ };
+  /** The same thing with other values; the game itself is not changed. */
+  const but = (what: object, values: Any): object => Object.create(what, Object.fromEntries(Object.entries(values).map(([k, value]) => [k, { value }]))) as object;
+  const state = above.alert ? { lifts: 'lifting', leaps: 'leaping', held: 'held' }[above.alert] : 'stalking', people = run.dialogue.people, bark = people.find((p) => p.who === 'bark')!;
+  const seen = but(run, {
+    events: [], battle: 'on', target: null, dying: 0, prompt: null, notice: o.notice ?? null, partner: o.talks ? null : bark, health: but(run.health, { value: 25 }), energy: but(run.energy, { value: 62 }), combat: but(run.combat, { sprays: 2 }),
+    // 380 of 600, past the notch; two of the five seconds of the hold are over.
+    boss: but(run.boss, { state, health: 380, time: 60 }), nettle: but(run.nettle, { health: 34 }), dialogue: but(run.dialogue, { box: o.talks ? { person: bark, line: o.line } : null, heard: o.line, said: [], closes: true }),
+  });
+  hud.readout.step = (dt, s) => ({ ...step.call(hud.readout, dt, s), upper: above.upper, news: above.upper === 'message' || above.upper === 'alert', ...(o.talks ? {} : { lower: o.notice ? 'notice' : 'prompt', hint: o.hint }) });
+  own.forget.call(hud); own.tick.call(hud, seen); hud.boss.advice = above.advice ?? null; hud.boss.hard = above.hard ? 1 : 0;
+  if (above.text) hud.tell({ text: above.text }, true);
+  own.read.call(hud, 0, seen, { walk: a.walk, walked: 0, lurks: false, ticks: false, smells: true, mouse: true }); hud.upper(above.upper, above.below, !!above.inside, false);
+  hud.flash(o.blow); own.draw.call(hud, 0, 0, false, true, true);
+  const all = ['.quest', '.colony-now', '.body', '.companion', '.boss', '.message', '.warning', '.guide', '.blow', '.call', '.prompt', '.hint', '.talk', 'canvas', '.map .plate'].map((n) => ({ n, r: document.querySelector(`.hud ${n}`)!.getBoundingClientRect() })).concat({ n: 'sound', r: document.querySelector('.ui.sound')!.getBoundingClientRect() }).filter(({ r }) => r.width > 1), bad: string[] = [];
   const middle = ['.message', '.warning', '.guide', '.blow', '.call', '.prompt', '.hint'], H = innerHeight;
   all.forEach(({ n, r }, i) => {
     if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > H) bad.push(`${n} leaves the window`);
@@ -37,15 +55,18 @@ const full = (game: Game, w: { above: string; text: string; quest: string; call:
 for (const [width, height] of SIZES) {
   test(`read-out at ${width}×${height}: nothing touches, quiet play is nearly free`, async ({ game, page }) => {
     await page.setViewportSize({ width, height }); await game.mouse(); await game.learned('move', 'scent', 'saved', 'tick'); await game.keep(colony()); await game.open(); await game.press('Enter'); await game.playing(); await game.ask((a) => { a.go(0, -9); }); await game.run(5);
-    await page.waitForFunction(() => document.querySelector('.hud .hint')!.textContent === 'Esc: menu and keys', null, { timeout: 15_000 }); expect(await game.seen()).toEqual(['quest', 'hint', 'map']); await page.waitForFunction(() => !document.querySelector('.hud .hint')!.textContent, null, { timeout: 15_000 });
+    await page.waitForFunction(() => document.querySelector('.hud .hint')!.textContent === 'Esc menu and keys', null, { timeout: 15_000 }); expect(await game.seen()).toEqual(['quest', 'hint', 'map']); await page.waitForFunction(() => !document.querySelector('.hud .hint')!.textContent, null, { timeout: 15_000 });
     expect(await game.seen()).toEqual(['quest', 'map']); expect(await page.evaluate(() => { const r = document.querySelector('.quest')!.getBoundingClientRect(); return (r.width * r.height) / (innerWidth * innerHeight); })).toBeLessThanOrEqual(0.04);
     await game.press('KeyM');
-    const calls = longest(Object.values((await import('../src/game/lines')).LINES).map((l) => l.text)), base = { quest: 'Longshadow: bite when they hold its legs', call: `Old Bark ${calls}`, prompt: longest([texts.NOTICE, texts.SOIL, texts.DYING, texts.PROMPT.talk('Old Bark')]), blow: longest(texts.FLASH), hint: longest(texts.HINTS) };
-    for (const talks of [false, true]) for (const [above, text] of [['message', longest([texts.BOSS.told, texts.MESSAGE])], ['message', longest(texts.BOSS.alert)], ['warning', longest([texts.WARNING, texts.BOSS.advice, texts.BOSS.hard])], ['guide', longest([texts.GUIDE, texts.GUIDE_INSIDE, texts.WAY_TO_DIG, texts.BELOW('Old Bark')])], ['guide', `${texts.SIGNPOSTS.line} ${Object.values(texts.SIGNPOSTS.ways).join(' ')}`]]) {
-      const r = await full(game, { ...base, above, text, talks }); expect(r.bad, `${text}: ${r.names.join()}`).toEqual([]); expect(r.names).toHaveLength(talks ? 8 : 13);
+    // The longest of each kind.
+    const line = keyOf(Object.fromEntries(Object.entries(LINES).map(([id, l]) => [id, `${NAMES[l.who]} ${l.text}`]))) as LineId, notice = keyOf(texts.NOTICE), base = { line, notice, blow: longest([texts.FLASH, texts.BOSS.blind, texts.BOSS.rally]), hint: keyOf(texts.HINTS) as keyof typeof texts.HINTS }; expect(longest([texts.NOTICE, texts.SOIL, texts.DYING, texts.PROMPT.talk('Old Bark')])).toBe(texts.NOTICE[notice as keyof typeof texts.NOTICE]);
+    const above: Above[] = [{ upper: 'message', text: longest([texts.BOSS.told, texts.MESSAGE, texts.COMPANION.hint]) }, { upper: 'alert', alert: keyOf(texts.BOSS.alert) as Above['alert'] }, { upper: 'ticks' }, { upper: 'advises', advice: 'behind', hard: true }, { upper: 'signs' }, { upper: 'below', below: 'Old Bark' }, { upper: 'queen' }, { upper: 'queen', inside: true }, { upper: 'helpers' }, { upper: 'way' }, { upper: 'ridden' }, { upper: 'lurks' }, ...['leaving', 'alone', 'few', 'call'].flatMap((advice) => [false, true].map((hard) => ({ upper: 'warns', advice, hard })))];
+    for (const talks of [false, true]) for (const w of above) {
+      if (talks && !OVER_TALK.includes(w.upper)) continue;
+      const r = await full(game, { ...base, above: w, talks }); expect(r.bad, `${JSON.stringify(w)}: ${r.names.join()}`).toEqual([]); expect(r.names, JSON.stringify(w)).toHaveLength(talks ? 8 : 13);
     }
     // Whatever is said takes two lines at most, so that the box never grows.
-    const tall = await page.evaluate((all) => { const e = document.querySelector<HTMLElement>('.talk .line')!, two = parseFloat(getComputedStyle(e).lineHeight) * 2 + 1; return all.filter((t) => { e.textContent = t; const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().height > two; }); }, Object.values((await import('../src/game/lines')).LINES).map((l) => l.text)); expect(tall).toEqual([]);
+    const tall = await page.evaluate((all) => { const e = document.querySelector<HTMLElement>('.talk .line')!, two = parseFloat(getComputedStyle(e).lineHeight) * 2 + 1; return all.filter((t) => { e.textContent = t; const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().height > two; }); }, Object.values(LINES).map((l) => l.text)); expect(tall).toEqual([]);
   });
 
   test(`pages at ${width}×${height}: words stay on the left, nothing scrolls`, async ({ game, page }) => {
@@ -67,9 +88,10 @@ test('the notes of the main menu stay on the left', async ({ game, page }) => {
 });
 
 /** What the read-out is filled with, for contrast and pictures. */
-const FULL = { quest: 'Longshadow: bite when they hold its legs', call: 'Old Bark Leave that one. It has more legs than friends.', prompt: '{E} to talk to Old Bark', blow: 'Hit!', hint: '{Esc}: menu and keys' };
+const FULL = { line: 's2.top', blow: texts.FLASH.strike, hint: 'menu' } as const;
 const story = (M4: string, more: object = {}) => colony({ quests: { ...quests, M4, S1: 'active' }, nettle: undefined, ...more });
-const END = { end: { playS: 4000, longestGapS: 100, sideDone: 1, births: 12, deaths: 3 }, counters: { chapterSeen: false } };
+/** A colony at the end of the chapter, with the figures of a real one. */
+const END = { playS: 1640, nestmates: 23, store: { fruit: 9, seed: 6, meat: 4 }, quests: { ...quests, M4: 'done' }, end: { playS: 1625, longestGapS: 100, sideDone: 1, births: 19, deaths: 7 }, counters: { births: 19, deaths: 7, playerDeliveries: 22, nestmateDeliveries: 39, ticksKilled: 4, ticksKilledWithHelp: 2, chapterSeen: false } };
 /** Opens every page in turn, over a picture that looks from the mound into the sky wherever the player's eyes are behind it. */
 const pages = async (game: Game, each: (name: string) => Promise<void>) => {
   const { page } = game, sky = () => game.ask((a) => { a.go(3, -6); a.view.up = { x: 0, y: 1, z: 0 }; a.view.pitch = 0.9; });
@@ -97,8 +119,10 @@ test('letters stand out from every ground, on every page (U7)', async ({ game, p
 
 test('letters stand out from every ground, in the read-out (U7)', async ({ game, page }) => {
   test.setTimeout(90_000); await stands(game); const worst: Record<string, string> = {}, weak: string[] = [];
-  for (const [above, text] of [['message', texts.BOSS.alert.lifts], ['message', texts.BOSS.alert.held], ['message', texts.MESSAGE.born], ['warning', texts.WARNING.ridden], ['guide', texts.BELOW('Old Bark')]]) for (const talks of [false, true]) {
-    await full(game, { ...FULL, above, text, talks }); if (above === 'message') await page.evaluate(() => { document.querySelector('.quest')!.classList.add('news'); });
+  const above: Above[] = [{ upper: 'alert', alert: 'lifts' }, { upper: 'alert', alert: 'held' }, { upper: 'message', text: texts.MESSAGE.born }, { upper: 'ridden' }, { upper: 'below', below: 'Old Bark' }];
+  for (const w of above) for (const talks of [false, true]) {
+    if (talks && !OVER_TALK.includes(w.upper)) continue;
+    const text = `${w.upper} ${w.alert ?? ''}`; await full(game, { ...FULL, above: w, talks });
     for (const g of grounds) { await ground(page, g); const m = await measure(page); expect(m.count).toBeGreaterThan(8); worst[`${text}${talks ? ', talk' : ''}, ${g}`] = m.letters.toFixed(1); weak.push(...m.weak.map((w) => `${text} ${g}, ${w}`)); }
   }
   console.log(JSON.stringify(worst)); expect(weak).toEqual([]);
@@ -125,9 +149,12 @@ for (const [width, height] of [SIZES[0], SIZES[3]]) {
     const same = async (name: string) => { await ground(page, '#6f6a60'); await expect(page).toHaveScreenshot(`${name}-${height}.png`, { maxDiffPixelRatio: 0.005, scale: 'css' }); await page.evaluate(() => { document.getElementById('test-ground')!.remove(); }); };
     await pages(game, same);
     await game.swap(colony()); await game.learned('move', 'scent', 'saved', 'tick'); await game.open(); await game.press('Enter'); await game.playing(); await game.ask((a) => { a.go(3, -6); }); await game.run(3); await soundStays(game); await game.press('KeyM'); await page.waitForTimeout(100); await game.freeze();
-    await full(game, { ...FULL, above: 'message', text: texts.BOSS.alert.held, talks: false }); await same('read-out'); await full(game, { ...FULL, above: 'warning', text: texts.WARNING.ridden, talks: true }); await same('talk-boss');
-    // The loading page with everything there but one file: the dots stand still.
-    await page.route('**/*.hdr', () => { /* never comes */ }); await page.goto('/?scale=0.4&taps=4'); await expect(game.id('loading')).toBeVisible(); const dots = () => page.locator('.way circle:not(.ahead)').count(); let was = -1; await expect.poll(async () => { const now = await dots(), still = now === was && now > 0; was = now; return still; }, { intervals: [2000], timeout: 30_000 }).toBe(true); await same('loading');
+    await full(game, { ...FULL, above: { upper: 'alert', alert: 'held' }, talks: false }); await same('read-out');
+    // The talk box and the bar of the boss in one picture, to save one: in the game the box closes when the fight begins.
+    await full(game, { ...FULL, line: 'bark.idle', above: { upper: 'ridden' }, talks: true }); await same('talk-boss');
+    // The loading page at half of the way, always the same: it is opened anew by the game's own function, which the files that come do not reach.
+    await page.route('**/*.hdr', () => { /* never comes */ }); await page.goto('/?scale=0.4&taps=4'); await expect(game.id('loading')).toBeVisible();
+    await page.evaluate("import('/src/ui/notices.ts').then(({ showLoading }) => { document.querySelector('.plain').remove(); showLoading().progress(0.5); })"); await expect(page.locator('.way circle:not(.ahead)')).toHaveCount(12); await expect(page.locator('.way circle')).toHaveCount(24); await page.evaluate(() => document.fonts.ready); await same('loading');
   });
 }
 

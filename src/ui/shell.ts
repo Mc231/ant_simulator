@@ -8,6 +8,7 @@ import { h } from './dom';
 import { Hud } from './hud';
 import { Menu } from './menu';
 import { showFailure } from './notices';
+import type { Ask } from './pages';
 import { MESSAGE, NOTE, questLine, questNotes } from './texts';
 
 export interface ShellOptions {
@@ -29,8 +30,8 @@ const DUSK = 90;
 /** Leads from page to page and back into the game, and keeps the colony saved. */
 export class Shell {
   readonly hud: Hud;
-  /** `title`: no game has begun in this visit yet. */
-  state: 'loading' | 'title' | 'paused' | 'play' = 'loading';
+  /** `title`: no game has begun in this visit yet. `lost`: the graphics are gone, and nothing leads on from there but opening the page anew. */
+  state: 'loading' | 'title' | 'paused' | 'play' | 'lost' = 'loading';
   prefs: Settings;
   private readonly menu: Menu;
   private run: Session;
@@ -41,6 +42,8 @@ export class Shell {
   private guarded: boolean;
   private note = '';
   private complained = false;
+  /** This colony was told that another window has saved. */
+  private warned = false;
   private mute = false;
   /** Ticks since the colony has died out. */
   private since = 0;
@@ -53,7 +56,7 @@ export class Shell {
     this.real = o.reading.kind === 'colony';
     this.guarded = o.reading.kind === 'broken' && !o.reading.kept;
     if (o.reading.kind === 'broken') this.note = o.reading.kept ? NOTE.broken : NOTE.lost;
-    this.menu = new Menu({ proceed: () => { this.play(); }, keep: () => { this.run.seeChapter(); this.play(); }, leave: () => { this.run.seeChapter(); this.save(); this.open(); }, fresh: () => { this.fresh(); }, settings: () => this.prefs, change: (s) => { this.change(s); }, soundless: () => this.mute, again: () => { this.bury(); } });
+    this.menu = new Menu({ proceed: () => { this.proceed(); }, ask: () => this.ask, keep: () => { this.run.seeChapter(); this.play(); }, leave: () => { this.run.seeChapter(); this.save(); this.open(); }, fresh: () => { this.fresh(); }, settings: () => this.prefs, change: (s) => { this.change(s); }, soundless: () => this.mute, again: () => { this.bury(); } });
     this.change({}, false);
     // Losing the mouse never ends anything but play.
     o.controls.onLeave = () => { if (!this.run.ended) this.pause(); };
@@ -74,6 +77,7 @@ export class Shell {
 
   /** The first pictures are drawn. */
   ready(): void {
+    if (this.state !== 'loading') return;
     if (this.o.book) { this.state = 'title'; this.open(); } else this.play(false);
   }
 
@@ -111,10 +115,38 @@ export class Shell {
     this.menu.finish({ seconds: end.playS, births: end.births, deaths: end.deaths, side: end.sideDone, ants: run.ants, food: run.playerDeliveries + run.colony.deliveries, ticks: run.enemy.killed });
   }
 
-  /** The page that was open goes, or its keys would still be heard. */
-  graphicsLost(): void { this.save(); this.state = 'paused'; this.o.controls.active = false; this.menu.close(); showFailure('graphics'); }
+  /** The page that was open goes, or its keys would still be heard, and so does all that is written over the picture. */
+  graphicsLost(): void {
+    if (this.state === 'lost') return;
+    this.save();
+    this.state = 'lost';
+    this.hud.shown = this.o.controls.active = false;
+    this.menu.close(); this.dusk.remove();
+    showFailure('graphics');
+  }
+
+  /** The save of another window lies there, newer than what this one knows. */
+  private get elsewhere(): boolean { return this.o.book?.changed ?? false; }
+  /** What would be lost by a new colony. */
+  private get ask(): Ask | null { return this.elsewhere ? 'other' : this.real ? 'replace' : this.guarded ? 'lose' : null; }
+
+  /** Continue. On the main menu it leads to what is saved now: another window may have played on meanwhile. */
+  private proceed(): void {
+    if (this.state === 'title' && this.elsewhere && !this.reread()) { this.open(); return; }
+    this.play();
+  }
+
+  /** Puts the colony that is saved now behind the main menu. @returns whether there is one */
+  private reread(): boolean {
+    const reading = this.o.book!.read();
+    this.real = reading.kind === 'colony'; this.guarded = reading.kind === 'broken' && !reading.kept;
+    this.note = reading.kind !== 'broken' ? '' : reading.kept ? NOTE.broken : NOTE.lost;
+    this.renew(reading.kind === 'colony' ? reading.data : undefined);
+    return this.real;
+  }
 
   private play(byHand = true): void {
+    if (this.state === 'lost') return;
     this.real = true; this.note = '';
     this.auto ??= this.o.book && new Autosave(this.o.book, this.run);
     this.menu.close();
@@ -124,6 +156,7 @@ export class Shell {
   }
 
   private pause(): void {
+    if (!this.playing) return;
     this.state = 'paused';
     this.hud.shown = this.o.controls.active = false;
     this.save();
@@ -132,10 +165,12 @@ export class Shell {
   }
 
   private open(): void {
+    if (this.state === 'lost') return;
+    if (this.state === 'paused' && this.elsewhere) this.note = NOTE.other;
     const { run, real } = this, { quests } = run, hunt = huntOf(run);
     this.menu.open({
       colony: real ? { ants: run.ants, young: run.brood.young.length, food: run.store.total, seconds: run.seconds, quest: questLine(quests, hunt), quests: questNotes(quests, hunt) } : null,
-      ask: real ? 'replace' : this.guarded ? 'lose' : null, title: this.state === 'title', note: this.note,
+      title: this.state === 'title', note: this.note,
     });
   }
 
@@ -146,15 +181,13 @@ export class Shell {
     this.play();
   }
 
-  private renew(): void { this.auto = null; this.since = 0; this.run = this.o.begin(); this.hud.forget(); }
+  private renew(from?: SaveData): void { this.auto = null; this.since = 0; this.warned = false; this.run = this.o.begin(from); this.hud.forget(); }
 
-  /** The one place that deletes a save: its button on the page of the colony that has died out. */
+  /** The one place that deletes a save: its button on the page of the colony that has died out. What another window has saved stays, and is offered. */
   private bury(): void {
     const gone = this.o.book?.clear() ?? true;
-    this.renew();
-    this.real = false;
     this.state = 'title';
-    this.note = gone ? '' : NOTE.undeleted;
+    if (!gone && this.elsewhere) { if (this.reread()) this.note = NOTE.kept; } else { this.renew(); this.real = false; this.note = gone ? '' : NOTE.undeleted; }
     this.open();
   }
 
@@ -164,6 +197,7 @@ export class Shell {
     if (done === null) return;
     const { settings } = this.o, { hintsDone } = settings;
     if (done) { if (!hintsDone.includes('saved')) { settings.hintsDone = [...hintsDone, 'saved']; if (this.playing) this.hud.tell('saved'); else this.note = MESSAGE.saved; } return; }
+    if (this.elsewhere) { if (!this.warned && this.playing) { this.warned = true; this.hud.tell({ text: NOTE.other }); } return; }
     if (this.complained) return;
     this.complained = true;
     if (this.playing) this.hud.tell({ text: NOTE.unsaved }); else this.note = NOTE.unsaved;

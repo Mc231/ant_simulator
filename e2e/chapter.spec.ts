@@ -42,12 +42,20 @@ test('digging: a load out of the wall and out of the nest counts, helpers dig on
 
 test('the end of the chapter: the page, on with the game, and never again', async ({ game }) => {
   await game.keep(hunters('ready')); await game.open(); await game.press('Enter'); await game.playing(); await visit(game); await game.press('KeyE'); await expect(game.id('talk-line')).toContainText('You brought them home, daughter'); await game.press('KeyE'); await expect(game.id('talk-line')).toContainText('The path past the seeds is open'); await game.press('KeyE');
-  await expect(game.id('chapter-page')).toBeVisible(); await game.playing(false); await game.focused('chapter-keep'); await expect(game.id('chapter-page')).toContainText('Chapter 1 complete'); await expect(game.id('chapter-page')).toContainText('Chapter 2 is not made yet');
+  await expect(game.id('chapter-page')).toBeVisible(); await game.playing(false); await game.focused('chapter-keep'); await expect(game.id('chapter-page')).toContainText('Chapter 1 complete'); await expect(game.id('chapter-page')).toContainText('Chapter 2 is still to come');
   await expect(game.id('chapter-figures')).toContainText('10 min'); await expect(game.id('chapter-figures').locator('dd').nth(1)).toHaveText('20'); await expect(game.page.getByRole('dialog', { name: 'Chapter 1 complete' })).toBeVisible();
   // The game stands still behind it, and the focus goes round.
   const at = await game.ask((a) => a.run.ticks); await game.press('Tab'); await game.focused('chapter-start'); await game.press('ArrowDown'); await game.focused('chapter-keep'); await game.page.waitForTimeout(200); expect(await game.ask((a) => a.run.ticks)).toBe(at);
   await game.press('Enter'); await game.playing(); await expect(game.id('chapter-page')).toBeHidden(); await game.run(20); await game.playing(); expect(await game.ask((a) => a.run.chapterEnds)).toBe(false);
   await game.press('Escape'); await game.focused('start-continue'); expect((await game.colony()).end).toMatchObject({ sideDone: 0 }); await game.reload(); await game.press('Enter'); await game.playing(); await game.run(20); await game.playing();
+});
+
+test('the way to the menu from a chapter that has just ended is saved at once (R4-1)', async ({ game }) => {
+  await game.keep(hunters('ready')); await game.open(); await game.press('Enter'); await game.playing(); await visit(game); await game.press('KeyE'); await expect(game.id('talk')).toBeVisible();
+  for (let i = 0; i < 6 && (await game.id('chapter-page').count()) === 0; i++) { await game.press('KeyE'); await game.page.waitForTimeout(300); }
+  // Nothing is played between the choice, the look at the save, and the reload.
+  await expect(game.id('chapter-page')).toBeVisible(); await game.press('ArrowDown'); await game.focused('chapter-start'); await game.press('Enter'); expect((await game.colony()).counters.chapterSeen).toBe(true); await expect(game.id('page-start')).toBeVisible();
+  await game.reload(); await game.focused('start-continue'); await game.press('Enter'); await game.playing(); await game.run(20); await game.playing(); await expect(game.id('chapter-page')).toHaveCount(0);
 });
 
 test('a page of the chapter that was not answered comes again, and leads to the start screen', async ({ game }) => {

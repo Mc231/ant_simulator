@@ -174,7 +174,26 @@ describe('book', () => {
     const s = shelf({ [SAVE_KEY]: 'old' }), book = new SaveBook(s); s.refuse.write = [SAVE_KEY]; expect(book.write(plain)).toBe(false); expect(book.clear()).toBe(false); expect(s.kept.get(SAVE_KEY)).toBe('old'); s.refuse.read = true; expect(book.read()).toEqual({ kind: 'none' }); expect(book.clear()).toBe(true);
   });
   it('tells when a save is still there although nothing was said while deleting it, and the first save of another colony replaces it', () => {
-    const s = shelf({ [SAVE_KEY]: 'old' }), book = new SaveBook({ ...s, removeItem: () => { /* does nothing */ } }); expect(book.clear()).toBe(false); expect(s.kept.get(SAVE_KEY)).toBe('old'); expect(book.write(plain)).toBe(true); expect(book.read()).toEqual({ kind: 'colony', data: plain });
+    const s = shelf({ [SAVE_KEY]: 'old' }), book = new SaveBook({ ...s, removeItem: () => { /* does nothing */ } }); book.read(); expect(book.clear()).toBe(false); expect(s.kept.get(SAVE_KEY)).toBe('old'); expect(book.write(plain)).toBe(true); expect(book.read()).toEqual({ kind: 'colony', data: plain });
+  });
+});
+
+describe('two windows with the same colony (R4-2)', () => {
+  const older = { ...plain, playS: 10 }, newer = { ...plain, playS: 500 }, mine = { ...plain, playS: 20 };
+  /** Both have read the older one; then the other has saved. */
+  const two = () => { const s = shelf({ [SAVE_KEY]: wrap(older) }), here = new SaveBook(s), there = new SaveBook(s); here.read(); there.read(); expect(here.changed).toBe(false); expect(there.write(newer)).toBe(true); return { s, here, there, lies: () => JSON.parse(s.kept.get(SAVE_KEY)!).data.playS as number }; };
+  it('neither replaces nor deletes what the other has saved, however often it tries', () => { const { s, here, lies } = two(); expect(here.changed).toBe(true); for (let i = 0; i < 2; i++) { expect(here.write(mine)).toBe(false); expect(here.clear()).toBe(false); expect(here.changed).toBe(true); } expect(lies()).toBe(500); expect(JSON.parse(s.kept.get(CHAPTER_KEY)!).data.playS).toBe(500); });
+  it('goes on with the newer one after reading it again, and then it is the other that must not write', () => { const { here, there, lies } = two(); expect(here.read()).toMatchObject({ kind: 'colony', data: { playS: 500 } }); expect(here.changed).toBe(false); expect(here.write({ ...newer, playS: 510 })).toBe(true); expect(here.write({ ...newer, playS: 520 })).toBe(true); expect(there.changed).toBe(true); expect(there.write({ ...newer, playS: 501 })).toBe(false); expect(lies()).toBe(520); });
+  it('replaces it once the player has agreed, but not what comes after that', () => { const { here, there, lies } = two(); here.giveUp(); expect(here.changed).toBe(false); expect(here.write(mine)).toBe(true); expect(lies()).toBe(20); there.giveUp(); here.giveUp(); expect(there.write(newer)).toBe(true); expect(here.write(mine)).toBe(false); expect(lies()).toBe(500); });
+  it('does not replace a colony that was begun elsewhere where there was none', () => { const s = shelf(), here = new SaveBook(s), there = new SaveBook(s); here.read(); there.read(); there.write(newer); expect(here.changed).toBe(true); expect(here.write(mine)).toBe(false); expect(here.clear()).toBe(false); expect(s.kept.has(SAVE_KEY)).toBe(true); });
+  it('writes where the other has deleted: nothing is lost there', () => { const { s, here, there } = two(); there.clear(); expect(here.changed).toBe(false); expect(here.clear()).toBe(true); expect(here.write(mine)).toBe(true); expect(s.kept.has(SAVE_KEY)).toBe(true); });
+  it('keeps a copy of a save that the other has broken meanwhile, and of the guarded one replaces nothing newer', () => {
+    const { s, here } = two(); s.kept.set(SAVE_KEY, 'broken'); expect(here.write(mine)).toBe(false); expect(here.read()).toEqual({ kind: 'broken', kept: true }); expect(s.kept.get(BROKEN_KEYS[0])).toBe('broken'); expect(here.write(mine)).toBe(true);
+    const g = shelf({ [SAVE_KEY]: 'x' }), book = new SaveBook(g); g.refuse.write = [...BROKEN_KEYS]; book.read(); expect(book.changed).toBe(false); g.kept.set(SAVE_KEY, wrap(newer)); expect(book.changed).toBe(true); expect(book.write(mine)).toBe(false);
+  });
+  it('touches nothing where it cannot look, and does not take a browser that keeps nothing for another window', () => {
+    const { s, here, lies } = two(); s.refuse.read = true; expect([here.changed, here.write(mine), here.clear()]).toEqual([false, false, false]); s.refuse.read = false; expect(lies()).toBe(500);
+    const silent = { ...shelf({ [SAVE_KEY]: wrap(older) }), setItem: () => { /* does nothing */ } }, book = new SaveBook(silent); book.read(); expect(book.write(mine)).toBe(false); expect(book.changed).toBe(false);
   });
 });
 
@@ -182,6 +201,7 @@ describe('when it is saved', () => {
   const watched = (from?: SaveData) => { const run = session(from), written: SaveData[] = []; let works = true; const auto = new Autosave({ write: (d) => { if (works) written.push(d); return works; } }, run); return { run, auto, written, fail: (f: boolean) => { works = !f; }, go: (n: number) => { const said: (boolean | null)[] = []; for (let i = 0; i < n; i++) { run.tick(NO_INPUT); said.push(auto.step()); } return said; } }; };
   it('is not before the first tick, then every 30 s', () => { const w = watched(); expect(w.auto.now()).toBeNull(); w.go(899); expect(w.written).toHaveLength(0); expect(w.go(1)).toEqual([true]); w.go(900); expect(w.written.map((d) => d.playS)).toEqual([30, 60]); });
   it('is at once when asked, but not twice for the same tick', () => { const w = watched(); w.go(5); expect(w.auto.now()).toBe(true); expect(w.auto.now()).toBeNull(); w.go(899); expect(w.written).toHaveLength(1); w.go(1); expect(w.written).toHaveLength(2); });
+  it('is at once when the page of the chapter was answered in the same tick (R4-1)', () => { const w = watched(repair({ ...least, quests: { M1: 'done', M2: 'done', M3: 'done', M4: 'done' } })!); w.go(1); expect(w.run.chapterEnds).toBe(true); w.auto.now(); const n = w.written.length; w.run.seeChapter(); expect(w.auto.now()).toBe(true); expect(w.written).toHaveLength(n + 1); expect(w.written.at(-1)!.counters.chapterSeen).toBe(true); expect(w.auto.now()).toBeNull(); });
   it('is at every birth and every death of a nestmate', () => { const w = watched(repair({ nestmates: 5, brood: [{ age: 239 }] })!); w.go(30); expect(w.written.map((d) => d.nestmates)).toEqual([6]); w.run.colony.ants[0].health = 0; w.go(1); expect(w.written.map((d) => [d.nestmates, d.counters.deaths])).toEqual([[6, 0], [5, 1]]); });
   it('waits with the death of the player until it goes on as another ant', () => {
     const w = watched(); w.go(5); w.run.health.value = 0; w.go(1); expect(w.run.dying).toBe(1); expect(w.auto.now()).toBeNull(); w.go(74); expect(w.written).toHaveLength(0); w.go(1); expect(w.run.events).toContain('takeover'); expect(w.written).toHaveLength(1); expect(w.written[0]).toMatchObject({ nestmates: 11, health: 100, counters: { deaths: 1 } });
@@ -204,5 +224,5 @@ describe('the end of the chapter', () => {
   it.each(['open', 'active', 'ready', 'done'])('M4 %s comes back as it was saved, and gives nothing twice', (M4) => {
     const d = over({ end }, M4), run = quested(d); expect(snapshot(run)).toEqual({ ...d, sources: snapshot(run).sources }); expect(run.boss.dead).toBe(M4 === 'ready' || M4 === 'done'); expect(run.march.state).toBe('none'); expect(run.chapterEnds).toBe(false); ticks(run, 60); expect(run.quests.state.M4).toBe(M4); expect(snapshot(run).end).toEqual(M4 === 'done' ? end : null); expect(quested(over({ end, counters: {} })).chapterEnds).toBe(true);
   });
-  it('is told in the figures and does not change by playing on', () => { const s = shelf(), d = over({ end }); new SaveBook(s).write(d); expect(JSON.parse(s.kept.get(CHAPTER_KEY)!).data).toEqual({ chapterDone: true, ...end }); new SaveBook(s).write({ ...d, playS: 5000 }); expect(JSON.parse(s.kept.get(CHAPTER_KEY)!).data).toEqual({ chapterDone: true, ...end }); });
+  it('is told in the figures and does not change by playing on', () => { const s = shelf(), d = over({ end }); new SaveBook(s).write(d); expect(JSON.parse(s.kept.get(CHAPTER_KEY)!).data).toEqual({ chapterDone: true, ...end }); const again = new SaveBook(s); again.read(); expect(again.write({ ...d, playS: 5000 })).toBe(true); expect(JSON.parse(s.kept.get(CHAPTER_KEY)!).data).toEqual({ chapterDone: true, ...end }); });
 });

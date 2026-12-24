@@ -1,11 +1,14 @@
 import type { Settings } from '../game/storage';
 import { h } from './dom';
 import { Fresh } from './keys';
-import { chapterPage, endedPage, keysPage, questionPage, settingsPage, startPage, type Figures, type Last, type Page, type Standing } from './pages';
+import { chapterPage, endedPage, keysPage, questionPage, settingsPage, startPage, type Ask, type Figures, type Last, type Page, type Standing } from './pages';
 import { Trail } from './trail';
 
 export interface Actions {
-  proceed(): void; fresh(): void; settings(): Settings; change(s: Settings): void;
+  proceed(): void; fresh(): void;
+  /** What has to be asked before a new colony, now; null if nothing is lost by it. */
+  ask(): Ask | null;
+  settings(): Settings; change(s: Settings): void;
   /** There is no sound in this browser. */
   soundless(): boolean;
   /** From the end of the chapter on with the game, or to the start screen. */
@@ -22,7 +25,9 @@ const nothing = () => { /* no page shows it */ };
 /** The frame of all pages over the standing game, by mouse or by keyboard alone: which is open, where the focus is, which keys count. */
 export class Menu {
   private page: PageName | null = null;
-  private standing: Standing = { colony: null, ask: null, title: true, note: '' };
+  private standing: Standing = { colony: null, title: true, note: '' };
+  /** The question that stands there, or was asked last. */
+  private asked: Ask | null = null;
   private figures: Figures = { seconds: 0, ants: 0, births: 0, deaths: 0, food: 0, ticks: 0, side: 0 };
   private last: Last = { seconds: 0, food: 0 };
   /** When a page opened over play. */
@@ -67,13 +72,20 @@ export class Menu {
   private build(page: PageName): Page {
     const { on } = this, back = () => { this.back(); };
     switch (page) {
-      case 'start': return startPage(this.standing, { proceed: () => { on.proceed(); }, fresh: () => { if (this.standing.ask) this.show('replace'); else on.fresh(); }, settings: () => { this.show('settings'); }, keys: () => { this.show('keys'); } });
-      case 'replace': return questionPage(this.standing, { fresh: () => { on.fresh(); }, back });
+      case 'start': return startPage(this.standing, { proceed: () => { on.proceed(); }, fresh: () => { this.asked = null; this.begin(); }, settings: () => { this.show('settings'); }, keys: () => { this.show('keys'); } });
+      case 'replace': return questionPage(this.asked ?? 'replace', this.standing, { fresh: () => { this.begin(); }, back });
       case 'settings': return settingsPage({ settings: () => on.settings(), change: (s) => { on.change(s); }, soundless: () => on.soundless(), back });
       case 'keys': return keysPage({ back });
       case 'chapter': return chapterPage(this.figures, { keep: () => { on.keep(); }, leave: () => { on.leave(); } });
       case 'ended': return endedPage(this.last, { again: () => { on.again(); } });
     }
+  }
+
+  /** A new colony, once the question that belongs to it now is answered. Another window may have saved while it stood there. */
+  private begin(): void {
+    const ask = this.on.ask();
+    if (!ask || ask === this.asked) { this.on.fresh(); return; }
+    this.asked = ask; this.show('replace');
   }
 
   private show(page: PageName, focus?: string): void {

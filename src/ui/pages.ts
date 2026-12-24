@@ -6,11 +6,11 @@ import { antsOf, ASK, CHAPTER, clockOf, duration, ENDED, KEYS, MESSAGE, NAME, PA
 
 /** What the first page tells of the colony that Continue leads to. */
 export interface ColonyNote { ants: number; young: number; food: number; seconds: number; /** The tracked quest. */ quest: string; quests: QuestNote[] }
+/** Question to be answered before a new colony. */
+export type Ask = keyof typeof ASK;
 export interface Standing {
   /** Null without a colony to go on with. */
   colony: ColonyNote | null;
-  /** Question to be answered before a new colony; null if nothing is lost by it. */
-  ask: 'replace' | 'lose' | null;
   /** Before the first game of this visit: the main menu. Otherwise the page is the pause over a game. */
   title: boolean;
   note: string;
@@ -35,12 +35,14 @@ export interface Page {
 const choices = (...all: HTMLElement[]) => h('div', { class: 'choices' }, ...all);
 
 export function startPage({ colony, title, note }: Standing, on: { proceed(): void; fresh(): void; settings(): void; keys(): void }): Page {
+  // Read out with the choice that has the focus: a live region that is there from the start says nothing.
+  const about = note ? 'start-note' : undefined;
   const told = title && colony ? [...(colony.quest ? [h('small', { testid: 'start-quest' }, colony.quest)] : []), h('small', {}, `${antsOf(colony.ants)}, ${duration(colony.seconds)}`)] : [];
   const all = [
-    ...(colony ? [choice(START.continue, { testid: 'start-continue', click: on.proceed, first: true, small: told })] : []),
-    choice(START.fresh, { testid: 'start-new', click: on.fresh, first: !colony }), choice(START.settings, { testid: 'start-settings', click: on.settings }), choice(START.keys, { testid: 'start-keys', click: on.keys }),
+    ...(colony ? [choice(START.continue, { testid: 'start-continue', click: on.proceed, first: true, small: told, about })] : []),
+    choice(START.fresh, { testid: 'start-new', click: on.fresh, first: !colony, about: colony ? undefined : about }), choice(START.settings, { testid: 'start-settings', click: on.settings }), choice(START.keys, { testid: 'start-keys', click: on.keys }),
   ];
-  const said = note ? [h('p', { class: note === MESSAGE.saved ? 'note good' : 'note', role: 'status', testid: 'start-note' }, note)] : [];
+  const said = note ? [h('p', { class: note === MESSAGE.saved ? 'note good' : 'note', id: 'start-note', testid: 'start-note' }, note)] : [];
   return { testid: 'page-start', words: [title ? gameName(NAME) : heading(PAUSE.title), choices(...all), ...said], beside: !title && colony ? colonyNote(colony) : undefined, open: title };
 }
 
@@ -54,8 +56,8 @@ function colonyNote({ ants, young, food, seconds, quests }: ColonyNote): HTMLEle
     h('p', { class: 'time' }, duration(seconds)));
 }
 
-export function questionPage({ colony, ask }: Standing, on: { fresh(): void; back(): void }): Page {
-  const q = ASK[ask ?? 'replace'];
+export function questionPage(ask: Ask, { colony }: Standing, on: { fresh(): void; back(): void }): Page {
+  const q = ASK[ask];
   return { testid: 'page-replace', words: [heading(q.title), h('p', { id: 'page-text' }, q.text(colony?.ants ?? 0)), choices(choice(q.yes, { testid: 'replace-yes', click: on.fresh, about: 'page-text' }), choice(q.no, { testid: 'replace-no', click: on.back, first: true }))] };
 }
 

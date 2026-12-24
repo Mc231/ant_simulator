@@ -7,10 +7,11 @@ import { add, cross, dot, flatten, len, lerp, norm, sub, vec, type Vec3 } from '
 import { createAnt } from './ant';
 import { isEye, isHair, meshes, triangles } from './characters';
 import { micro } from './micro';
-import { noise2, rng } from './noise';
+import { rng } from './noise';
 import { worn } from './old-bark';
 import { simplified } from './scenery';
 import { carried } from './sets';
+import { chip } from './shapes';
 import { reliefNormal, type N } from './tsl-util';
 
 /** The worker's model (tools/blender/ant.py), larger and in another skin: red, a broad head, thick jaws, old wounds. */
@@ -34,33 +35,25 @@ export interface NettleView {
   draw(dt: number, alpha: number, time: number, eye: Vec3, below: boolean, warming: boolean, behind: boolean): void;
 }
 
-/** A flat chip of stone, uneven and split at its edges. */
+/** The stone on her leg. */
 function chipOf(): THREE.Mesh {
-  const g = new THREE.IcosahedronGeometry(1, 12), p = g.attributes.position, v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i).normalize();
-    const cut = Math.min(1.05 / Math.max(0.2, Math.abs(v.x * 0.8 + v.z * 0.6)), 0.95 / Math.max(0.2, Math.abs(v.z * 0.9 - v.x * 0.35)), 1.25), rough = 1 + 0.10 * noise2(v.x * 2.3 + 7, v.z * 2.3 + v.y * 1.7) + 0.035 * noise2(v.x * 9, v.z * 9 + v.y * 7);
-    v.multiplyScalar(cut * rough); v.y = Math.max(-0.42, Math.min(0.40 + 0.12 * v.x + 0.13 * noise2(v.x * 3 + 3, v.z * 3), v.y));
-    p.setXYZ(i, v.x * 0.34, v.y * 0.30, v.z * 0.25);
-  }
-  g.computeVertexNormals();
   const m = new THREE.MeshStandardNodeMaterial(), q: N = positionLocal, fine: N = micro(q, 40), broad: N = micro(q, 5), grain: N = micro(q, 15);
   m.colorNode = mix(vec3(0.085, 0.075, 0.062), vec3(0.235, 0.215, 0.180), broad.g.mul(0.6).add(grain.g.mul(0.4))).mul(fine.r.mul(0.35).add(0.78));
   m.normalNode = reliefNormal(broad.g.mul(0.030).add(grain.g.mul(0.012)).add(fine.r.mul(0.0022))); m.roughness = 0.88;
-  return new THREE.Mesh(g, m);
+  return new THREE.Mesh(chip(), m);
 }
 
 /** What tells of her fight: the chip on her leg, and the soil that she has scraped up round herself. */
 function placeOf(ground: (x: number, z: number) => number, foot: Vec3): THREE.Group {
-  const group = new THREE.Group(), chip = chipOf(), r = rng(41), clod = carried('soil'), COUNT = 34, crumbs = new THREE.InstancedMesh(simplified(clod.geometry, 160), clod.material, COUNT), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-  chip.position.set(foot.x + 0.13, foot.y + 0.060, foot.z + 0.13); chip.rotation.set(0.10, 0.75, -0.26);
+  const group = new THREE.Group(), stone = chipOf(), r = rng(41), clod = carried('soil'), COUNT = 34, crumbs = new THREE.InstancedMesh(simplified(clod.geometry, 160), clod.material, COUNT), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  stone.position.set(foot.x + 0.13, foot.y + 0.060, foot.z + 0.13); stone.rotation.set(0.10, 0.75, -0.26);
   for (let i = 0; i < COUNT; i++) {
     // A low bank on three sides, open towards where she looks.
     const a = 0.2 + r() * 3.9, d = 0.62 + r() * 0.42, x = LOST.x + d * Math.cos(a), z = LOST.z + d * Math.sin(a), s = 0.35 + r() * r() * 1.0;
     crumbs.setMatrixAt(i, m.compose(new THREE.Vector3(x, ground(x, z) + 0.02 * s, z), q.setFromEuler(e.set(r() * 6, r() * 6, r() * 6)), new THREE.Vector3(s, s, s)));
   }
   crumbs.computeBoundingSphere();
-  for (const o of [chip, crumbs]) { o.castShadow = o.receiveShadow = true; group.add(o); }
+  for (const o of [stone, crumbs]) { o.castShadow = o.receiveShadow = true; group.add(o); }
   return group;
 }
 

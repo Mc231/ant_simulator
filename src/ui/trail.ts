@@ -43,7 +43,7 @@ export function trailTo(top: number, end: number): Laid {
 
 /** Dots of the way of loading. */
 export const STEPS = 24;
-/** How many of them are reached. Files that are asked for later make the whole larger, so it is never fewer than before. */
+/** How many of them are reached. Never fewer than before. */
 export const reached = (share: number, before: number): number => Math.max(before, Math.min(STEPS, Math.floor(STEPS * share)));
 /** The way of loading, from left to right. */
 export const trailAcross = (): Dot[] => Array.from({ length: STEPS }, (_, i) => ({ x: 4 + i * 16.4 + 0.9 * uneven(i, 1), y: 10 + 3.6 * Math.sin(i * 0.52) + 0.7 * uneven(i, 2), r: (WIDE / 2) * 1.12 * (1 + 0.16 * uneven(i, 3)), strength: 1 }));

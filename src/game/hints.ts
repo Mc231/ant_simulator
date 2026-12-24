@@ -43,17 +43,21 @@ export class Hints {
   }
 }
 
-/** The hint about ticks: shows when one is near for the first time ever, until one dies or for 20 s. */
+/** Seconds for which the hint about ticks can be read. */
+const TICK_HINT = 20;
+/** The hint about ticks: due when one is near for the first time ever, until one dies or it has stood there for 20 s. */
 export class TickHint {
+  /** It is due; what is more urgent may stand in its place. */
   showing = false;
-  private left = 20;
+  private left = TICK_HINT;
   private over: boolean;
   constructor(private readonly done: readonly string[], private readonly save: (done: string[]) => void) { this.over = done.includes('tick'); }
 
-  update(dt: number, near: boolean, killed: boolean): void {
+  /** @param seen it stands there now, and nothing else in its place; otherwise its time stands still */
+  update(dt: number, near: boolean, killed: boolean, seen: boolean): void {
     if (this.over) return;
     if (near) this.showing = true;
-    if (this.showing) this.left -= dt;
+    if (this.showing && seen) this.left -= dt;
     if (this.left > 0 && !killed) return;
     this.over = true;
     this.showing = false;

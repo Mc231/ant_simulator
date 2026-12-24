@@ -5,6 +5,7 @@ import { FixedClock } from '../game/clock';
 import { daylight } from '../game/daylight';
 import { TickHint } from '../game/hints';
 import { SaveBook, type SaveData } from '../game/save';
+import { Nose } from '../game/senses';
 import { Save } from '../game/storage';
 import { Session } from '../game/session';
 import { extras, POSED, troupe } from '../game/title-scene';
@@ -14,6 +15,7 @@ import { feelTarget, Gait, type Frame } from '../sim/gait';
 import { Locomotion, STANCE } from '../sim/locomotion';
 import { headOf } from '../sim/combat';
 import { add, len, lerp, norm, scale, sub, vec, type Vec3 } from '../sim/vec';
+import { showFailure } from '../ui/notices';
 import { Shell } from '../ui/shell';
 import { FLASH } from '../ui/texts';
 import { createAnt } from './ant';
@@ -46,7 +48,8 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
   scene.add(world.group, world.below);
   scene.updateMatrixWorld(true);
   const ground = createClimbWorld(world.terrain, world.solids, HALF + 2, mound, world.stems, world.nest), smell = createSmell(ground.terrain, world.nest, () => run), litter = litterOn(ground);
-  const [stage, ant] = await Promise.all([createStage(params, scene, FOV.first, undefined, smell), createAnt(world.terrain)]);
+  let gone = false, /** What a lost graphics card means so far: at first only that there is nothing to be seen. */ onLost = () => { gone = true; showFailure('graphics'); };
+  const [stage, ant] = await Promise.all([createStage(params, scene, FOV.first, undefined, smell, () => { onLost(); }), createAnt(world.terrain)]);
   scene.add(ant.root);
 
   let storage: Storage | null = null;
@@ -90,7 +93,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
   stage.chamber(chamber.at);
 
   const hinted = () => new TickHint(save.hintsDone, (seen) => { save.hintsDone = [...new Set([...save.hintsDone, ...seen])]; });
-  let hint = hinted(), dark = 0, nose = 0, /** Another colony is there, of which the read-out knows nothing yet. */ stale = true;
+  let hint = hinted(), senses = new Nose(), dark = 0, nose = 0, /** Another colony is there, of which the read-out knows nothing yet. */ stale = true;
   /** Another colony takes the place of the present one. */
   const begin = (from?: SaveData): Session => {
     run = colony(from);
@@ -99,20 +102,17 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     // Twice, so that nobody is drawn on the way from where they were.
     for (let i = 0; i < 2; i++) people.tick();
     sisters.settle();
-    hint = hinted(); nose = 0; stale = true;
+    hint = hinted(); senses = new Nose(); nose = 0; stale = true;
     hearing.begin();
     return run;
   };
   const shell = new Shell({ settings: save, controls, book, reading, run, begin }), { hud } = shell;
   const hearing = createHearing({ run: () => run, tune: direct ? 1 : undefined, shell, view, up: () => walk.up, soil: ground.terrain, scent: () => nose, touched: gait.touched });
   const map = createMinimap(() => run, world.nest, hud.root);
-  const lost = stage.renderer.onDeviceLost.bind(stage.renderer);
-  stage.renderer.onDeviceLost = (info) => { lost(info); shell.graphicsLost(); };
+  // The sound gets one more look, since no picture will bring it to the level of a page.
+  onLost = () => { shell.graphicsLost(); hearing.frame(0); };
+  if (gone) onLost();
 
-  /** A waiting tick is hard to see against the sky, but an ant smells it before it walks under it. */
-  let lurks = false;
-  // A little farther away before the smell is lost again, so that the word does not come and go at the edge.
-  const smellsTick = () => (lurks = !run.inside && !run.dying && run.enemy.all.some((t) => t.state === 'waiting' && Math.hypot(t.position.x - walk.position.x, t.position.z - walk.position.z) < (lurks ? 5.6 : 5)));
   const aim = () => (view.mode === 'first' ? norm(sub(view.target, view.position)) : view.forward);
   const show = () => {
     if (run.events.includes('spray')) spray.fire(add(headOf(walk.position, walk.heading), walk.up, 0.02), aim());
@@ -160,11 +160,11 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
       boss.tick();
       show();
       shell.tick();
-      hint.update(1 / 30, run.enemy.all.some((t) => t.open && len(sub(t.position, walk.position)) <= 6), run.enemy.killed > 0);
+      hint.update(1 / 30, run.enemy.all.some((t) => t.open && len(sub(t.position, walk.position)) <= 6), run.enemy.killed > 0, hud.warnsOfTicks);
       nose += ((i.smell ? 1 : 0) - nose) * 0.3;
       hearing.step();
     }
-    if (steps || stale) { stale = false; hud.read(steps * DT, run, { walk, walked, lurks: smellsTick(), ticks: hint.showing, smells: nose > 0.5, mouse: controls.locked }); }
+    if (steps || stale) { stale = false; hud.read(steps * DT, run, { walk, walked, lurks: senses.smellsTick(run), ticks: hint.showing, smells: nose > 0.5, mouse: controls.locked }); }
     if (frames % 6 === 0) {
       world.showFood(run.food.sources);
       world.showStore(run.store.shown);

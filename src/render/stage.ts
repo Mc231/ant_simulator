@@ -8,6 +8,7 @@ import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { lensBlur } from './lens';
 import type { Smell } from './smell';
 import { clearing, type N } from './tsl-util';
+import { Turns } from './turns';
 
 /** Colour of a black body at the given temperature, 1000-6600 K (Tanner Helland's fit). */
 function sunColor(kelvin: number): THREE.Color {
@@ -39,8 +40,8 @@ export interface Stage {
   loop(frame: () => void, most?: () => number): void;
 }
 
-/** Renderer, light and lens, shared by the look test and the game. */
-export async function createStage(params: URLSearchParams, scene: THREE.Scene, fov: number, trails?: THREE.Scene, smell?: Pick<Smell, 'over'>): Promise<Stage> {
+/** Renderer, light and lens, shared by the look test and the game. @param onLost the graphics card has stopped answering, perhaps before this is done; no picture comes any more */
+export async function createStage(params: URLSearchParams, scene: THREE.Scene, fov: number, trails?: THREE.Scene, smell?: Pick<Smell, 'over'>, onLost: () => void = () => { /* nobody asked */ }): Promise<Stage> {
   if (!navigator.gpu || !(await navigator.gpu.requestAdapter())) throw new Error('This game needs WebGPU. Please use a current desktop version of Chrome.');
   const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: 'high-performance' });
   const cap = () => Math.min(devicePixelRatio, 2560 / innerWidth, 1440 / innerHeight) * Number(params.get('scale') ?? 1);
@@ -51,6 +52,16 @@ export async function createStage(params: URLSearchParams, scene: THREE.Scene, f
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = Number(params.get('ev') ?? 1 + 0.75 * Math.max(0, Number(params.get('day') ?? 0.15) - 0.4));
   document.body.append(renderer.domElement);
+  // Without a graphics card no picture comes any more: nothing is worked out for one until the page is opened anew.
+  const fault = renderer.onDeviceLost.bind(renderer);
+  let lost = false, runs = false;
+  renderer.onDeviceLost = (info) => {
+    fault(info);
+    if (lost) return;
+    lost = true;
+    if (runs) void renderer.setAnimationLoop(null);
+    onLost();
+  };
   await renderer.init();
 
   const day = Number(params.get('day') ?? 0.15), env = await new HDRLoader().loadAsync('/assets/hdris/forest_slope.hdr');
@@ -134,32 +145,32 @@ export async function createStage(params: URLSearchParams, scene: THREE.Scene, f
     return () => { for (const o of culled) o.frustumCulled = true; };
   };
   const loop: Stage['loop'] = (frame, most = () => 0) => {
+    if (lost) return;
+    runs = true;
     // True cost per frame: one frame in flight at a time, timed until the graphics card has finished it.
-    const device = (renderer.backend as unknown as { device: GPUDevice }).device, ms: number[] = [], measure = params.has('gpu');
-    let busy = false, n = 0, queued = 0, due = 0;
+    const device = (renderer.backend as unknown as { device: GPUDevice }).device, ms: number[] = [], measure = params.has('gpu'), turns = new Turns(QUEUE), done = () => device.queue.onSubmittedWorkDone();
+    let busy = false, n = 0, due = 0;
     void renderer.setAnimationLoop(() => {
       // Without this limit frames pile up on a screen that is faster than the graphics card, until one has to wait for all of them.
-      if (busy || queued >= QUEUE) return;
+      if (busy || !turns.free) return;
       const t0 = performance.now(), enough = measure ? 0 : most();
       if (enough) {
         // A screen never comes to the millisecond; what comes early is taken off the next wait, so that the mean stays.
         if (t0 < due - 3) return;
         due = Math.max(due + 1000 / enough, t0);
       }
-      queued++;
-      frame();
+      turns.take(frame, done);
       // Deleting the result starts the next measurement.
       if (measure && ms.length >= 200 && !document.documentElement.dataset.gpu) { ms.length = 0; n = 60; }
-      void device.queue.onSubmittedWorkDone().then(() => { queued--; });
       if (!measure || ++n <= 90 || ms.length >= 200) return;
       const cpu = performance.now() - t0;
       busy = true;
-      void device.queue.onSubmittedWorkDone().then(() => {
+      void done().then(() => {
         busy = false;
         if (ms.push(performance.now() - t0) < 200) return;
         ms.sort((a, b) => a - b);
         document.documentElement.dataset.gpu = `median ${ms[100].toFixed(1)} ms, 95% under ${ms[190].toFixed(1)} ms, script ${cpu.toFixed(1)} ms, ${(renderer.info.render.triangles / 1e6).toFixed(1)}M triangles, ${renderer.info.render.drawCalls} draws, ${renderer.domElement.width}x${renderer.domElement.height}`;
-      });
+      }, () => { busy = false; });
     });
   };
   // These two shine only on what `lit` names: on every blade of grass they would cost a third of the frame.

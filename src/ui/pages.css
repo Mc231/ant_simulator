@@ -39,7 +39,7 @@
 .keys h2 { font: 600 var(--text)/2.1875rem var(--font); color: var(--straw); }
 .keys dl { display: grid; grid-template-columns: 5rem auto; justify-content: start; column-gap: var(--s4); }
 /* The other column holds the widest pair of keys. */
-.keys div + div dl { grid-template-columns: 11.75rem auto; }
+.keys div + div dl { grid-template-columns: 12rem auto; }
 .keys dt, .keys dd { line-height: 2.1875rem; }
 .keys dt { color: var(--straw); white-space: nowrap; text-align: right; }
 

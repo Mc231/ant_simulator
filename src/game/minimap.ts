@@ -79,7 +79,7 @@ const HALF_STAR = 10, HALF_MARK = 7, HALF_PLAYER = 11;
 /** The star covers what stands nearer to it than this. */
 const COVERS = 8;
 
-/** Every place has a mark, in the order in which they are drawn: nest or exit over the others, the star over all. */
+/** Every place has a mark, in the order in which they are drawn: nest or exit over the others, the star over these. */
 export function marksOf<P extends Place>(places: readonly P[], project: (at: Vec2) => { x: number; y: number }, radius: number): Mark<P>[] {
   return [...places].sort((a, b) => ORDER.indexOf(b.rank) - ORDER.indexOf(a.rank)).map((place) => {
     const m = project(place.at), { x, y, outside } = toRim(m, place.rank === 'star' ? STAR_RIM : RIM);
@@ -87,24 +87,41 @@ export function marksOf<P extends Place>(places: readonly P[], project: (at: Vec
   });
 }
 
+interface Point { x: number; y: number }
+/** How far the mark of a danger reaches from its middle: the cross of a tick, the legs of Longshadow. */
+export const REACH = { tick: 8.5, boss: 17 };
+/** Where a danger is drawn, whole inside the circle. Longshadow is always on the map, a tick only while it is within its range. @param m its place as `MapView.project` gives it */
+export function dangerAt(kind: keyof typeof REACH, m: Point, radius: number): Point | null {
+  if (kind === 'tick' && Math.hypot(m.x, m.y) > 1) return null;
+  const { x, y } = toRim(m, 1 - REACH[kind] / radius);
+  return { x: x * radius, y: y * radius };
+}
+/** The dangers on the map, where they are drawn. */
+export interface Dangers { ticks: readonly Point[]; boss: Point | null }
+
 /** A name on the map: its middle, and half the size of its ground. */
 export interface Name { text: string; x: number; y: number; halfWidth: number; halfHeight: number; star: boolean }
 type Box = Pick<Name, 'x' | 'y' | 'halfWidth' | 'halfHeight'>;
 const touch = (a: Box, b: Box) => Math.abs(a.x - b.x) < a.halfWidth + b.halfWidth && Math.abs(a.y - b.y) < a.halfHeight + b.halfHeight;
 const square = (x: number, y: number, half: number): Box => ({ x, y, halfWidth: half, halfHeight: half });
+/** From a point to the ground of a name. */
+const gap = (n: Box, p: Point) => Math.hypot(Math.max(0, Math.abs(n.x - p.x) - n.halfWidth), Math.max(0, Math.abs(n.y - p.y) - n.halfHeight));
 
 /**
  * Which names stand on the map and where. The one of the star always does; another only if it touches no name before it, no
- * star, not the player, and not the mark of nest or exit.
+ * star, not the player, and not the mark of nest or exit. Nor does it touch Longshadow or stand nearer to it than to its own
+ * mark, or it would seem to name it. Where there is a choice, no tick lies on a name.
  * @param width of a word, @param high of its letters, @param radius of the map: all in its units
  */
-export function names(marks: readonly Mark[], width: (text: string) => number, high: number, radius: number): Name[] {
+export function names(marks: readonly Mark[], width: (text: string) => number, high: number, radius: number, { ticks, boss }: Dangers = { ticks: [], boss: null }): Name[] {
   const star = marks.find((m) => m.place.rank === 'star'), home = marks.find((m) => m.place.rank === 'home'), placed: Name[] = [];
-  const taken = [square(0, 0, HALF_PLAYER), ...(star ? [square(star.x, star.y, HALF_STAR)] : []), ...(home ? [square(home.x, home.y, HALF_MARK)] : [])];
+  const taken = [square(0, 0, HALF_PLAYER), ...(star ? [square(star.x, star.y, HALF_STAR)] : []), ...(home ? [square(home.x, home.y, HALF_MARK)] : []), ...(boss ? [square(boss.x, boss.y, REACH.boss)] : [])];
   for (const m of [...marks].sort((a, b) => ORDER.indexOf(a.place.rank) - ORDER.indexOf(b.place.rank))) {
     const text = m.place.name, isStar = m === star;
     if (!text || (star && !isStar && Math.hypot(m.x - star.x, m.y - star.y) < COVERS)) continue;
-    const halfWidth = width(text) / 2 + 0.25 * high, halfHeight = 0.62 * high, half = isStar ? HALF_STAR : HALF_MARK;
+    const near = boss ? Math.hypot(m.x - boss.x, m.y - boss.y) : Infinity;
+    if (!isStar && near < REACH.boss + HALF_MARK) continue;
+    const halfWidth = width(text) / 2 + 0.25 * high, halfHeight = 0.62 * high, half = !isStar ? HALF_MARK : near < REACH.boss ? REACH.boss + near : HALF_STAR;
     /** The nearest place in which it is whole inside the circle. */
     const inside = (x: number, y: number): Name => {
       const reach = radius - 2, most = Math.sqrt(Math.max(0, reach ** 2 - halfWidth ** 2)) - halfHeight, ty = Math.max(-most, Math.min(most, y)), room = Math.max(0, Math.sqrt(reach ** 2 - (Math.abs(ty) + halfHeight) ** 2) - halfWidth);
@@ -113,8 +130,9 @@ export function names(marks: readonly Mark[], width: (text: string) => number, h
     // From the rim towards the middle; elsewhere on the side away from the player, or else on the other.
     const off = half + halfHeight + 1, side = half + halfWidth + 1, away = m.y > 0 ? 1 : -1, c = Math.cos(m.turn), s = Math.sin(m.turn), pull = Math.min(side / Math.max(Math.abs(c), 1e-6), off / Math.max(Math.abs(s), 1e-6));
     const tries = [...(m.outside ? [inside(m.x - c * pull, m.y - s * pull)] : []), inside(m.x, m.y + away * off), inside(m.x, m.y - away * off), ...(isStar ? [inside(m.x + side, m.y), inside(m.x - side, m.y)] : [])];
-    const own = square(m.x, m.y, half - 1), free = tries.find((n) => !touch(n, own) && ![...taken, ...placed].some((o) => touch(n, o)));
-    if (free) placed.push(free); else if (isStar) placed.push(tries[0]);
+    const own = square(m.x, m.y, half - 1), fits = tries.filter((n) => !touch(n, own) && ![...taken, ...placed].some((o) => touch(n, o)) && (isStar || !boss || gap(n, boss) > gap(n, m)));
+    const free = fits.find((n) => !ticks.some((t) => touch(n, square(t.x, t.y, REACH.tick)))) ?? fits[0];
+    if (fits.length) placed.push(free); else if (isStar) placed.push(tries[0]);
   }
   return placed;
 }

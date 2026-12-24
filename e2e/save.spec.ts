@@ -106,3 +106,31 @@ test('graphics that are lost while it gets dark leave the save, and no page list
   await game.open(); await doomed(game); await game.dies(); await game.ask((a) => { a.stage.renderer.onDeviceLost({ api: 'WebGPU', message: 'test', reason: null }); }); await expect(game.id('failed-graphics')).toBeVisible(); await game.focused('failed-reload');
   await game.page.waitForTimeout(3500); await expect(game.id('page-ended')).toHaveCount(0); await kept(game, 'lost graphics'); await game.press('Enter'); await expect(game.id('failed-graphics')).toHaveCount(0); await game.focused('start-continue');
 });
+
+/** What another window of the browser does: it plays on with the saved colony, and saves. */
+const elsewhere = (game: Game, playS: number) => game.page.evaluate((s) => { const all = JSON.parse(localStorage.getItem('ant.save')!); all.data.playS = s; localStorage.setItem('ant.save', JSON.stringify(all)); }, playS);
+const OTHER = 'Another window has saved a colony since. This one is no longer saved';
+
+test('Continue goes on with what another window has saved meanwhile (R4-2)', async ({ game }) => {
+  await game.mouse(); await game.keep({ nestmates: 12, playS: 100 }); await game.open(); await elsewhere(game, 5000); await game.press('Enter'); await game.playing(); expect(await game.ask((a) => a.run.seconds)).toBeGreaterThanOrEqual(5000);
+  await game.run(5); await game.press('Escape'); await game.focused('start-continue'); await expect(game.id('start-note')).not.toHaveText(OTHER); expect((await game.colony()).playS).toBeGreaterThan(5000);
+});
+
+test('the save of another window is neither replaced nor deleted without a word (R4-2)', async ({ game }) => {
+  await game.mouse(); await game.learned('saved'); await game.keep({ nestmates: 12, playS: 100 }); await game.open(); await game.press('Enter'); await game.playing(); await game.run(5); await elsewhere(game, 5000);
+  const same = async () => { expect((await game.colony()).playS).toBe(5000); };
+  // In play, on the pause, and when the page is hidden. The words of the note are read out with the choice that has the focus.
+  await game.hide(true); await game.hide(false); await expect(game.id('message')).toHaveText(OTHER); await same(); await game.press('Escape'); await game.focused('start-continue'); await expect(game.id('start-note')).toHaveText(OTHER); await expect(game.id('start-continue')).toHaveAccessibleDescription(OTHER); await same();
+  // A new colony asks, and Cancel leaves everything.
+  await game.press('ArrowDown', 'Enter'); await game.focused('replace-no'); await expect(game.id('page-replace')).toContainText('This replaces your colony of 13 ants and the one that another window has saved'); await game.press('Enter'); await game.focused('start-new'); await same();
+  // The colony dies out here: the other one stays, and is offered.
+  await game.press('ArrowUp', 'Enter'); await game.playing(); await game.dies(); await ended(game); await same(); await game.press('Enter'); await game.focused('start-continue'); await expect(game.id('start-note')).toHaveText('Another window has saved a colony since. It was kept'); await same();
+  await game.reload(); await game.focused('start-continue'); await same();
+});
+
+test('Replace replaces the save of another window too, once it was asked about (R4-2)', async ({ game }) => {
+  await game.mouse(); await game.keep({ nestmates: 12, playS: 100 }); await game.open(); await game.press('ArrowDown', 'Enter'); await game.focused('replace-no'); await elsewhere(game, 5000);
+  // It saved while the question stood there: that is another question.
+  await game.press('ArrowUp', 'Enter'); await expect(game.id('page-replace')).toContainText('another window has saved'); await game.focused('replace-no'); expect((await game.colony()).playS).toBe(5000);
+  await game.press('ArrowUp', 'Enter'); await game.playing(); await game.run(5); await game.press('Escape'); await game.focused('start-continue'); expect((await game.colony()).playS).toBeLessThan(100);
+});

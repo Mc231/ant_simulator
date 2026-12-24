@@ -113,18 +113,25 @@ export type Reading = { kind: 'none' } | { kind: 'colony'; data: SaveData }
   | { kind: 'broken'; kept: boolean };
 type Shelf = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-/** The one saved colony. */
+/** The one saved colony. Another window of the browser may write to the same shelf: what it has put there is neither replaced nor deleted before the player knows of it. */
 export class SaveBook {
   /** What is there must not be replaced: it could not be read, and no copy could be made. */
   private guarded = false;
+  /** The text that was last read or written here, or that the player agreed to lose; null if there was none. */
+  private known: string | null = null;
 
   /** @param shelf null if there is no storage */
   constructor(private readonly shelf: Shelf | null) {}
 
+  /** What lies there now; undefined if the browser does not tell. */
+  private get there(): string | null | undefined { try { return this.shelf?.getItem(SAVE_KEY) ?? null; } catch { return undefined; } }
+
+  /** Another window has put a save there since the last look. An empty place is no change that matters: nothing can be lost there. */
+  get changed(): boolean { const { there } = this; return typeof there === 'string' && there !== this.known; }
+
   read(): Reading {
-    let text: string | null;
-    this.guarded = false;
-    try { text = this.shelf?.getItem(SAVE_KEY) ?? null; } catch { return { kind: 'none' }; }
+    const text = this.there ?? null;
+    this.guarded = false; this.known = text;
     if (text === null) return { kind: 'none' };
     try {
       const v: unknown = JSON.parse(text), data = isObject(v) && v.version === VERSION ? repair(v.data) : null;
@@ -145,23 +152,33 @@ export class SaveBook {
     } catch { return false; }
   }
 
-  /** The player agreed to lose the save that can neither be read nor copied. */
-  giveUp(): void { this.guarded = false; }
+  /** The player agreed to lose what lies there now, whoever has put it there and whether it can be read or not. */
+  giveUp(): void { this.guarded = false; this.known = this.there ?? null; }
 
-  /** @returns whether it is written; otherwise the old save is as it was */
+  /** @returns whether it is written; otherwise the old save is as it was, and `changed` tells whether it is that of another window */
   write(data: SaveData): boolean {
-    if (!this.shelf || this.guarded) return false;
-    try { this.shelf.setItem(SAVE_KEY, JSON.stringify({ version: VERSION, data })); } catch { return false; }
+    // Where nobody can look, somebody else's save may lie.
+    if (!this.shelf || this.guarded || this.there === undefined || this.changed) return false;
+    const text = JSON.stringify({ version: VERSION, data });
+    try { this.shelf.setItem(SAVE_KEY, text); } catch { return false; }
+    // Some browsers say nothing when they do not keep it.
+    if (this.there !== text) return false;
+    this.known = text;
     // Only a copy for reading; the next save makes up for one that fails.
     const { playS, longestGapS, counters: { births, deaths } } = data, figures = data.end ?? { playS, longestGapS, sideDone: new Quests(data).sideDone, births, deaths };
     try { this.shelf.setItem(CHAPTER_KEY, JSON.stringify({ version: VERSION, data: { chapterDone: !!data.end, ...figures } })); } catch { /* see above */ }
     return true;
   }
 
-  /** The colony has died out. @returns whether it is gone; false when it can still be read afterwards */
+  /** The colony has died out. @returns whether it is gone; false when it may still be there, and `changed` tells whether what is there is the save of another window */
   clear(): boolean {
+    if (this.changed) return false;
+    // Without a look nothing is deleted. Whoever never found a save has none to lose.
+    if (this.there === undefined) return this.known === null;
     try { this.shelf?.removeItem(SAVE_KEY); } catch { /* it may still be there */ }
-    try { return (this.shelf?.getItem(SAVE_KEY) ?? null) === null; } catch { return true; }
+    if (this.there !== null) return false;
+    this.known = null;
+    return true;
   }
 }
 
@@ -189,7 +206,8 @@ export class Autosave {
   /** Saves at once, where that is allowed: when the page is hidden, or play is left. */
   now(): boolean | null {
     const { run } = this;
-    if (!run.savable || (run.ticks === this.last && !this.due)) return null;
+    // The page at the end of the chapter is answered without a tick.
+    if (!run.savable || (run.ticks === this.last && !this.due && this.turns === this.known)) return null;
     this.last = run.ticks; this.known = this.turns; this.due = false;
     return this.book.write(snapshot(run));
   }

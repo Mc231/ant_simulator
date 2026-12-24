@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Nest } from '../sim/nest';
 import { vec } from '../sim/vec';
-import { level, MapView, marksOf, names, RIM, toRim, wayFor, type Place, type Rank } from './minimap';
+import { dangerAt, level, MapView, marksOf, names, REACH, RIM, toRim, wayFor, type Dangers, type Place, type Rank } from './minimap';
 
 const UP = vec(0, 1, 0), O = { x: 0, z: 0 };
 const facing = (x: number, z: number, up = UP) => { const m = new MapView(); m.update(0, vec(x, 0, z), up); return m; };
@@ -35,7 +35,7 @@ describe('way', () => {
 describe('names and marks (U3)', () => {
   const R = 122, wide = (t: string) => t.length * 8, spot = (rank: Rank, name: string, x: number, z: number): Place => ({ rank, name, at: { x, z } });
   /** Places are given in shares of the radius. */
-  const map = (places: Place[], high = 17) => { const marks = marksOf(places, ({ x, z }) => ({ x, y: z }), R), all = names(marks, wide, high, R); return { marks, all, texts: all.map((n) => n.text) }; };
+  const map = (places: Place[], high = 17, dangers?: Dangers) => { const marks = marksOf(places, ({ x, z }) => ({ x, y: z }), R), all = names(marks, wide, high, R, dangers); return { marks, all, texts: all.map((n) => n.text) }; };
   const apart = (all: ReturnType<typeof names>) => { for (const a of all) for (const b of all) if (a !== b) expect(Math.abs(a.x - b.x) >= a.halfWidth + b.halfWidth || Math.abs(a.y - b.y) >= a.halfHeight + b.halfHeight, `${a.text} on ${b.text}`).toBe(true); };
   const rooms = [spot('home', 'Exit ▲', -0.05, -0.3), spot('queen', 'Queen ▼', -0.6, -0.3), spot('nursery', 'Nursery ▼', -0.5, 0.2), spot('store', 'Store ▼', 0, -0.7), spot('other', 'New room ▼', 0.35, 0.35), spot('other', 'Guards', 0.02, -0.03)];
 
@@ -56,5 +56,30 @@ describe('names and marks (U3)', () => {
   it('writes the name of the star even where there is no room for it, and nothing without a name', () => { const { texts } = map([spot('star', 'A very long name', 0, 0), spot('home', '', 0.5, 0)], 90); expect(texts).toEqual(['A very long name']); expect(map([]).marks).toEqual([]); });
   it('never lets two names touch, however the map is turned', () => {
     for (let i = 0; i < 360; i += 3) { const a = (i * Math.PI) / 180, turn = (p: Place): Place => ({ ...p, at: { x: p.at.x * Math.cos(a) - p.at.z * Math.sin(a), z: p.at.x * Math.sin(a) + p.at.z * Math.cos(a) } }); for (const more of [[], [spot('star', 'Dig here', 0.35, 0.35)], [spot('star', 'Berry', 3, 1)]]) { const { all, texts, marks } = map([...rooms, ...more].map(turn)); apart(all); expect(marks).toHaveLength(6 + more.length); if (more.length) expect(texts[0]).toBe(more[0].name); } }
+  });
+
+  /** Distance from the ground of a name to a point. */
+  const gap = (n: { x: number; y: number; halfWidth: number; halfHeight: number }, p: { x: number; y: number }) => Math.hypot(Math.max(0, Math.abs(n.x - p.x) - n.halfWidth), Math.max(0, Math.abs(n.y - p.y) - n.halfHeight));
+
+  it('draws every danger whole inside the circle; a tick beyond the rim is not on the map, Longshadow always is', () => {
+    for (let i = 0; i < 360; i += 15) for (const d of [0, 0.5, 0.95, 0.999]) { const m = { x: d * Math.cos(i), y: d * Math.sin(i) }; for (const kind of ['tick', 'boss'] as const) { const p = dangerAt(kind, m, R)!; expect(Math.hypot(p.x, p.y) + REACH[kind]).toBeLessThanOrEqual(R + 1e-9); if (d <= 0.5) close(p, m.x * R, m.y * R); } }
+    expect(dangerAt('tick', { x: 1.01, y: 0 }, R)).toBeNull(); close(dangerAt('boss', { x: 0, y: -7 }, R)!, 0, REACH.boss - R);
+  });
+  it('gives no name that could be read as that of Longshadow', () => {
+    // As in the first picture of the read-out: the seeds lie just behind it, and their name stood beside it.
+    const seeds = spot('other', 'Seeds', -0.95, -0.72), behind = dangerAt('boss', { x: -0.88, y: -0.8 }, R)!; expect(map([seeds]).texts).toEqual(['Seeds']); expect(map([seeds], 17, { ticks: [], boss: behind }).texts).toEqual([]);
+    let named = 0;
+    for (let i = 0; i < 360; i += 5) for (const d of [0.2, 0.5, 0.8, 3]) {
+      const a = (i * Math.PI) / 180, boss = dangerAt('boss', { x: d * Math.cos(a), y: d * Math.sin(a) }, R)!, { marks, all } = map([...rooms, spot('other', 'Berry', 0.7, -0.4), spot('other', 'Seeds', -2, 1)], 17, { ticks: [], boss });
+      for (const n of all) { named++; const own = marks.find((m) => m.place.name === n.text)!; expect(gap(n, boss)).toBeGreaterThan(gap(n, own)); expect(Math.abs(n.x - boss.x) >= n.halfWidth + REACH.boss || Math.abs(n.y - boss.y) >= n.halfHeight + REACH.boss).toBe(true); }
+    }
+    expect(named).toBeGreaterThan(500);
+  });
+  it('the star on its back has its name beside the legs', () => {
+    for (const [x, z] of [[0.4, 0.3], [-0.5, 0.2], [3, 1], [0, -4]]) { const boss = dangerAt('boss', { x, y: z }, R)!, { all } = map([spot('star', 'Hollow', x, z)], 17, { ticks: [], boss }); expect(all).toHaveLength(1); expect(Math.abs(all[0].x - boss.x) >= all[0].halfWidth + REACH.boss || Math.abs(all[0].y - boss.y) >= all[0].halfHeight + REACH.boss, `${x} ${z}`).toBe(true); }
+  });
+  it('a name goes to its other side when a tick lies there, and stays if there is no better place', () => {
+    const berry = [spot('other', 'Berry', 0.5, 0.4)], [free] = map(berry).all, tick = { x: free.x, y: free.y }, [moved] = map(berry, 17, { ticks: [tick], boss: null }).all; expect(moved.y).not.toBeCloseTo(free.y); expect(gap(moved, tick)).toBeGreaterThan(0);
+    expect(map(berry, 17, { ticks: [tick, { x: moved.x, y: moved.y }], boss: null }).all).toEqual([free]);
   });
 });

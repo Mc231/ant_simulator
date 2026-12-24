@@ -3,6 +3,9 @@ export interface Intent { right: number; ahead: number; sprint: boolean; bite: b
 /** Whether letters go into a text there. */
 const writes = (at: EventTarget | null) => at instanceof HTMLElement && (at.isContentEditable || at.matches('textarea, select, input:not([type=range], [type=checkbox], [type=radio], [type=button])'));
 
+/** Milliseconds after which a lost focus counts: it comes back at once when the browser only passes it round, as while it hands over the mouse. */
+const AWAY = 150;
+
 /** Keyboard and mouse. The mouse steers the camera once the picture has been clicked. */
 export class Controls {
   private readonly keys = new Set<string>();
@@ -22,7 +25,7 @@ export class Controls {
   private bit = false;
   private button = false;
   private on = false;
-  /** Esc was pressed in play, or the browser took the mouse back, which is all it tells of an Esc while it held it. */
+  /** Esc was pressed in play, another window has the focus, or the browser took the mouse back, which is all it tells of an Esc while it held it. */
   onLeave: () => void = () => { /* nobody asked yet */ };
   /** The key for the sound was pressed, in play or on a page. */
   onMute: () => void = () => { /* nobody asked yet */ };
@@ -47,7 +50,11 @@ export class Controls {
       this.keys.add(e.code);
     });
     addEventListener('keyup', (e) => { this.keys.delete(e.code); });
-    addEventListener('blur', () => { this.clear(); });
+    addEventListener('blur', () => {
+      this.clear();
+      // Without the lock of the mouse nothing else tells that nobody is steering any more.
+      setTimeout(() => { if (this.on && !document.hasFocus()) this.onLeave(); }, AWAY);
+    });
     document.addEventListener('pointerlockchange', () => {
       if (!this.on && this.locked) document.exitPointerLock();
       else if (this.on && !this.locked) this.onLeave();

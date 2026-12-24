@@ -1,6 +1,7 @@
 import { LINES, NAMES, type LineId } from '../game/lines';
 import type { Session } from '../game/session';
 import { h } from './dom';
+import type { Live } from './live';
 import { cap } from './parts';
 import { TALK } from './texts';
 
@@ -15,8 +16,8 @@ export class TalkHud {
   private shown: LineId | null = null;
   private called: LineId | null = null;
 
-  /** @param live region for screen readers */
-  constructor(parent: HTMLElement, private readonly live: HTMLElement) { parent.append(this.call, this.box); }
+  /** @param live gathers what is read out */
+  constructor(parent: HTMLElement, private readonly live: Live) { parent.append(this.call, this.box); }
 
   /** Nothing is called out while somebody talks. */
   set quiet(on: boolean) { this.call.classList.toggle('hidden', on || !this.called); }
@@ -33,6 +34,6 @@ export class TalkHud {
       this.called = heard;
       if (heard) this.call.replaceChildren(h('b', {}, NAMES[LINES[heard].who]), ` ${LINES[heard].text}`);
     }
-    if (said) this.live.textContent = `${NAMES[LINES[said].who]}: ${LINES[said].text}`;
+    if (said) this.live.say(`${NAMES[LINES[said].who]}: ${LINES[said].text}`);
   }
 }

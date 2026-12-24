@@ -131,7 +131,17 @@ test.describe('faults', () => {
   });
   test('lost graphics on a page: only the fault has keys, and the colony is there after Reload', async ({ game }) => {
     await game.open(); await game.press('Enter'); await game.playing(); await game.run(5); await game.press('Escape'); await game.focused('start-continue'); await game.ask((a) => { a.stage.renderer.onDeviceLost({ api: 'WebGPU', message: 'test', reason: null }); });
-    await expect(game.id('failed-graphics')).toContainText('Your colony goes on from its last save.'); await outlined(game, 'fault'); await game.press('Tab', 'ArrowDown', 'Escape'); await expect(game.id('page-start')).toBeHidden(); expect(await game.ask((a) => a.shell.state)).toBe('paused'); await game.id('failed-reload').click(); await game.focused('start-continue');
+    await expect(game.id('failed-graphics')).toContainText('Your colony goes on from its last save.'); await outlined(game, 'fault'); await game.press('Tab', 'ArrowDown', 'Escape'); await expect(game.id('page-start')).toBeHidden(); expect(await game.ask((a) => a.shell.state)).toBe('lost');
+    // No picture is worked out any more, and nothing behind the fault can be reached or read out.
+    const pictures = () => game.page.evaluate(() => document.documentElement.dataset.frames), at = await pictures(); await game.page.waitForTimeout(500); expect(await pictures()).toBe(at);
+    expect(await game.page.evaluate(() => [...document.body.children].filter((e) => !e.matches('[role=alert]')).every((e) => (e as HTMLElement).inert))).toBe(true); await expect(game.page.getByRole('status')).toHaveCount(0); await game.id('failed-reload').click(); await game.focused('start-continue');
+  });
+  for (const [when, late] of [['before the light has come', '**/*.hdr'], ['before the first pictures', '**/spider.glb']] as const) test(`graphics lost ${when}: the fault, and no menu behind it (R4-3, R4-12)`, async ({ game, page }) => {
+    // The card is lost when the test says so, as the browser tells it.
+    await page.addInitScript(() => { const ask = GPUAdapter.prototype.requestDevice; GPUAdapter.prototype.requestDevice = async function (...x) { const d = await ask.apply(this, x), lost = new Promise((f) => { (window as unknown as { lose(): void }).lose = () => { f({ reason: 'unknown', message: 'test' }); }; }); Object.defineProperty(d, 'lost', { value: lost }); return d; }; });
+    let go = () => { /* not asked for yet */ }; const free = new Promise<void>((f) => { go = f; }); await page.route(late, async (r) => { await free; await r.continue(); });
+    const asked = page.waitForRequest(late); await page.goto('/?scale=0.4&taps=4'); await asked; await page.waitForFunction(() => 'lose' in window); await page.waitForTimeout(500); await page.evaluate(() => { (window as unknown as { lose(): void }).lose(); });
+    await expect(game.id('failed-graphics')).toBeVisible(); await expect(game.id('loading')).toHaveCount(0); go(); await page.waitForTimeout(4000); await expect(game.id('page-start')).toHaveCount(0); await expect(page.getByRole('alert')).toHaveCount(1); await game.focused('failed-reload');
   });
   test('without the font the pages stand all the same', async ({ game, page }) => {
     await page.route('**/*.woff2', (r) => r.abort()); await page.goto('/?scale=0.4&taps=4'); await expect(game.id('loading')).toBeVisible(); await game.focused('start-new'); expect(await page.evaluate(() => [...document.fonts].map((f) => f.status))).not.toContain('loaded');
@@ -169,18 +179,30 @@ test.describe('read-out in play', () => {
     await game.open(); await game.press('Enter'); await game.playing(); const hint = game.id('hint'); await expect(hint).toHaveText('Click to look with the mouse');
     // In a pause its time stands still; coming back asks anew.
     await game.press('Escape'); await game.playing(false); await page.waitForTimeout(500); await game.press('Enter'); await game.playing(); await expect(hint).toHaveText('Click to look with the mouse');
-    await expect(hint).toHaveText('W and S walk, A and D turn', { timeout: 15_000 }); await page.keyboard.down('KeyW'); await expect(hint).toHaveText('Esc: menu and keys'); await page.keyboard.up('KeyW'); expect(JSON.parse((await game.kept('ant.hints'))!).data).toContain('move');
-    await game.ask((a) => { a.go(0, -12); a.run.mandibles.carrying = 'fruit'; }); await expect(hint).toHaveText('Hold Space on the way home. Your sisters follow the trail'); await game.ask((a) => { a.run.mandibles.carrying = null; }); await expect(hint).toHaveText('Esc: menu and keys');
-    await game.ask((a) => { a.run.mandibles.carrying = 'fruit'; }); await expect(hint).toContainText('Space'); await page.keyboard.down('Space'); await page.keyboard.down('KeyW'); await expect(hint).toHaveText('Esc: menu and keys', { timeout: 15_000 }); await page.keyboard.up('KeyW'); await page.keyboard.up('Space'); await expect(hint).toHaveText('', { timeout: 15_000 });
+    await expect(hint).toHaveText('W and S walk, A and D turn', { timeout: 15_000 }); await page.keyboard.down('KeyW'); await expect(hint).toHaveText('Esc menu and keys'); await page.keyboard.up('KeyW'); expect(JSON.parse((await game.kept('ant.hints'))!).data).toContain('move');
+    await game.ask((a) => { a.go(0, -12); a.run.mandibles.carrying = 'fruit'; }); await expect(hint).toHaveText('Hold Space on the way home. Your sisters follow the trail'); await game.ask((a) => { a.run.mandibles.carrying = null; }); await expect(hint).toHaveText('Esc menu and keys');
+    await game.ask((a) => { a.run.mandibles.carrying = 'fruit'; }); await expect(hint).toContainText('Space'); await page.keyboard.down('Space'); await page.keyboard.down('KeyW'); await expect(hint).toHaveText('Esc menu and keys', { timeout: 15_000 }); await page.keyboard.up('KeyW'); await page.keyboard.up('Space'); await expect(hint).toHaveText('', { timeout: 15_000 });
     expect(JSON.parse((await game.kept('ant.hints'))!).data).toEqual(expect.arrayContaining(['move', 'scent']));
     // Whoever comes back has learned them, and hears once in each visit where the menu is.
-    await page.reload(); await game.focused('start-continue'); await game.press('Enter'); await game.playing(); await expect(hint).toHaveText('Click to look with the mouse'); await expect(hint).toHaveText('Esc: menu and keys', { timeout: 15_000 });
+    await page.reload(); await game.focused('start-continue'); await game.press('Enter'); await game.playing(); await expect(hint).toHaveText('Click to look with the mouse'); await expect(hint).toHaveText('Esc menu and keys', { timeout: 15_000 });
   });
 
   test('hints with a blocked storage last for the visit (U12)', async ({ game, page }) => {
     await page.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get: () => { throw new DOMException('blocked', 'SecurityError'); } }); }); await game.mouse();
-    await game.open(); await game.press('Enter'); await game.playing(); await expect(game.id('hint')).toHaveText('W and S walk, A and D turn'); await page.keyboard.down('KeyW'); await expect(game.id('hint')).toHaveText('Esc: menu and keys'); await page.keyboard.up('KeyW');
-    await game.press('Escape'); await game.focused('start-continue'); await page.waitForTimeout(300); await game.press('ArrowDown', 'Enter', 'ArrowUp', 'Enter'); await game.playing(); await expect(game.id('hint')).toHaveText('Esc: menu and keys');
+    await game.open(); await game.press('Enter'); await game.playing(); await expect(game.id('hint')).toHaveText('W and S walk, A and D turn'); await page.keyboard.down('KeyW'); await expect(game.id('hint')).toHaveText('Esc menu and keys'); await page.keyboard.up('KeyW');
+    await game.press('Escape'); await game.focused('start-continue'); await page.waitForTimeout(300); await game.press('ArrowDown', 'Enter', 'ArrowUp', 'Enter'); await game.playing(); await expect(game.id('hint')).toHaveText('Esc menu and keys');
+  });
+
+  test('a window that loses the focus goes to the pause, also without the mouse (R4-5)', async ({ game, page }) => {
+    await game.refuses(); await game.open(); await game.press('Enter'); await game.playing(); const blur = (focus: boolean) => page.evaluate((f) => { document.hasFocus = () => f; window.dispatchEvent(new Event('blur')); }, focus);
+    // The browser only passes the focus round.
+    await blur(true); await page.waitForTimeout(400); await game.playing(); await blur(false); await game.playing(false); await game.focused('start-continue'); await expect(game.id('page-start')).toContainText('Paused'); expect(await game.kept('ant.save')).not.toBeNull();
+  });
+
+  test('plates fade in, danger beats by its sign only, and nothing moves with reduced motion (R4-10)', async ({ game, page }) => {
+    await start(game); await game.ask((a) => { const t = a.run.enemy.all[0]; a.go(t.position.x + 4, t.position.z); }); await expect(game.id('warning')).toHaveText('You smell a tick in the grass above you');
+    const moves = () => page.evaluate(() => { const of = (s: string) => getComputedStyle(document.querySelector(s)!).animationName; return [of('.hud .warning'), of('.hud .warning .icon'), of('.hud .quest')]; });
+    expect(await moves()).toEqual(['none', 'beat', 'appear']); await page.evaluate(() => { document.documentElement.setAttribute('data-still', ''); }); expect(await moves()).toEqual(['none', 'none', 'none']);
   });
 
   test('live regions: each word once, numbers never, the sound apart (U6)', async ({ game, page }) => {

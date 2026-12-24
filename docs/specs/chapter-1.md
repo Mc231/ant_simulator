@@ -271,7 +271,7 @@ Added 2026-12-24 ([decision 11](../decisions.md)). Replaces "`Q` drops the piece
 
 ## 8. End of the chapter
 
-After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, ants, births, deaths, food brought in, ticks killed, side quests, "Chapter 2 is not made yet"; **Keep playing** (focused) and **Start screen**. Afterwards the game goes on without limits. The page comes once per colony.
+After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, ants, births, deaths, food brought in, ticks killed, side quests, "Chapter 2 is still to come"; **Keep playing** (focused) and **Save and go to the menu**. Afterwards the game goes on without limits. The page comes once per colony.
 
 **As built:** page `chapter` in `ui/menu.ts`, opened by `Shell` after the tick in which `run.chapterEnds` is true, also after loading when it was never answered. Only its own two buttons and `Esc` count as seen. Playing time, births, deaths and side quests are the frozen ones of `end`; ants, food and ticks are those of the moment. Its design: [screens.md](screens.md) §4.8.
 
@@ -283,7 +283,8 @@ After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, a
   **Where pages lead:** Settings and the question return to the page they were opened from. **Keep playing** and `Esc` on the chapter page return to play. `Esc` in play opens the start screen over the standing game, which stays in memory; there **Continue** (or `Esc`) goes on with exactly that game, also in the middle of a fight, and loads nothing.
   Only after opening the page anew does Continue load the save. On the first start screen `Esc` does nothing. Closing the page during a fight loses what happened since the last successful save, normally the one at the start of the fight; the start screen says so then: "In a fight the colony is not saved".
   In play the automatic camera needs no mouse, so a refused mouse lock changes nothing: "Click to look with the mouse" (`hint`, 10 s).
-- **Start screen** from the chapter page or from `Esc` in play saves first, where saving is allowed.
+- In play, a window that loses the focus goes to the pause, as when the mouse is lost: nobody is steering any more.
+- **Save and go to the menu** on the chapter page, and `Esc` in play, save first, where saving is allowed.
 - First-run hint after New colony: "Your queen wants to speak to you. Follow the star" until the first talk; other words at the entrance and in the nest. First steps at the lower edge (`hint`) and what is shown when: [screens.md](screens.md) §5.
 
 | Case | Text | Test id |
@@ -329,6 +330,7 @@ After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, a
 - **Loading:** the player starts in G; with what it carried (`load`); a third of the nestmates (rounded down) searching at radius 8, the rest idle, **all at full health**; the first of them, one for each entry of `carried`, are `returning` with that piece from its place instead (from where they begin, if nobody can stand there); Nettle by `s1Step`: `searching` at her place by the stone, with her tick unless `s1TickDead`; `freed` beside Old Bark, and the step becomes `home` in the first tick (she found the way while you slept); S1 `ready`: beside Old Bark; S1 `done`: beside the player at 60; ticks placed anew; carcasses and scent are gone; loose food lies where it lay (§3.1); soil that was not dumped is in the wall again; the hit timers and the alarm wait are 0; an open dialogue starts again.
   The random numbers continue from `seed` + `playS` in ticks. From there the game is deterministic.
 - **A rejected save** is first copied to `ant.save.broken`, or to `ant.save.broken2` if the first exists (the second may be overwritten). Only when the copy was written may `ant.save` be replaced. If no copy can be written, the start screen says so and New colony asks "The old save cannot be kept. Start anyway?". Text otherwise: "The saved colony could not be read. A copy was kept".
+- A save that another window of the browser has written since is neither replaced nor deleted before the player was asked; Continue on the main menu goes on with it ([screens.md](screens.md) §4.9).
 - A write that fails leaves the old save as it is and shows "Saving does not work in this browser" once per visit; the game goes on.
 - A colony that has died out: 3 s later a page says so. Only its button **Start again**, chosen by a fresh `Enter`, `Space` or click, deletes the save. Losing the mouse, `Esc`, another window or tab, closing and reloading delete nothing ([screens.md](screens.md) §4.9). If the browser does not delete it, the start screen says so.
 - `ant.runs`, `ant.settings`, `ant.hints` and `ant.firstRun` stay as they are.

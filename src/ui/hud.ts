@@ -2,6 +2,7 @@ import { NAMES } from '../game/lines';
 import { huntOf } from '../game/goals';
 import type { Hints } from '../game/hints';
 import { FULL, promptOf, Readout, type Guide, type Shown, type Snapshot, type Upper } from '../game/readout';
+import { nearestEnemy } from '../game/senses';
 import type { GameEvent, Session } from '../game/session';
 import { TANK } from '../sim/combat';
 import { HEALTH as HERS } from '../sim/companion';
@@ -12,6 +13,7 @@ import { len, sub } from '../sim/vec';
 import { BossHud } from './boss';
 import { h } from './dom';
 import { icon } from './icons';
+import { Live } from './live';
 import { Messages } from './messages';
 import { write } from './parts';
 import { StateHud } from './state';
@@ -60,7 +62,8 @@ export class Hud {
   private readonly edge = h('div', { class: 'edge' });
   private readonly dot = h('div', { class: 'dot' });
   /** For screen readers; it stays there while pages are open. */
-  private readonly live = h('p', { class: 'sr', role: 'status', 'aria-live': 'polite', testid: 'live' });
+  private readonly region = h('p', { class: 'sr', role: 'status', 'aria-live': 'polite', testid: 'live' });
+  private readonly live = new Live();
   /** The word on the sound has its own, or it would cut off what somebody says. */
   private readonly liveSound = h('p', { class: 'sr', role: 'status', 'aria-live': 'polite', testid: 'live-sound' });
   /** Whether there is sound: also over a page, where the rest of the read-out is hidden and its time stands still. */
@@ -86,8 +89,8 @@ export class Hud {
     this.words.append(this.boss.hold);
     above.append(this.words, this.warning, this.guide);
     this.talk = new TalkHud(this.root, this.live);
-    document.body.append(this.root, this.sound, h('div', { class: 'ui', role: 'presentation' }, this.live, this.liveSound));
-    this.live.parentElement!.style.pointerEvents = 'none';
+    document.body.append(this.root, this.sound, h('div', { class: 'ui', role: 'presentation' }, this.region, this.liveSound));
+    this.region.parentElement!.style.pointerEvents = 'none';
   }
 
   private line(name: string): HTMLElement { return h('p', { class: `${name} plate`, testid: name }); }
@@ -108,8 +111,10 @@ export class Hud {
     this.soundOver = setTimeout(() => { this.sound.replaceChildren(); }, SOUND_STAYS);
   }
   /** Another colony begins: what was still to be told of the last one is not. */
-  forget(): void { this.messages.clear(); this.boss.clear(); this.readout.forget(); this.blowLeft = 0; this.warned = ''; this.called = false; this.speak(); }
-  private speak(): void { const { text, turn } = this.messages; if (turn !== this.told) { this.told = turn; write(this.wordsText, text); this.live.textContent = bare(text); } }
+  forget(): void { this.messages.clear(); this.boss.clear(); this.readout.forget(); this.blowLeft = 0; this.warned = ''; this.called = false; this.live.forget(); this.region.textContent = ''; this.speak(); }
+  private speak(): void { const { text, turn } = this.messages; if (turn !== this.told) { this.told = turn; write(this.wordsText, text); this.live.say(bare(text)); } }
+  /** The hint about ticks stands there now, and nothing else in its place. */
+  get warnsOfTicks(): boolean { return this.shows?.upper === 'ticks'; }
 
   /** After every tick of the rules. */
   tick(run: Session): void {
@@ -139,7 +144,7 @@ export class Hud {
     });
     const snapshot: Snapshot = {
       seconds: run.seconds, inside: run.inside, smells, dying: run.dying > 0 || run.ended, health, energy, hungry: HUNGRY, ants: run.ants, sprays: run.combat.sprays, tank: TANK, quest,
-      enemy: run.enemy.attached ? 0 : Math.min(run.boss.awake ? len(sub(run.boss.position, at)) : Infinity, ...run.enemy.all.map((t) => (t.open ? len(sub(t.position, at)) : Infinity))),
+      enemy: nearestEnemy(run),
       nettle: { errand: nettle.errand, hurt: nettle.health < HERS, waits: nettle.waiting, fights: nettle.foe !== null || run.battle === 'on' }, told: this.called,
       alert: this.boss.alert, advice: this.boss.advice, ridden: run.enemy.attached !== null && !run.dying, lurks: senses.lurks, message: this.messages.has, guides: this.guides(run, over !== undefined, senses),
       talks, notice: run.notice !== null, prompt: prompt !== null, walked: senses.walked, carriesFood: loaded !== null && loaded !== 'soil', dots: run.playerDeposits, mouse: senses.mouse,
@@ -186,7 +191,7 @@ export class Hud {
     if (upper === 'signs') this.signs(); else { delete this.guide.dataset.signs; write(this.guide, upper === 'below' ? BELOW(below!) : upper === 'queen' ? (inside ? GUIDE_INSIDE : door ? GUIDE_DOOR : GUIDE) : upper === 'helpers' ? HELPERS : upper === 'way' ? WAY_TO_DIG : ''); }
     // Read out once whenever it changes; the usual word of the fight comes too often for that.
     const spoken = danger || (upper === 'advises' && !this.boss.usual) ? bare(warns) : '';
-    if (spoken !== this.warned) { this.warned = spoken; if (spoken) this.live.textContent = spoken; }
+    if (spoken !== this.warned) { this.warned = spoken; this.live.say(spoken); }
   }
 
   /** The colours of the ways, each with a dot of it. */
@@ -200,7 +205,9 @@ export class Hud {
   draw(dt: number, time: number, fed: boolean, aims: boolean, still: boolean): void {
     this.blowLeft -= dt;
     this.messages.step(dt); this.speak();
-    const { shows } = this;
+    // Written once in a picture: what is written over what was written just before is never read out.
+    const { shows } = this, heard = this.live.take();
+    if (heard) this.region.textContent = heard;
     this.blow.classList.toggle('hidden', this.blowLeft <= 0 || shows?.words === false);
     this.blow.style.opacity = String(Math.max(0, Math.min(1, this.blowLeft * 4)));
     this.words.style.opacity = String(this.messages.shows);

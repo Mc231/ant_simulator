@@ -5,6 +5,13 @@
 :where(.hud .plate:not(.sr)) { width: max-content; }
 .hud p.plate:empty, .hud .plate:not(.sr):has(> span:only-child:empty), .hud .companion:empty { display: none; }
 
+/* A plate fades in. What must be read at once, an order or a danger, and what somebody says stand there at once. */
+:where(.hud .plate:not(.sr, .talk)) { animation: appear .12s; }
+.hud .message.urgent, .hud .warning.danger { animation: none; }
+/* Danger beats twice, by its sign only, so that the words stand still. */
+.hud .message.urgent:not(.good) .icon, .hud .warning.danger .icon { animation: beat .45s ease-in-out 2; }
+@keyframes beat { 50% { transform: scale(1.35); } }
+
 /* Top left: what the colony is about. Its width leaves the middle column free. */
 .hud .known { position: absolute; left: var(--edge); top: var(--edge); }
 .hud .quest { max-width: calc(26vw - var(--edge)); padding-left: calc(30 * var(--play)); color: var(--straw); transition: color .6s; }
@@ -80,3 +87,4 @@
 .hud .dot { position: absolute; left: 50%; top: 50%; width: calc(6 * var(--play)); height: calc(6 * var(--play)); margin: calc(-3 * var(--play)) 0 0 calc(-3 * var(--play)); border-radius: 50%; background: var(--root); box-shadow: 0 0 3px var(--night); opacity: .55; }
 
 [data-still] .hud .quest { transition: none; }
+[data-still] .hud .plate, [data-still] .hud .plate .icon { animation: none; }

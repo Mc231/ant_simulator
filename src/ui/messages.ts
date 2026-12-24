@@ -6,7 +6,7 @@ interface Message { text: string; /** From the game itself, not from the page ro
 export class Messages {
   /** Seconds until the present message is over. */
   left = 0;
-  /** Goes up with every message that comes up, also with the same words as the one before. */
+  /** Goes up with every message that comes up, also with the same words as the one before. Not when something urgent ends and nothing is left to be told: an old message would be read out again. */
   turn = 0;
   private now: Message | null = null;
   private waiting: Message[] = [];
@@ -27,7 +27,8 @@ export class Messages {
   /** Takes the place of every other message for as long as it is told; empty when it is over. What the page says is given up for it, or it would come up again between any two of them. */
   urge(text: string): void {
     if (text === this.urgent) return;
-    this.urgent = text; this.turn++;
+    this.urgent = text;
+    if (text || this.left > 0) this.turn++;
     if (text && this.now && !this.now.game) { this.now = null; this.left = 0; }
   }
 

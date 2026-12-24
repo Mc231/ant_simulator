@@ -13,6 +13,10 @@ it('counts no time in which it cannot be seen', () => { const { h } = make(['mov
 it('comes back with what was not learned yet', () => { expect(make(['move', 'saved', 'tick']).h.step(1, { ...p, food: true })).toBe('scent'); expect(make(['move', 'scent']).h.step(1, { ...p, food: true })).toBe('menu'); });
 it('shows the tick hint once ever, for 20 s or until one dies', () => {
   let saved: string[] = []; const make = (done: string[]) => new TickHint(done, (d) => { saved = d; }), h = make(['move']);
-  h.update(1, false, false); expect(h.showing).toBe(false); h.update(1, true, false); expect(h.showing).toBe(true); for (let i = 0; i < 18; i++) h.update(1, false, false); expect(h.showing).toBe(true); h.update(1, false, false); expect(h.showing).toBe(false); expect(saved).toEqual(['move', 'tick']); h.update(1, true, false); expect(h.showing).toBe(false);
-  const k = make([]); k.update(1, true, false); k.update(1, true, true); expect(k.showing).toBe(false); const old = make(['tick']); old.update(1, true, false); expect(old.showing).toBe(false);
+  h.update(1, false, false, true); expect(h.showing).toBe(false); h.update(1, true, false, true); expect(h.showing).toBe(true); for (let i = 0; i < 18; i++) h.update(1, false, false, true); expect(h.showing).toBe(true); h.update(1, false, false, true); expect(h.showing).toBe(false); expect(saved).toEqual(['move', 'tick']); h.update(1, true, false, true); expect(h.showing).toBe(false);
+  const k = make([]); k.update(1, true, false, true); k.update(1, true, true, true); expect(k.showing).toBe(false); const old = make(['tick']); old.update(1, true, false, true); expect(old.showing).toBe(false);
+});
+it('counts for the tick hint only the time in which it can be read (R4-8)', () => {
+  let saved: string[] = []; const h = new TickHint([], (d) => { saved = d; }); h.update(1, true, false, false); for (let i = 0; i < 60; i++) h.update(1, false, false, false); expect(h.showing).toBe(true); expect(saved).toEqual([]);
+  for (let i = 0; i < 19; i++) h.update(1, false, false, true); expect(h.showing).toBe(true); h.update(1, false, false, true); expect(h.showing).toBe(false); expect(saved).toEqual(['tick']);
 });

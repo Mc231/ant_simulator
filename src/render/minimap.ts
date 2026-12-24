@@ -1,5 +1,5 @@
 import { FOOD_NAMES, starAt, starOf, wayOf } from '../game/goals';
-import { level, MapView, marksOf, names, RANGE, RIM, ROOMS, toRim, type Place, type Rank } from '../game/minimap';
+import { dangerAt, level, MapView, marksOf, names, RANGE, RIM, ROOMS, toRim, type Dangers, type Place, type Rank } from '../game/minimap';
 import type { Session } from '../game/session';
 import { HALF, LAYOUT, NEST_RADIUS, type FoodKind, type Vec2 } from '../sim/config';
 import { NODE_IDS, type Nest, type NodeId } from '../sim/nest';
@@ -62,7 +62,10 @@ export function createMinimap(game: () => Session, nest: Nest, parent: HTMLEleme
     g.save();
     g.globalAlpha = 0.86; disc(0, 0, R, soil); g.globalAlpha = 1;
     g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.clip();
-    const way = wayOf(run, star), { boss } = run, spots: Spot[] = [];
+    const way = wayOf(run, star), { boss } = run, spots: Spot[] = [], dangers: Dangers = {
+      ticks: inside ? [] : run.enemy.all.flatMap((t) => (t.open ? (dangerAt('tick', project(t.position), R) ?? []) : [])),
+      boss: !inside && !boss.gone && !boss.dead && (boss.awake || run.quests.state.M4 !== 'closed') ? dangerAt('boss', project(boss.position), R) : null,
+    };
     if (inside) {
       // Deep tunnels first, so that the upper ones cross over them.
       const shade = (y: number) => { const t = Math.max(0, Math.min(1, (y - nest.y0 + 21) / 21)); return `rgb(${90 + 95 * t},${66 + 75 * t},${44 + 55 * t})`; };
@@ -85,19 +88,11 @@ export function createMinimap(game: () => Session, nest: Nest, parent: HTMLEleme
       g.setLineDash([1, 8]); line(way.points, amber, 3.5); g.setLineDash([]);
       for (const a of run.colony.ants) if (isOut(a.state)) { const m = at(a); disc(m.x, m.y, 2, a.carrying ? FOOD[a.carrying] : '#d98a5c'); }
       for (const l of run.food.loose) if (!l.inside) { const m = at(l); disc(m.x, m.y, 2.5, FOOD[l.kind]); }
-      // Ticks are small red crosses; one on the player's back needs no mark.
-      for (const t of run.enemy.all) if (t.open) { const m = at(t.position); g.beginPath(); for (const s of [-1, 1]) { g.moveTo(m.x - 4, m.y - 4 * s); g.lineTo(m.x + 4, m.y + 4 * s); } g.lineWidth = 5; g.strokeStyle = soil; g.stroke(); g.lineWidth = 2.5; g.strokeStyle = '#ff5a43'; g.stroke(); }
       her();
       for (const s of run.food.sources) if (!s.once || Math.hypot(s.x - p.x, s.z - p.z) < range) spots.push({ at: s, name: s.once ? 'Meat' : FOOD_NAMES[s.kind], rank: 'other', colour: FOOD[s.kind], full: s.left > 0 });
       spots.push({ at: { x: 0, z: 0 }, name: 'Nest', rank: 'home', colour: amber });
-      // Longshadow: a dark body with eight legs, larger than anything else that lives. Where the star leads to it, the star stands on its back.
-      if (!boss.gone && !boss.dead && (boss.awake || run.quests.state.M4 !== 'closed')) {
-        const e = toRim(project(boss.position), RIM), x = e.x * R, y = e.y * R;
-        for (const [wide, colour] of [[5, root], [2.4, blood]] as const) { g.beginPath(); for (let i = 0; i < 8; i++) { const a = (i + 0.5) * (Math.PI / 4); g.moveTo(x, y); g.lineTo(x + 14 * Math.cos(a), y + 14 * Math.sin(a)); } g.lineWidth = wide; g.strokeStyle = colour; g.stroke(); }
-        disc(x, y, 6.4, root); disc(x, y, 4.8, blood);
-      }
     }
-    // The tracked quest: a star over everything, at the rim with an arrow when it is off the map.
+    // The tracked quest: a star over all other marks, at the rim with an arrow when it is off the map.
     let goal = '';
     if (star) {
       const there = starAt(run, star);
@@ -112,9 +107,15 @@ export function createMinimap(game: () => Session, nest: Nest, parent: HTMLEleme
       else if (full) disc(x, y, 6, colour);
       else { g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.strokeStyle = colour; g.lineWidth = 2; g.stroke(); }
     }
-    for (const n of names(marks, width, letters, R)) {
+    for (const n of names(marks, width, letters, R, dangers)) {
       g.globalAlpha = 0.86; g.fillStyle = soil; g.beginPath(); g.roundRect(n.x - n.halfWidth, n.y - n.halfHeight, n.halfWidth * 2, n.halfHeight * 2, 3); g.fill(); g.globalAlpha = 1;
       g.fillStyle = n.star ? amber : root; g.fillText(n.text, n.x, n.y + letters * 0.06);
+    }
+    // Dangers are never hidden: they stand over the names. Longshadow: a dark body with eight legs, larger than anything else that lives. Where the star leads to it, the star stands on its back.
+    if (dangers.boss) {
+      const { x, y } = dangers.boss;
+      for (const [wide, colour] of [[5, root], [2.4, blood]] as const) { g.beginPath(); for (let i = 0; i < 8; i++) { const a = (i + 0.5) * (Math.PI / 4); g.moveTo(x, y); g.lineTo(x + 14 * Math.cos(a), y + 14 * Math.sin(a)); } g.lineWidth = wide; g.strokeStyle = colour; g.stroke(); }
+      disc(x, y, 6.4, root); disc(x, y, 4.8, blood);
     }
     if (top) {
       const { x, y, outside, turn } = top;
@@ -125,6 +126,8 @@ export function createMinimap(game: () => Session, nest: Nest, parent: HTMLEleme
     }
     // The player: always in the middle, looking up.
     g.beginPath(); g.moveTo(0, -11); g.lineTo(7.5, 8); g.lineTo(0, 4); g.lineTo(-7.5, 8); g.closePath(); g.lineWidth = 3; g.strokeStyle = soil; g.stroke(); g.fillStyle = root; g.fill();
+    // Ticks are small red crosses, over everything else; one on the player's back needs no mark.
+    for (const { x, y } of dangers.ticks) { g.beginPath(); for (const s of [-1, 1]) { g.moveTo(x - 4, y - 4 * s); g.lineTo(x + 4, y + 4 * s); } g.lineWidth = 5; g.strokeStyle = soil; g.stroke(); g.lineWidth = 2.5; g.strokeStyle = '#ff5a43'; g.stroke(); }
     g.restore();
     const words = `${way.label} ${Math.round(way.distance)} cm`, all = `Map. ${words}.${goal}`;
     if (caption.textContent !== words) caption.textContent = words;

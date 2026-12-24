@@ -11,6 +11,8 @@ export const START = { continue: 'Continue', fresh: 'New colony', settings: 'Set
 export const PAUSE = { title: 'Paused', colony: 'Your colony', ants: 'Ants', young: 'Young', food: 'Food' };
 export const ASK = {
   replace: { title: 'Start a new colony?', text: (ants: number) => `This replaces your colony of ${ants} ${ants === 1 ? 'ant' : 'ants'}`, yes: 'Replace', no: 'Cancel' },
+  /** Another window has saved since. Without an own colony it is only that one. */
+  other: { title: 'Start a new colony?', text: (ants: number) => (ants ? `This replaces your colony of ${antsOf(ants)} and the one that another window has saved` : 'This replaces the colony that another window has saved'), yes: 'Replace', no: 'Cancel' },
   lose: { title: 'Start a new colony?', text: () => 'The old save cannot be kept. Start anyway?', yes: 'Start anyway', no: 'Cancel' },
 };
 export const SETTINGS = { title: 'Settings', camera: 'Camera and mouse', comfort: 'Comfort', sound: 'Sound', on: 'On', off: 'Off', follows: 'It follows the ant. A and D steer', autoCamera: 'Automatic camera', sensitivity: 'Mouse sensitivity', invertY: 'Invert mouse up and down', reducedMotion: 'Reduced motion', volume: 'Volume', music: 'Music', muted: 'Mute', back: 'Back' };
@@ -20,6 +22,8 @@ export const NOTE = {
   lost: 'The saved colony could not be read, and no copy of it could be made',
   unsaved: 'Saving does not work in this browser',
   battle: 'In a fight the colony is not saved',
+  other: 'Another window has saved a colony since. This one is no longer saved',
+  kept: 'Another window has saved a colony since. It was kept',
   undeleted: 'The old colony could not be deleted. It will be back when the page is opened again',
 };
 export const FAILED = {
@@ -42,7 +46,7 @@ export const KEYS = {
 
 // In all words below keys stand in braces too: they are drawn as caps, and read out without the braces.
 /** First steps, at the lower edge. */
-export const HINTS = { mouse: 'Click to look with the mouse', move: '{W} and {S} walk, {A} and {D} turn', scent: 'Hold {Space} on the way home. Your sisters follow the trail', menu: '{Esc}: menu and keys' };
+export const HINTS = { mouse: 'Click to look with the mouse', move: '{W} and {S} walk, {A} and {D} turn', scent: 'Hold {Space} on the way home. Your sisters follow the trail', menu: '{Esc} menu and keys' };
 /** Without the braces. */
 export const bare = (text: string): string => text.replace(/[{}]/g, '');
 /** Body and colony. */
@@ -78,7 +82,7 @@ export const BOSS = {
   told: { march: 'Twelve march with you. Follow the star to Longshadow', 'march-late': 'The others are still on their way home. Ask Old Bark again when they are back', 'march-over': 'The march is over. Ask Old Bark for another', 'bark-down': 'Old Bark is hurt and must sit down', 'boss-lost': 'The fight is lost. Longshadow heals. Ask Old Bark for another march', 'boss-dead': 'Longshadow is dead' },
 };
 export const CHAPTER = {
-  title: 'Chapter 1 complete', next: 'Chapter 2 is not made yet', keep: 'Keep playing', start: 'Start screen',
+  title: 'Chapter 1 complete', next: 'Chapter 2 is still to come', keep: 'Keep playing', start: 'Save and go to the menu',
   figures: { time: 'Playing time', ants: 'Ants', births: 'Born', deaths: 'Died', food: 'Food brought in', ticks: 'Ticks killed', side: 'Side quests done' },
 };
 export const MESSAGE = { born: 'A new ant is born', saved: 'The colony is saved', grown: 'The room is larger now' };

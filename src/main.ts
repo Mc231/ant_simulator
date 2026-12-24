@@ -3,13 +3,14 @@ import { startLookdev } from './render/lookdev';
 import { startNestLife } from './render/nest-life';
 import { startGame } from './render/play';
 import { startSpider } from './render/spider-scene';
+import { Arrivals } from './ui/files';
 import { showFailure, showLoading } from './ui/notices';
 
 /** The game with its first screen and what may go wrong on the way. */
 async function game(params: URLSearchParams): Promise<void> {
   if (!(await navigator.gpu?.requestAdapter())) { showFailure('gpu'); return; }
-  const loading = showLoading();
-  DefaultLoadingManager.onProgress = (_, loaded, total) => { loading.progress(loaded / total); };
+  const loading = showLoading(), files = new Arrivals();
+  DefaultLoadingManager.onProgress = (url) => { loading.progress(files.add(url)); };
   try { await startGame(params, loading.end); } catch (e) { console.error(e); showFailure('files'); }
 }
 
