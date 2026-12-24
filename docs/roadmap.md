@@ -58,9 +58,10 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | B-01 | Loading takes 4 to 5 seconds | medium |
 | B-02 | Files are 185 MB; goal 120 MB | medium, needed for F-11 |
 | B-04 | View rolls a lot when walking over stones with the automatic camera | small |
+| B-10 | Six faults from [code review 1](specs/reviews/code/r1-fighting-saving-quests.md): food lost when saving, eggs too early, actions after death, dead helpers, kills not counted, acid key | **right after F-05** |
 | B-09 | Nestmates can walk through Old Bark | small |
 | B-07 | One frame in twenty takes 16 to 17 ms in the queen's room and the nursery (goal 16.6); it was so before the characters came in, cause unknown | small |
-| B-05 | Code of the nest and the fighting has had no independent review yet | medium, in F-08 at the latest |
+| B-05 | Code of the nest has had no independent review yet (fighting: done) | medium, in F-08 at the latest |
 
 ## Done
 
