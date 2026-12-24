@@ -238,5 +238,19 @@
   "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/forest_slope_2k.hdr",
   "md5": "fa517358699ed72ba8bfc602f192ab5d",
   "size": 7562873
+ },
+ {
+  "path": "Commissioner.ttf",
+  "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/commissioner/Commissioner%5BFLAR,VOLM,slnt,wght%5D.ttf",
+  "md5": "0dc5bfaa5b293ce73665aa7b555672b9",
+  "size": 728952,
+  "font": "Commissioner"
+ },
+ {
+  "path": "OFL.txt",
+  "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/commissioner/OFL.txt",
+  "md5": "4f5910d7dac7cd226db3e011ffe9c878",
+  "size": 4395,
+  "font": "Commissioner"
  }
 ]

@@ -157,7 +157,7 @@ describe('figures', () => {
 describe('book', () => {
   it('reads what it wrote, and nothing from an empty shelf or without one', () => {
     const s = shelf(), book = new SaveBook(s); expect(book.read()).toEqual({ kind: 'none' }); book.write(plain); expect(book.read()).toEqual({ kind: 'colony', data: plain }); expect(new SaveBook(null).read()).toEqual({ kind: 'none' }); expect(new SaveBook(null).write(plain)).toBe(false);
-    book.clear(); expect(book.read()).toEqual({ kind: 'none' }); new SaveBook(null).clear();
+    expect(book.clear()).toBe(true); expect(book.read()).toEqual({ kind: 'none' }); expect(new SaveBook(null).clear()).toBe(true);
   });
   it.each(['{', '5', 'null', '[]', wrap(least, 2), wrap(null), wrap([]), wrap({}), wrap({ nestmates: 'twelve' })])('keeps a copy of the broken save %s', (text) => {
     const s = shelf({ [SAVE_KEY]: text }), book = new SaveBook(s); expect(book.read()).toEqual({ kind: 'broken', kept: true }); expect(s.kept.get(BROKEN_KEYS[0])).toBe(text); expect(s.kept.get(SAVE_KEY)).toBe(text); expect(book.write(plain)).toBe(true);
@@ -171,7 +171,10 @@ describe('book', () => {
     const silent = { ...shelf({ [SAVE_KEY]: 'x' }), setItem: () => { /* does nothing */ } }; expect(new SaveBook(silent).read()).toEqual({ kind: 'broken', kept: false });
   });
   it('leaves the old save as it is when writing fails, and lives with a blocked shelf', () => {
-    const s = shelf({ [SAVE_KEY]: 'old' }), book = new SaveBook(s); s.refuse.write = [SAVE_KEY]; expect(book.write(plain)).toBe(false); book.clear(); expect(s.kept.get(SAVE_KEY)).toBe('old'); s.refuse.read = true; expect(book.read()).toEqual({ kind: 'none' });
+    const s = shelf({ [SAVE_KEY]: 'old' }), book = new SaveBook(s); s.refuse.write = [SAVE_KEY]; expect(book.write(plain)).toBe(false); expect(book.clear()).toBe(false); expect(s.kept.get(SAVE_KEY)).toBe('old'); s.refuse.read = true; expect(book.read()).toEqual({ kind: 'none' }); expect(book.clear()).toBe(true);
+  });
+  it('tells when a save is still there although nothing was said while deleting it, and the first save of another colony replaces it', () => {
+    const s = shelf({ [SAVE_KEY]: 'old' }), book = new SaveBook({ ...s, removeItem: () => { /* does nothing */ } }); expect(book.clear()).toBe(false); expect(s.kept.get(SAVE_KEY)).toBe('old'); expect(book.write(plain)).toBe(true); expect(book.read()).toEqual({ kind: 'colony', data: plain });
   });
 });
 

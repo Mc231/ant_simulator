@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { expect, test, type Game } from './fixtures';
 
 test('a colony is saved, goes on after a reload, and is replaced only after the question', async ({ game, page }) => {
   await game.open(); await game.press('Enter'); await game.playing();
@@ -7,7 +7,7 @@ test('a colony is saved, goes on after a reload, and is replaced only after the 
   await game.ask((a) => { a.run.body.place(a.world.nest.at('S')); a.run.brood.layFree(2, 13); }); await expect.poll(() => game.ask((a) => a.run.playerDeliveries)).toBe(1);
   // A piece put down far from the nest lies there after the reload.
   await game.ask((a) => { a.go(50, -8); a.run.mandibles.carrying = 'seed'; }); await game.press('KeyQ'); await expect.poll(() => game.ask((a) => a.run.food.loose.map((l) => [l.kind, Math.round(l.x), Math.round(l.z)]))).toEqual([['seed', 50, -8]]);
-  await game.press('Escape'); await game.focused('start-continue'); await expect(game.id('start-continue')).toContainText('13 ants');
+  await game.press('Escape'); await game.focused('start-continue'); await expect(game.id('pause-colony')).toContainText('Ants 13');
   const saved = await game.colony(); expect(saved).toMatchObject({ nestmates: 12, store: { fruit: 3 }, counters: { playerDeliveries: 1 } }); expect(saved.brood).toHaveLength(2);
   expect(JSON.parse((await game.kept('ant.chapter'))!).data).toMatchObject({ chapterDone: false, playS: saved.playS });
 
@@ -39,8 +39,58 @@ test('without storage the game goes on in memory and says so once', async ({ gam
   await game.press('Escape'); await game.focused('start-continue'); await expect(game.id('start-note')).toHaveCount(0);
 });
 
-test('a colony that has died out is deleted with Enter', async ({ game }) => {
-  await game.open(); await game.press('Enter'); await game.playing(); await game.run(5); await game.press('Escape'); await game.focused('start-continue'); expect(await game.kept('ant.save')).not.toBeNull(); await game.press('Enter'); await game.playing();
-  await game.ask((a) => { while (a.run.colony.giveUp()); a.run.health.value = 0; }); await expect(game.id('prompt')).toContainText('The colony has died out'); expect(await game.kept('ant.save')).not.toBeNull();
-  await game.press('Enter'); await game.focused('start-new'); await expect(game.id('start-continue')).toHaveCount(0); expect(await game.kept('ant.save')).toBeNull(); await game.press('Enter'); await game.playing(); expect(await game.ask((a) => [a.run.ants, a.run.ended])).toEqual([13, false]);
+/** A colony that is saved, and whose last ant dies then. */
+const doomed = async (game: Game) => {
+  await game.press('Enter'); await game.playing(); await game.run(5); await game.press('Escape'); await game.focused('start-continue'); expect(await game.kept('ant.save')).not.toBeNull(); await game.press('Enter'); await game.playing();
+};
+const ended = (game: Game) => expect(game.id('page-ended')).toBeVisible({ timeout: 15_000 });
+const kept = async (game: Game, after: string) => { expect(await game.kept('ant.save'), after).not.toBeNull(); };
+
+test('nothing but its button deletes a colony that has died out: not a lost mouse, a hidden tab, Esc, keys held since before, or a reload', async ({ game, page }) => {
+  await game.mouse(); await game.open(); await doomed(game); await expect.poll(() => page.evaluate(() => document.pointerLockElement?.tagName)).toBe('CANVAS');
+  await page.keyboard.down('Space'); await page.keyboard.down('Enter'); await game.dies();
+  // The 3 s: the mouse is given back, nothing is written over the picture, and no key counts.
+  expect(await page.evaluate(() => document.pointerLockElement)).toBeNull(); await expect(game.id('status')).toBeHidden(); await expect(game.id('prompt')).toBeHidden(); expect(await game.ask((a) => a.shell.state)).toBe('play');
+  await page.evaluate(() => { document.dispatchEvent(new Event('pointerlockchange')); window.dispatchEvent(new Event('blur')); }); await game.hide(true); await game.hide(false); await page.evaluate(() => { window.dispatchEvent(new Event('pagehide')); }); await game.press('Escape', 'Tab', 'KeyE');
+  await page.keyboard.down('Space'); await page.keyboard.down('Enter'); await kept(game, 'in the 3 s'); await expect(game.id('page-ended')).toHaveCount(0);
+  await ended(game); await game.focused('ended-start'); await expect(game.id('page-ended')).toContainText('The colony has died out'); await expect(game.id('page-ended')).toContainText('0 minutes, 0 food brought in'); await expect(game.id('dusk')).toHaveCount(0);
+  // The same keys repeat and come up on the page.
+  for (const k of ['Space', 'Enter']) { await page.keyboard.down(k); await page.keyboard.down(k); await page.keyboard.up(k); }
+  await page.waitForTimeout(400); await game.press('Escape'); await page.mouse.click(1000, 600); await page.evaluate(() => { document.dispatchEvent(new Event('pointerlockchange')); window.dispatchEvent(new Event('blur')); }); await game.hide(true); await game.hide(false);
+  await expect(game.id('page-ended')).toBeVisible(); await game.focused('ended-start'); await kept(game, 'on the page');
+  await game.reload(); await game.focused('start-continue'); await game.press('Enter'); await game.playing(); expect(await game.ask((a) => [a.run.ants, a.run.ended])).toEqual([13, false]);
+  // Closed in the 3 s it is there again, too.
+  await game.dies(); await game.reload(); await game.focused('start-continue'); await kept(game, 'after a reload in the 3 s');
+});
+
+test('a window that really loses the focus does not delete it either', async ({ game, page }) => {
+  const away = async (when: string) => { const other = await page.context().newPage(); await other.goto('about:blank'); await other.bringToFront(); await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(false); await other.waitForTimeout(300); await kept(game, when); await page.bringToFront(); await other.close(); await kept(game, `back ${when}`); };
+  await game.open(); await doomed(game);
+  // Playwright plays that every page has the focus; here it does not. It cannot be made to hide one: that is played in the test above.
+  await (await page.context().newCDPSession(page)).send('Emulation.setFocusEmulationEnabled', { enabled: false });
+  await game.dies(); await away('in the 3 s'); await ended(game); await away('on the page'); await expect(game.id('page-ended')).toBeVisible(); await game.reload(); await game.focused('start-continue');
+});
+
+test('Enter, Space or a click on Start again deletes it, and a double click does not begin the next one', async ({ game, page }) => {
+  await game.open();
+  for (const way of ['Enter', 'Space', 'click', 'dblclick'] as const) {
+    await doomed(game); await game.dies(); await ended(game); await kept(game, way);
+    if (way === 'click' || way === 'dblclick') await game.id('ended-start')[way](); else await game.press(way);
+    await game.focused('start-new'); await expect(game.id('start-continue')).toHaveCount(0); await expect(game.id('start-note')).toHaveCount(0); expect(await game.kept('ant.save'), way).toBeNull(); await page.waitForTimeout(200); expect(await game.ask((a) => a.shell.state)).toBe('title');
+    // The page of the browser waits between two clicks as long as somebody who means them.
+    await page.mouse.move(1100, 650); await page.waitForTimeout(600);
+  }
+  await game.press('Enter'); await game.playing(); expect(await game.ask((a) => [a.run.ants, a.run.ended])).toEqual([13, false]);
+});
+
+for (const how of ['throws', 'does nothing'] as const) test(`a save that cannot be deleted because the browser ${how}: it is said, and the next colony replaces it`, async ({ game, page }) => {
+  await page.addInitScript((throws) => { Storage.prototype.removeItem = () => { if (throws) throw new Error('no'); }; }, how === 'throws');
+  await game.open(); await doomed(game); await game.dies(); await ended(game); const old = (await game.colony()).seed; await game.press('Enter'); await game.focused('start-new');
+  await expect(game.id('start-note')).toHaveText('The old colony could not be deleted. It will be back when the page is opened again'); await expect(game.id('start-continue')).toHaveCount(0); expect((await game.colony()).seed).toBe(old);
+  await game.press('Enter'); await game.playing(); await game.run(5); expect((await game.colony()).seed).toBe(old); await game.press('Escape'); await game.focused('start-continue'); await expect(page.getByText('could not be deleted')).toHaveCount(0); expect((await game.colony()).seed).not.toBe(old);
+});
+
+test('graphics that are lost while it gets dark leave the save, and no page listens behind the fault', async ({ game }) => {
+  await game.open(); await doomed(game); await game.dies(); await game.ask((a) => { a.stage.renderer.onDeviceLost({ api: 'WebGPU', message: 'test', reason: null }); }); await expect(game.id('failed-graphics')).toBeVisible(); await game.focused('failed-reload');
+  await game.page.waitForTimeout(3500); await expect(game.id('page-ended')).toHaveCount(0); await kept(game, 'lost graphics'); await game.press('Enter'); await expect(game.id('failed-graphics')).toHaveCount(0); await game.focused('start-continue');
 });

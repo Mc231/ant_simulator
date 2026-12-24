@@ -1,0 +1,99 @@
+/* Pages: words on the darkened picture, no plates and no boxes. */
+.page, .plain { overflow-y: auto; }
+.page { z-index: 10; background: var(--shade); }
+/* The right side shows the picture bare. The colour runs out in a curve, or its end would be seen as a line. */
+.page.open { background: linear-gradient(90deg, var(--shade-most) 0%, var(--shade) 40%, var(--shade) 42%, var(--shade-less) 48%, var(--shade-least) 55%, var(--shade-none) 60%); }
+@media (max-width: 1279px) { .page.open { background: var(--shade); } }
+.page.appears { animation: appear .12s ease-out; }
+.plain { z-index: 20; background: var(--soil); }
+.plain.gone { opacity: 0; pointer-events: none; transition: opacity .25s ease-in; }
+@keyframes appear { from { opacity: 0; } }
+
+/* Every page begins at the same place, so that the name of the game does not move from loading to the menu. */
+.frame { display: grid; grid-template-columns: max(33vw, 26.375rem) minmax(0, 1fr); column-gap: 7vw; padding: calc(max(0px, (100vh - 45rem) / 2) + 5rem) 7vw var(--s5); }
+.words { position: relative; }
+
+.page h1, .plain h1 { font: 600 var(--text-heading)/1.1 var(--font); font-variation-settings: var(--flared); margin-left: -.03em; text-wrap: balance; }
+.page h1.name, .plain h1.name { font-size: var(--text-name); line-height: .95; margin-left: -.05em; }
+.name span { display: block; }
+.words > p { max-width: 26rem; margin-top: var(--s4); text-wrap: pretty; }
+.words > .note { margin-top: var(--s4); }
+.words > .good { color: var(--moss); }
+
+.choices { margin-top: var(--s5); }
+.choice { display: block; width: fit-content; min-width: 11rem; max-width: 100%; min-height: 2.75rem; margin: 0; padding: var(--s1) 0; border: 0; background: none; color: var(--straw); font: 600 var(--text-choice)/1.2 var(--font); font-variation-settings: var(--half-flared); text-align: left; cursor: pointer; }
+.choice + .choice { margin-top: var(--s1); }
+.choice small { display: block; color: var(--straw); font: 500 var(--text)/1.4 var(--font); font-variation-settings: normal; }
+.choice small:last-child { margin-bottom: var(--s2); }
+/* The trail that leads to it is laid by trail.ts. */
+.choice:focus { outline: none; color: var(--root); }
+
+.trail { position: absolute; left: -3rem; top: 0; width: 3rem; overflow: visible; fill: var(--amber); pointer-events: none; }
+.trail .laid { animation: laid 60ms ease-out backwards; }
+@keyframes laid { from { opacity: 0; } }
+
+.words:has(.keys) { grid-column: 1 / -1; }
+.keys { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 0 5vw; margin-top: var(--s4); }
+.keys section { display: grid; grid-template-columns: 5.75rem auto; }
+.keys section + section { margin-top: var(--s4); }
+.keys h2 { font: 600 var(--text)/2.1875rem var(--font); color: var(--straw); }
+.keys dl { display: grid; grid-template-columns: 5rem auto; justify-content: start; column-gap: var(--s4); }
+/* The other column holds the widest pair of keys. */
+.keys div + div dl { grid-template-columns: 11.75rem auto; }
+.keys dt, .keys dd { line-height: 2.1875rem; }
+.keys dt { color: var(--straw); white-space: nowrap; text-align: right; }
+
+.words > .group { margin-top: var(--s4); }
+.group h2 { font: 600 var(--text)/1.4 var(--font); color: var(--straw); }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) 2.5rem 8.75rem; align-items: center; column-gap: var(--s3); min-height: 2.75rem; width: 27.5rem; }
+.row label { white-space: nowrap; cursor: pointer; }
+.row output, .row .state { text-align: right; font-feature-settings: "tnum"; }
+.more { margin: -.375rem 0 var(--s1); color: var(--straw); }
+.none { color: var(--root); }
+.row input { appearance: none; margin: 0; cursor: pointer; }
+.row input:focus { outline: .1875rem solid var(--amber); outline-offset: .1875rem; }
+.row input[type=checkbox] { position: relative; width: 3.25rem; height: 1.75rem; border: .125rem solid var(--straw); border-radius: .875rem; background: none; }
+.row input[type=checkbox]::before { content: ""; position: absolute; left: .25rem; top: .25rem; width: 1rem; height: 1rem; border-radius: 50%; background: var(--straw); }
+.row input[type=checkbox]:checked { border-color: var(--root); background: var(--root); }
+.row input[type=checkbox]:checked::before { left: 1.75rem; background: var(--soil); }
+.row input[type=range] { width: 100%; height: 1.75rem; border-radius: .875rem; background: linear-gradient(90deg, var(--root) var(--at), var(--straw-faint) var(--at)) center / 100% .25rem no-repeat; }
+.row input[type=range]::-webkit-slider-thumb { appearance: none; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--root); }
+
+.colony { padding-top: .75rem; }
+.colony h2 { font: 600 var(--text-spoken)/1.2 var(--font); font-variation-settings: var(--half-flared); }
+.figure { display: flex; flex-wrap: wrap; gap: 0 var(--s5); margin-top: var(--s4); color: var(--straw); }
+.figure b { margin-left: .125rem; color: var(--root); }
+.quests { margin-top: var(--s4); list-style: none; }
+.quests li { position: relative; padding: var(--s1) 0 var(--s1) 2rem; }
+.quests .icon { position: absolute; left: 0; top: .4375rem; width: 1.375rem; height: 1.375rem; vertical-align: 0; }
+.quests .open, .quests .done, .colony .time { color: var(--straw); }
+.quests .tracked .icon { color: var(--amber); }
+.quests .done .icon { color: var(--moss); }
+.colony .time { margin-top: var(--s4); }
+
+.figures { display: grid; grid-template-columns: max-content max-content; gap: var(--s2) var(--s5); align-items: baseline; padding-top: .625rem; }
+.figures dt { color: var(--straw); }
+.figures dd { font: 600 var(--text-spoken)/1.3 var(--font); font-feature-settings: "tnum"; text-align: right; }
+
+/* The way of loading: straw dots that turn to amber. */
+.way { display: block; width: 24.75rem; height: 1.25rem; margin-top: var(--s4); overflow: visible; fill: var(--amber); }
+.way .ahead { fill: var(--straw); opacity: .3; }
+
+/* The colony has died out: the evening before its page. */
+.dusk { position: fixed; inset: 0; z-index: 5; background: var(--dusk); animation: appear 3s linear; pointer-events: none; }
+
+/* Below the smallest size there is room for one column only where the window is narrow. */
+@media (max-width: 1000px) { .frame { grid-template-columns: minmax(0, 1fr); row-gap: var(--s5); } .keys { grid-template-columns: auto; row-gap: var(--s4); } }
+
+[data-still] .page, [data-still] .trail .laid, [data-still] .dusk { animation: none; }
+[data-still] .plain.gone { transition: none; }
+
+@media (forced-colors: active) {
+  .trail { display: none; }
+  .choice:focus { outline: .1875rem solid Highlight; outline-offset: .1875rem; }
+  .row input:focus { outline-color: Highlight; }
+  .row input[type=checkbox]:checked { background: Highlight; }
+  .row input[type=checkbox]::before, .row input[type=range]::-webkit-slider-thumb { background: CanvasText; forced-color-adjust: none; }
+  .row input[type=range] { border: 1px solid; }
+  .way { fill: Highlight; }
+}

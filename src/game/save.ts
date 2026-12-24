@@ -158,8 +158,11 @@ export class SaveBook {
     return true;
   }
 
-  /** The colony has died out. */
-  clear(): void { try { this.shelf?.removeItem(SAVE_KEY); } catch { /* blocked: there is nothing to delete */ } }
+  /** The colony has died out. @returns whether it is gone; false when it can still be read afterwards */
+  clear(): boolean {
+    try { this.shelf?.removeItem(SAVE_KEY); } catch { /* it may still be there */ }
+    try { return (this.shelf?.getItem(SAVE_KEY) ?? null) === null; } catch { return true; }
+  }
 }
 
 /** Ticks between two saves when nothing happens. */

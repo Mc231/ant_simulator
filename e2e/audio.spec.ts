@@ -11,8 +11,6 @@ const loudest = (game: Game) => game.page.evaluate(() => {
 const state = (game: Game) => game.ask((a) => a.hearing.engine.state);
 const effects = (game: Game) => game.ask((a) => a.hearing.engine.mixer!.alive.effects);
 const sounds = (game: Game) => expect.poll(() => loudest(game)).toBeGreaterThan(0.001);
-/** Plays that the tab is hidden, or seen again. */
-const hide = (game: Game, hidden: boolean) => game.page.evaluate((h) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
 /** Counts the sound systems that a page makes. */
 const counted = (game: Game) => game.page.addInitScript(() => { const w = window as unknown as { made: number }, Real = window.AudioContext; w.made = 0; window.AudioContext = class extends Real { constructor(o?: AudioContextOptions) { super(o); w.made++; } }; });
 const made = (game: Game) => game.page.evaluate(() => (window as unknown as { made: number }).made);
@@ -20,7 +18,7 @@ const made = (game: Game) => game.page.evaluate(() => (window as unknown as { ma
 const settings = async (game: Game) => JSON.parse((await game.kept('ant.settings')) ?? '{"data":{}}').data as { volume?: number; music?: number; muted?: boolean };
 
 test('M turns the sound off and on, once for each press, in play and on every page', async ({ game, page }) => {
-  await game.open(); await expect(game.id('keys')).toContainText('Sound on or off'); await expect(game.id('sound-message')).toHaveText('');
+  await game.open(); await game.press('ArrowUp', 'Enter'); await expect(game.id('keys')).toContainText('Sound on or off'); await game.press('Escape', 'ArrowDown'); await game.focused('start-new'); await expect(game.id('sound-message')).toHaveText('');
   // On the first page, before there is any colony. The key is also the first one of the visit.
   await game.press('KeyM'); await expect(game.id('sound-message')).toHaveText('Sound off', { timeout: 500 }); await expect(game.id('sound-message')).toBeVisible(); await expect(game.id('live')).toHaveText('Sound off'); expect((await settings(game)).muted).toBe(true);
   const at = Date.now(); await expect(game.id('sound-message')).toBeHidden({ timeout: 3000 }); expect(Date.now() - at).toBeGreaterThan(1000); await expect.poll(() => state(game)).toBe('running'); expect(await loudest(game)).toBe(0);
@@ -34,7 +32,7 @@ test('M turns the sound off and on, once for each press, in play and on every pa
 });
 
 test('volume, music and mute in the settings by keyboard alone, heard at once and kept', async ({ game, page }) => {
-  await game.open(); await game.press('ArrowUp', 'Enter'); await game.focused('set-autoCamera'); for (let i = 0; i < 4; i++) await game.press('Tab'); await game.focused('volume'); await expect(game.id('sound-unavailable')).toHaveText('');
+  await game.open(); await game.press('ArrowDown', 'Enter'); await game.focused('set-autoCamera'); for (let i = 0; i < 4; i++) await game.press('Tab'); await game.focused('volume'); await expect(game.id('sound-unavailable')).toHaveText('');
   const shown = (name: string) => page.locator(`output[for=set-${name}]`);
   await expect(shown('volume')).toHaveText('70'); await game.press('ArrowUp', 'ArrowRight', 'ArrowUp'); await game.focused('volume'); await expect(game.id('volume')).toHaveValue('85'); await game.press('ArrowDown', 'ArrowLeft'); await expect(shown('volume')).toHaveText('75'); await game.focused('volume'); expect((await settings(game)).volume).toBe(75);
   // M works with a slider in the focus, and the box follows it.
@@ -42,7 +40,7 @@ test('volume, music and mute in the settings by keyboard alone, heard at once an
   await game.press('Tab'); await game.focused('music'); await expect(shown('music')).toHaveText('60'); await game.press('ArrowDown', 'ArrowDown', 'ArrowRight'); await game.focused('music'); await expect(shown('music')).toHaveText('55'); await game.press('Tab'); await game.focused('muted'); await sounds(game); await game.press('Space'); await expect.poll(() => loudest(game)).toBe(0); expect(await settings(game)).toMatchObject({ volume: 75, music: 55, muted: true });
   // Volume 0 is exactly silent, and comes back.
   await game.press('Space'); await sounds(game); await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Shift+Tab'); await game.focused('volume'); await game.press('Home'); await expect(shown('volume')).toHaveText('0'); await expect.poll(() => loudest(game)).toBe(0); for (let i = 0; i < 6; i++) await game.press('ArrowUp'); await sounds(game);
-  await game.reload(); await game.press('ArrowUp', 'Enter'); await expect(game.id('volume')).toHaveValue('30'); await expect(game.id('music')).toHaveValue('55'); await expect(game.id('muted')).not.toBeChecked();
+  await game.reload(); await game.press('ArrowDown', 'Enter'); await expect(game.id('volume')).toHaveValue('30'); await expect(game.id('music')).toHaveValue('55'); await expect(game.id('muted')).not.toBeChecked();
 });
 
 test('music plays on behind the first page, in the game and on a page over it', async ({ game, page }) => {
@@ -66,9 +64,9 @@ test('is silent before the first key, sounds after it, and keeps to pages, volum
 
 test('begins with a click, rests while the tab is hidden, and is woken when something has stopped it', async ({ game, page }) => {
   await game.open(); expect(await state(game)).toBe('waiting'); await game.id('start-new').click(); await game.playing(); await expect.poll(() => state(game)).toBe('running'); await sounds(game);
-  await hide(game, true); await expect.poll(() => state(game)).toBe('suspended'); await expect.poll(() => game.ask((a) => a.hearing.engine.mixer!.ctx.state)).toBe('suspended');
+  await game.hide(true); await expect.poll(() => state(game)).toBe('suspended'); await expect.poll(() => game.ask((a) => a.hearing.engine.mixer!.ctx.state)).toBe('suspended');
   const at = await game.ask((a) => a.hearing.engine.time); await page.waitForTimeout(400); expect(await game.ask((a) => a.hearing.engine.time)).toBe(at);
-  await hide(game, false); await expect.poll(() => state(game), { timeout: 500, intervals: [50] }).toBe('running'); await sounds(game);
+  await game.hide(false); await expect.poll(() => state(game), { timeout: 500, intervals: [50] }).toBe('running'); await sounds(game);
   await game.ask((a) => a.hearing.engine.mixer!.ctx.suspend()); await expect.poll(() => state(game)).toBe('suspended'); await page.waitForTimeout(300); expect(await state(game)).toBe('suspended'); await game.press('KeyT'); await expect.poll(() => state(game)).toBe('running'); await sounds(game);
 });
 
@@ -83,7 +81,7 @@ test('without Web Audio the game goes on and says so once', async ({ game, page 
   const said: string[] = []; page.on('console', (m) => { if (m.type() === 'warning' && m.text().includes('No sound')) said.push(m.text()); });
   await page.addInitScript(() => { Object.defineProperty(window, 'AudioContext', { value: undefined }); });
   await game.open(); await game.press('Enter'); await game.playing(); await page.keyboard.down('KeyW'); await game.run(30); await page.keyboard.up('KeyW'); await game.press('Escape'); await game.focused('start-continue'); expect(await state(game)).toBe('failed'); expect(said).toHaveLength(1);
-  await game.press('ArrowUp', 'Enter'); await expect(game.id('sound-unavailable')).toHaveText('Sound is not available in this browser'); await expect(game.id('sound-unavailable')).toHaveAttribute('role', 'status');
+  await game.press('ArrowDown', 'ArrowDown', 'Enter'); await expect(game.id('sound-unavailable')).toHaveText('Sound is not available in this browser'); await expect(game.id('sound-unavailable')).toHaveAttribute('role', 'status');
   // The settings can still be changed for a visit with sound.
   await game.press('KeyM'); await expect(game.id('muted')).toBeChecked(); expect((await settings(game)).muted).toBe(true);
 });

@@ -14,6 +14,7 @@ interface Hook {
   walk: { place(p: object, heading: object): void };
   view: { auto: boolean; pitch: number; forward: object; up: object };
   shell: { state: string };
+  stage: { renderer: { onDeviceLost(info: object): void } };
   hearing: { step(): void; frame(dt: number): void; engine: { state: string; time: number; mixer: { ctx: AudioContext; last: AudioNode; alive: { effects: number; beds: number; music: number }; play(cue: object): void } | null } };
   go(x: number, z: number): void;
 }
@@ -35,6 +36,19 @@ export class Game {
   private async ready(): Promise<void> { await this.page.waitForFunction(() => (window.__ant as Hook | undefined)?.shell.state.match(/title|play/), null, { timeout: 40_000 }); await expect(this.id('loading')).toHaveCount(0); }
   /** Puts a saved colony there before the page opens. */
   async keep(data: object): Promise<void> { const text = JSON.stringify({ version: 1, data }); await this.page.addInitScript((t) => { if (!localStorage.getItem('ant.save')) localStorage.setItem('ant.save', t); }, text); }
+  /** Chrome does not give the mouse to a window that is steered by a test, so the lock is played here. Before `open`. */
+  async mouse(): Promise<void> {
+    await this.page.addInitScript(() => {
+      let held: Element | null = null; const take = (e: Element | null) => { held = e; tell(); }, tell = () => setTimeout(() => document.dispatchEvent(new Event('pointerlockchange')));
+      Object.defineProperty(document, 'pointerLockElement', { get: () => held });
+      Element.prototype.requestPointerLock = function () { take(this); return Promise.resolve(); };
+      document.exitPointerLock = () => { if (held) take(null); };
+    });
+  }
+  /** Plays that the tab is hidden, or seen again. */
+  hide(hidden: boolean): Promise<void> { return this.page.evaluate((h) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') }); document.dispatchEvent(new Event('visibilitychange')); }, hidden); }
+  /** The last ant of the colony dies. Afterwards it gets dark for 3 s, and then its page opens. */
+  async dies(): Promise<void> { await this.ask((a) => { while (a.run.colony.giveUp()); a.run.health.value = 0; }); await expect(this.id('dusk')).toBeAttached(); }
   id(name: string) { return this.page.getByTestId(name); }
   async press(...keys: string[]): Promise<void> { for (const k of keys) await this.page.keyboard.press(k); }
   async focused(name: string): Promise<void> { await expect(this.id(name)).toBeFocused(); }

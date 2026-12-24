@@ -12,5 +12,6 @@
 | Old Bark, Tilly, Nettle | Made from `ant.glb` when the game loads (`src/render/old-bark.ts`, `characters.ts`, `nettle.ts`) | Own work |
 | The stone on Nettle's leg, scraped soil | Generated in `src/render/nettle.ts` | Own work |
 | Pine needles, grass, ripe ears, amber marks, berry, seeds, thatch | Generated in `src/render/` | Own work |
+| Font Commissioner, `src/ui/fonts/commissioner.woff2` | [Google Fonts](https://github.com/google/fonts/tree/main/ofl/commissioner), by Kostas Bartsocas; reduced to Latin, weights 500 to 700 and upright by `tools/assets/font.sh` | [SIL Open Font License 1.1](src/ui/fonts/OFL.txt), without a reserved name |
 
-Download the Poly Haven files with `node tools/assets/fetch.mjs`; `tools/assets/lock.json` pins their checksums.
+Download the Poly Haven files with `node tools/assets/fetch.mjs`; `tools/assets/lock.json` pins their checksums, and the font's.

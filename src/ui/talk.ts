@@ -2,6 +2,7 @@ import { LINES, NAMES, type LineId } from '../game/lines';
 import type { Session } from '../game/session';
 import { len, sub, type Vec3 } from '../sim/vec';
 import { h } from './dom';
+import { cap } from './parts';
 import { BELOW, GUIDE, GUIDE_INSIDE, HELPERS, questLine, SIGNPOSTS, WAY_TO_DIG } from './texts';
 
 /** In a room no ant is farther from its middle. */
@@ -13,7 +14,7 @@ export class TalkHud {
   private readonly guide = h('p', { class: 'guide hidden', testid: 'guide' });
   private readonly name = h('p', { class: 'name', testid: 'talk-name' });
   private readonly line = h('p', { class: 'line', testid: 'talk-line' });
-  private readonly box = h('div', { class: 'talk hidden', testid: 'talk' }, this.name, this.line, h('kbd', {}, 'E'));
+  private readonly box = h('div', { class: 'talk hidden', testid: 'talk' }, this.name, this.line, cap('E'));
   private readonly call = h('p', { class: 'call hidden', testid: 'call' });
   private shown: LineId | null = null;
   private called: LineId | null = null;

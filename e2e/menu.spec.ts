@@ -2,10 +2,11 @@ import { expect, test } from './fixtures';
 
 test('start screen, settings and play by keyboard alone', async ({ game, page }) => {
   await game.open();
-  await game.focused('start-new'); await expect(game.id('start-continue')).toHaveCount(0); await expect(game.id('keys')).toContainText('Lay a scent trail');
+  await game.focused('start-new'); await expect(game.id('start-continue')).toHaveCount(0);
   // On the first page Esc leads nowhere; Tab and the arrows go round.
   await page.waitForTimeout(300); await game.press('Escape'); await game.focused('start-new');
-  await game.press('Tab'); await game.focused('start-settings'); await game.press('Tab'); await game.focused('start-new'); await game.press('ArrowUp', 'Enter');
+  await game.press('Tab'); await game.focused('start-settings'); await game.press('Tab'); await game.focused('start-keys'); await game.press('Tab'); await game.focused('start-new'); await game.press('ArrowUp', 'Enter');
+  await game.focused('keys-back'); await expect(game.id('page-keys')).toContainText('Lay a scent trail'); await game.press('Enter'); await game.focused('start-keys'); await game.press('ArrowUp', 'Enter');
   await game.focused('set-autoCamera'); await game.press('Space', 'ArrowDown'); await game.focused('set-sensitivity'); await game.press('ArrowRight', 'ArrowRight', 'Tab'); await game.focused('set-invertY'); await game.press('Space', 'Tab', 'Space');
   await expect(page.locator('html')).toHaveAttribute('data-still', '');
   expect(JSON.parse((await game.kept('ant.settings'))!).data).toMatchObject({ autoCamera: false, sensitivity: 1.2, invertY: true, reducedMotion: true });
@@ -24,12 +25,8 @@ test('start screen, settings and play by keyboard alone', async ({ game, page })
 });
 
 test('the mouse steers as set, and losing it opens the start screen', async ({ game, page }) => {
-  // Chrome does not give the mouse to a window that is steered by a test, so the lock is played here.
+  await game.mouse();
   await page.addInitScript(() => {
-    let held: Element | null = null; const take = (e: Element | null) => { held = e; tell(); }, tell = () => setTimeout(() => document.dispatchEvent(new Event('pointerlockchange')));
-    Object.defineProperty(document, 'pointerLockElement', { get: () => held });
-    Element.prototype.requestPointerLock = function () { take(this); return Promise.resolve(); };
-    document.exitPointerLock = () => { if (held) take(null); };
     localStorage.setItem('ant.settings', JSON.stringify({ version: 1, data: { sensitivity: 2, invertY: true } }));
   });
   await game.open(); await game.id('start-new').click(); await game.playing(); await page.waitForTimeout(100);

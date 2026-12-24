@@ -7,7 +7,7 @@ import { BossHud } from './boss';
 import { h } from './dom';
 import { Messages } from './messages';
 import { TalkHud } from './talk';
-import { BOSS, COMPANION, DYING, ENDED, FLASH, HINT, MESSAGE, NOTICE, PROMPT, QUEST, SOIL, WARNING } from './texts';
+import { BOSS, COMPANION, DYING, FLASH, HINT, MESSAGE, NOTICE, PROMPT, QUEST, SOIL, WARNING } from './texts';
 
 const SHORT = 0.7, HINTED = 10;
 /** How long the word on the sound stays, in milliseconds. */
@@ -55,7 +55,7 @@ export class Hud {
   set shown(on: boolean) { this.root.classList.toggle('hidden', !on); }
 
   /** A short word on what the player just did. */
-  flash(text: string, bright = true): void { this.blow.textContent = text; this.blow.style.color = bright ? 'var(--amber)' : '#d6d0c0'; this.blowLeft = SHORT; }
+  flash(text: string, bright = true): void { this.blow.textContent = text; this.blow.style.color = bright ? 'var(--root)' : 'var(--straw)'; this.blowLeft = SHORT; }
   /** Something about the colony. @param game it happened in the game, and is not a word of the page round it, which waits */
   tell(text: keyof typeof MESSAGE | { text: string }, game = false): void { this.messages.tell(typeof text === 'string' ? MESSAGE[text] : text.text, game); this.speak(); }
   /** Said at once and for a short time, whatever else is shown. */
@@ -94,13 +94,12 @@ export class Hud {
     put(this.status, `Health ${Math.ceil(run.health.value)}   Energy ${Math.round(run.energy.value)}   Food in the nest ${run.store.total}   Ants ${run.ants}   Young ${run.brood.young.length}   Acid ${run.combat.sprays}`);
     const { errand, health, waiting } = run.nettle;
     put(this.companion, errand === 'with' ? COMPANION.health(Math.ceil(health), HERS) + (waiting ? `, ${COMPANION.still}` : '') : errand === 'down' ? COMPANION.down : '');
-    this.warning.classList.toggle('plate', !!this.boss.advice);
     this.companion.classList.toggle('low', errand === 'with' && health < HERS / 3);
     put(this.warning, run.enemy.attached && !run.dying ? WARNING.ridden : this.boss.advice ? this.boss.advice : lurks ? WARNING.lurks : ticksHint ? WARNING.ticks : '');
     const near = Math.hypot(walk.position.x, walk.position.z) < 6;
     const { partner } = run, answer = foe && !loaded ? (foe === run.boss ? (run.boss.state === 'held' ? BOSS.hold : '') : PROMPT.enemy(Math.ceil((foe.health / HEALTH) * 100))) : run.dialogue.box ? '' : partner ? PROMPT.talk(NAMES[partner.who]) : run.prompt === 'digging' ? PROMPT.digging(run.mandibles.progress) : run.prompt ? PROMPT[run.prompt] : walk.stem ? PROMPT.letGo : walk.within ? PROMPT.climb : run.soilTo ? SOIL[run.soilTo] : loaded && !run.inside && near ? PROMPT.carry : '';
     this.talk.read(run, walk.up, smells);
-    put(this.prompt, run.ended ? ENDED(Math.floor(run.seconds / 60), run.playerDeliveries + run.colony.deliveries) : run.dying ? DYING : run.notice ? NOTICE[run.notice] : answer);
+    put(this.prompt, run.dying ? DYING : run.notice ? NOTICE[run.notice] : answer);
   }
 
   /** Every picture. @param fed a tick feeds on the player @param aims shows the dot to aim with */

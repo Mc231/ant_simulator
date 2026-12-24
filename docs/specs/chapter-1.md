@@ -278,8 +278,8 @@ After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, a
 ## 9. Screens, saving, figures
 
 ### 9.1 Screens
-- **Start screen:** name of the game, **Continue** (when a game stands in memory, otherwise only with a readable save; shows quest, ants and playing time), **New colony**, **Settings**, keys. New colony with a save present asks "This replaces your colony of 23 ants" → **Replace** / **Cancel**, Cancel focused.
-- While the start screen, the question, settings or the chapter page is open: the simulation stands still, the mouse is released, held keys are cleared, and keys go only to the page (`Tab`, arrows, `Enter`, `Esc` = Cancel or back). In play `Tab` changes the tracked quest and does not move the focus.
+- **Start screen:** name of the game, **Continue** (when a game stands in memory, otherwise only with a readable save; shows quest, ants and playing time), **New colony**, **Settings**, **Keys** (a page of its own). Look and wording of all pages: [screens.md](screens.md) §4; over a game that was running this page is the pause. New colony with a save present asks "This replaces your colony of 23 ants" → **Replace** / **Cancel**, Cancel focused.
+- While the start screen, the question, settings, the list of keys or the chapter page is open: the simulation stands still, the mouse is released, held keys are cleared, and keys go only to the page (`Tab`, arrows, `Enter`, `Esc` = Cancel or back). In play `Tab` changes the tracked quest and does not move the focus.
   **Where pages lead:** Settings and the question return to the page they were opened from. **Keep playing** and `Esc` on the chapter page return to play. `Esc` in play opens the start screen over the standing game, which stays in memory; there **Continue** (or `Esc`) goes on with exactly that game, also in the middle of a fight, and loads nothing.
   Only after opening the page anew does Continue load the save. On the first start screen `Esc` does nothing. Closing the page during a fight loses what happened since the last successful save, normally the one at the start of the fight; the start screen says so then: "In a fight the colony is not saved".
   In play the automatic camera needs no mouse, so a refused mouse lock changes nothing: "Click to look with the mouse".
@@ -294,7 +294,7 @@ After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, a
 | Nettle | "Nettle waits here", "Nettle comes with you", "Nettle 34 / 60" | `companion` |
 | events | "A new ant is born", "Quest done: Room to Grow", "The colony is saved" (first time only) | `message` |
 | boss | "Longshadow" and bar; "It is held! Bite!", "It lifts its legs. Run!", "It will jump. Move!" | `boss`, `message` |
-| pages | as above | `start-continue`, `start-new`, `start-settings`, `replace-yes`, `replace-no`, `chapter-page`, `chapter-keep`, `chapter-start` |
+| pages | as above | `start-continue`, `start-new`, `start-settings`, `start-keys`, `keys-back`, `replace-yes`, `replace-no`, `chapter-page`, `chapter-keep`, `chapter-start`, `page-ended`, `ended-start` |
 
 - Text contrast at least 4.5:1, size at least 20 px; nothing is told by colour alone. Dialogue and messages are also written to a polite live region. With reduced motion: no pulsing marks, no shaking of the picture when it lands or drums, crumbs do not fly.
 
@@ -330,7 +330,7 @@ After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, a
   The random numbers continue from `seed` + `playS` in ticks. From there the game is deterministic.
 - **A rejected save** is first copied to `ant.save.broken`, or to `ant.save.broken2` if the first exists (the second may be overwritten). Only when the copy was written may `ant.save` be replaced. If no copy can be written, the start screen says so and New colony asks "The old save cannot be kept. Start anyway?". Text otherwise: "The saved colony could not be read. A copy was kept".
 - A write that fails leaves the old save as it is and shows "Saving does not work in this browser" once per visit; the game goes on.
-- A colony that has died out deletes the save when `Enter` is pressed after "The colony has died out".
+- A colony that has died out: 3 s later a page says so. Only its button **Start again**, chosen by a fresh `Enter`, `Space` or click, deletes the save. Losing the mouse, `Esc`, another window or tab, closing and reloading delete nothing ([screens.md](screens.md) §4.9). If the browser does not delete it, the start screen says so.
 - `ant.runs`, `ant.settings`, `ant.hints` and `ant.firstRun` stay as they are.
 
 ### 9.3 Figures
@@ -351,18 +351,18 @@ After `m4.done.3` a page over the picture: "Chapter 1 complete", playing time, a
 
 **Pages (`src/ui`)**
 - New colony after a question does not delete the old save; the first save of the new colony replaces it (30 s, `Esc`, or closing the page). Its seed is random. The question also comes when a game stands in memory only.
-- Died out: `Enter` (or `Esc`) deletes the save and leads to the start screen, without Continue.
+- Died out: **Start again** deletes the save and leads to the start screen, without Continue. Until F-08 `Enter`, `Esc` and every loss of the mouse did so.
 - Behind the first page stands the saved colony, or the new one, seen from beside a searching nestmate; behind `Esc` what the player saw. The simulation stands still.
 - `Esc` is noticed as a key and as the loss of the mouse; within 0.25 s after the start screen has opened it does not close it again. Losing the mouse in another way, such as changing windows, opens the start screen too.
 - "The colony is saved" is told once per browser, stored in `ant.hints`. When this happens on leaving play, it stands on the start screen.
 - **Messages** (`ui/messages.ts`): each stands for 3 s, the next waits. What happened in the game ("A new ant is born", "The room is larger now", quests) comes before what the page says ("The colony is saved", the mouse, storage), which steps back for it and is told afterwards. The same words wait only once. A new colony forgets them.
-- Settings: automatic camera, mouse sensitivity, invert, reduced motion. Quality is stored but changes nothing yet, and there is no sound, so neither is shown.
-- Failed files give the message with **Retry** (loads the page again); there are no silent retries. The bar counts files, not bytes. A lost graphics card saves and offers **Reload**.
+- Settings: automatic camera, mouse sensitivity, invert, reduced motion. Quality is stored but changes nothing yet, so it is not shown; the sound has its own group ([sound.md](sound.md) §5).
+- Failed files give the message with **Retry** (loads the page again); there are no silent retries. The dots count files, not bytes. A lost graphics card saves and offers **Reload**.
 - `?play` starts a new colony with seed 1 at once and neither reads nor writes a save.
 
 **Still missing:** the designed read-out in play with a sure contrast on bright ground (F-08).
 
-**Tests:** `save.test.ts` covers Q11, `queen.test.ts` Q17, as far as the systems exist. `e2e/menu.spec.ts` and `e2e/save.spec.ts` cover the parts of Q13 and Q14 about the start screen, question, reload, broken and blocked storage; `e2e/boss.spec.ts` those about march, fight, chapter page and retreat.
+**Tests:** `save.test.ts` covers Q11, `queen.test.ts` Q17, as far as the systems exist. `e2e/menu.spec.ts` and `e2e/save.spec.ts` cover the parts of Q13 and Q14 about the start screen, question, reload, broken and blocked storage; `e2e/boss.spec.ts` those about march, fight, chapter page and retreat; `e2e/screens.spec.ts` every page by keys and mouse, and the failures.
 
 ## 10. Architecture
 

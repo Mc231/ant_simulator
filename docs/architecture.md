@@ -48,12 +48,16 @@ Legs (`Gait` works out where the feet stand), camera (`FollowCamera` works out w
 
 ## Screens (`src/ui`)
 
-Plain DOM and one style sheet, no framework.
+Plain DOM and style sheets, no framework. Look and rules: [specs/screens.md](specs/screens.md).
 
 | File | What it does |
 |---|---|
 | `shell.ts` | Leads from page to page and into the game, saves, holds the settings in use. States: `loading`, `title`, `paused`, `play`; the rules run only in `play` |
-| `menu.ts` | Start screen, question, settings, end of the chapter; keyboard and focus |
+| `menu.ts` | The frame of every page: which is open, focus, keys, mouse, trail |
+| `pages.ts` | Builds the pages: main menu and pause, question, settings, keys, end of the chapter, colony died out |
+| `keys.ts` | Which keys count as fresh: a key that was down when the page opened counts only when pressed anew |
+| `parts.ts`, `icons.ts`, `trail.ts` | Headings, choices, key caps, texts with keys in braces; own icons; the dotted scent trail |
+| `tokens.css` | The only style sheet with colours, sizes, scale and font. `ui.css` is shared, `pages.css` for pages, `hud.css` for play |
 | `hud.ts` | What is written over the picture in play, and the live region |
 | `messages.ts` | Which message about the colony is shown, one after the other; the game before the page. `urge` puts what must be read at once in their place |
 | `boss.ts` | Longshadow's name and health, and the words for what to do; which of them applies is worked out by `game/advice.ts` |
@@ -62,6 +66,9 @@ Plain DOM and one style sheet, no framework.
 | `texts.ts` | Every text |
 
 - `render/play.ts` puts world, shell and rules together. Another colony replaces the `Session` without loading anew, so views ask for the present one (`() => run`) and never keep it.
+- Sizes are in `rem`; the size of `html` grows with the window (`--u`, 1 to 1.6).
+- A save is deleted in one place, `Shell.bury`, from the button on the page of a colony that has died out. `SaveBook.clear` tells whether it worked.
+- The font in `src/ui/fonts` is made by `tools/assets/font.sh`; the game needs neither the script nor Python.
 - `Controls.active` is off while a page is open; switching it forgets held keys and gives the mouse back.
 
 ## Sound (`src/audio`)

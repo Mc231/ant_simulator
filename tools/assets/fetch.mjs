@@ -1,11 +1,14 @@
 // Downloads the CC0 Poly Haven assets in manifest.json into public/assets.
 // `--lock` resolves URLs and checksums from the API into lock.json; a plain run uses only the lock file.
+// `--fonts <folder>` downloads the sources of the fonts there instead; font.sh makes from them what is delivered with the game.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 
 const here = import.meta.dirname;
-const outDir = resolve(here, '../../public/assets');
+const fonts = process.argv.includes('--fonts') ? process.argv[process.argv.indexOf('--fonts') + 1] : null;
+if (fonts === undefined) throw new Error('--fonts needs a folder');
+const outDir = fonts ? resolve(fonts) : resolve(here, '../../public/assets');
 const lockPath = join(here, 'lock.json');
 const headers = { 'User-Agent': 'asset-fetch' };
 const md5 = (b) => createHash('md5').update(b).digest('hex');
@@ -28,16 +31,18 @@ async function lock() {
       } else add(`hdris/${id}.hdr`, api.hdri[res].hdr);
     }
   }
+  // Fonts are pinned by hand to a commit of their source.
+  files.push(...JSON.parse(readFileSync(lockPath, 'utf8')).filter((f) => f.font));
   writeFileSync(lockPath, JSON.stringify(files, null, 1) + '\n');
 }
 
 if (process.argv.includes('--lock')) await lock();
-const files = JSON.parse(readFileSync(lockPath, 'utf8'));
+const files = JSON.parse(readFileSync(lockPath, 'utf8')).filter((f) => !!f.font === !!fonts), host = fonts ? 'raw.githubusercontent.com' : 'dl.polyhaven.org';
 let total = 0;
 async function get(f) {
   const dest = resolve(outDir, f.path);
   if (!dest.startsWith(outDir + sep)) throw new Error(`Path outside the asset folder: ${f.path}`);
-  if (new URL(f.url).hostname !== 'dl.polyhaven.org') throw new Error(`Unexpected host: ${f.url}`);
+  if (new URL(f.url).hostname !== host) throw new Error(`Unexpected host: ${f.url}`);
   total += f.size;
   if (existsSync(dest) && md5(readFileSync(dest)) === f.md5) return;
   const res = await fetch(f.url, { headers });

@@ -1,21 +1,25 @@
 import { NAMES } from '../game/lines';
+import { QUEST_IDS, type QuestId } from '../game/quest-data';
 import type { Quests } from '../game/quests';
 
 /** Every text of the screens and the read-out. Spoken lines are in `game/lines.ts`. */
 export const NAME = 'Ant Simulator';
 
 export const START = { continue: 'Continue', fresh: 'New colony', settings: 'Settings', keys: 'Keys' };
+/** The first page when it stands over a game. */
+export const PAUSE = { title: 'Paused', colony: 'Your colony', ants: 'Ants', young: 'Young', food: 'Food' };
 export const ASK = {
   replace: { title: 'Start a new colony?', text: (ants: number) => `This replaces your colony of ${ants} ${ants === 1 ? 'ant' : 'ants'}`, yes: 'Replace', no: 'Cancel' },
   lose: { title: 'Start a new colony?', text: () => 'The old save cannot be kept. Start anyway?', yes: 'Start anyway', no: 'Cancel' },
 };
-export const SETTINGS = { title: 'Settings', autoCamera: 'Automatic camera', sensitivity: 'Mouse sensitivity', invertY: 'Invert mouse up and down', reducedMotion: 'Reduced motion', volume: 'Volume', music: 'Music', muted: 'Mute', back: 'Back' };
+export const SETTINGS = { title: 'Settings', camera: 'Camera and mouse', comfort: 'Comfort', sound: 'Sound', on: 'On', off: 'Off', follows: 'It follows the ant. A and D steer', autoCamera: 'Automatic camera', sensitivity: 'Mouse sensitivity', invertY: 'Invert mouse up and down', reducedMotion: 'Reduced motion', volume: 'Volume', music: 'Music', muted: 'Mute', back: 'Back' };
 export const SOUND = { on: 'Sound on', off: 'Sound off', none: 'Sound is not available in this browser' };
 export const NOTE = {
   broken: 'The saved colony could not be read. A copy was kept',
   lost: 'The saved colony could not be read, and no copy of it could be made',
   unsaved: 'Saving does not work in this browser',
   battle: 'In a fight the colony is not saved',
+  undeleted: 'The old colony could not be deleted. It will be back when the page is opened again',
 };
 export const FAILED = {
   gpu: { title: 'This game needs WebGPU', text: 'Please use a current desktop version of Chrome.' },
@@ -24,10 +28,16 @@ export const FAILED = {
 };
 export const LOADING = 'Loading the forest';
 
-export const KEYS: readonly (readonly [readonly string[], string])[] = [
-  [['W', 'S'], 'Walk'], [['A', 'D'], 'Turn'], [['Shift'], 'Run'], [['Mouse'], 'Look, after a click'], [['E'], 'Talk, bite, take food, dig, eat'], [['Q'], 'Put down'], [['C'], 'Climb grass, let go'],
-  [['Space'], 'Lay a scent trail'], [['F'], 'Smell trails, and the way in the nest'], [['R'], 'Call for help, also to dig'], [['X', 'Right mouse'], 'Spray acid'], [['G'], 'Nettle waits, or comes'], [['Tab'], 'Next quest'], [['V'], 'View from behind'], [['T'], 'Automatic camera'], [['M'], 'Sound on or off'], [['Esc'], 'This menu'],
-];
+/** The page of the keys, in its order. Keys stand in braces. */
+export const KEYS = {
+  title: 'Keys', back: 'Back',
+  groups: [
+    [['Move', [['{W} {S}', 'Walk'], ['{A} {D}', 'Turn'], ['{Shift}', 'Run'], ['{Mouse}', 'Look, after a click'], ['{C}', 'Climb grass, let go'], ['{V}', 'View from behind'], ['{T}', 'Automatic camera']]],
+      ['Work', [['{E}', 'Talk, bite, take food, dig, eat'], ['{Q}', 'Put down'], ['{Space}', 'Lay a scent trail'], ['{F}', 'Smell trails, and the way in the nest']]]],
+    [['Together', [['{R}', 'Call for help, also to dig'], ['{G}', 'Nettle waits, or comes'], ['{X} or {Right mouse}', 'Spray acid']]],
+      ['Game', [['{Tab}', 'Next quest'], ['{M}', 'Sound on or off'], ['{Esc}', 'Pause']]]],
+  ],
+} as const;
 
 export const HINT = 'Esc: menu and keys';
 /** Until the first talk of a new colony. */
@@ -47,7 +57,7 @@ export const COMPANION = { hint: 'G: Nettle waits, or comes', waits: 'Nettle wai
 export const SOIL = { out: 'Carry the soil outside', farther: 'Too close to the entrance', here: 'Q to drop the soil here' };
 export const NOTICE = { empty: 'The store is empty', full: 'Not hungry', loaded: 'Q to drop, then bite', 'no-acid': 'No acid left. It fills up slowly, faster in the nest', 'no-soil': 'Nothing left to dig', near: 'Too close to the entrance. Pick it up and carry it farther', nobody: 'Nobody is free to help', enough: 'They are digging already' };
 export const DYING = 'This ant has died. You go on as another one';
-export const ENDED = (minutes: number, food: number) => `The colony has died out. ${minutes} minutes, ${food} food brought in. Press Enter to go on`;
+export const ENDED = { title: 'The colony has died out', text: (minutes: number, food: number) => `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}, ${food} food brought in`, button: 'Start again' };
 export const WARNING = { ridden: 'A tick is on you. Sprint to shake it off', lurks: 'You smell a tick in the grass above you', ticks: 'Ticks are armoured. Spray acid (right mouse button) to turn one over. R calls for help' };
 export const FLASH = { strike: 'Hit!', clank: 'Armour. Get behind it or use acid', alarm: 'Help is coming', help: 'They come to dig', dump: 'One load less',  shaken: 'It fell off! Attack now', dead: 'Tick killed. Take its meat', auto: 'Automatic camera on', manual: 'Automatic camera off' };
 /** The fight with Longshadow. */
@@ -66,13 +76,21 @@ export const CHAPTER = {
 export const MESSAGE = { born: 'A new ant is born', saved: 'The colony is saved', grown: 'The room is larger now', mouse: 'Click to look with the mouse' };
 export const QUEST = { done: (name: string) => `Quest done: ${name}`, ready: (who: string) => `Done. Go back to ${who}` };
 
-/** The tracked quest with its count, or whom to go to; empty without one. */
-export function questLine(quests: Quests): string {
-  const id = quests.tracked;
-  if (!id) return '';
+/** A quest with its count, or whom to go to. */
+export function questText(quests: Quests, id: QuestId): string {
   const { name, giver, ender, goal, what } = quests.def(id), state = quests.state[id];
   if (id === 'S1' && state === 'active') return `${name}: ${quests.s1Step === 'searching' ? (quests.s1TickDead ? 'free her' : 'look by the big stone') : 'walk home with her'}`;
   return `${name}: ${state === 'open' ? `talk to ${NAMES[giver]}` : state === 'ready' ? `go back to ${NAMES[ender]}` : `${quests.count(id)} / ${goal} ${what}`}`;
+}
+/** The tracked quest; empty without one. */
+export const questLine = (quests: Quests): string => (quests.tracked ? questText(quests, quests.tracked) : '');
+
+export interface QuestNote { state: 'tracked' | 'open' | 'done'; text: string }
+/** All that the colony knows of: the tracked quest, the others that are open, those that are done. */
+export function questNotes(quests: Quests): QuestNote[] {
+  const note = (id: QuestId): QuestNote => (quests.state[id] === 'done' ? { state: 'done', text: quests.def(id).name } : { state: id === quests.tracked ? 'tracked' : 'open', text: questText(quests, id) });
+  const all = QUEST_IDS.filter((id) => quests.state[id] !== 'closed').map(note), order = ['tracked', 'open', 'done'];
+  return all.sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state));
 }
 
 export const duration = (seconds: number): string => {

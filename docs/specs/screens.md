@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Status | Approved in advance by the owner, review passed |
-| Workflow phase | spec-approved (see ~/.claude/skills/feature) |
+| Status | Approved in advance by the owner, review passed. Slices 1 and 2 of §8 are built, see §10 |
+| Workflow phase | implementation (see ~/.claude/skills/feature) |
 | Platform | Desktop Chrome, 1280×720 to 2560×1440; texts, sizes and display rules are chosen so that phones can follow |
 | Roadmap | F-08 with idea I-07, built after F-07 |
 | Builds on | [chapter-1.md](chapter-1.md) §5, §7 to §9, [sound.md](sound.md) §5. Where §9 of this document lists a difference, this document counts |
@@ -69,9 +69,9 @@ Nothing is smaller than 20 except the names on the map. No capitals for whole wo
 - **Spacing:** steps of 4, 8, 12, 20, 32, 56. Read-outs keep 24 from the edges of the window. Words of pages begin at 7% of the width.
 - **Plate:** no frame, no shadow, no bar at the side. Its edge is slightly uneven like cut soil: one small SVG as `border-image` with `fill`, corners about 6, padding 8 by 14. Three uses only: read-outs, talk box, key caps. Pages have no plate: they darken the picture.
 - **Menu choice:** plain words, no box. With the focus: amber trail up to it, the word in `root`; the others in `straw`. The mouse over a choice gives it the focus, but only once it has moved on this page. In forced colours the trail is hidden and the choice has an outline of 3 in `Highlight`. Clickable height at least 44.
-- **Trail** (`ui/trail.ts`): an SVG path in the 48 left of the words, `stroke-dasharray: 0 12`, round ends, width 5, slightly curved, with a drop at its end. When the focus moves it is laid anew in 180 ms.
+- **Trail** (`ui/trail.ts`): dots in the 48 left of the words, about 12 apart and 5 wide, each a little different in size and place, fainter towards the beginning, on a slight curve with a drop at its end. When the focus moves it is laid anew in 180 ms.
 - **Movement:** plates fade in 120 ms and out 250 ms and do not slide. Only danger may pulse, twice, then stand. With reduced motion: no fades, trail at once, no pulse.
-- **Icons:** own SVG paths in `ui/icons.ts`, 24×24, filled, no thin lines: star, drop (acid), triangle (danger), loudspeaker on and off. Everything else is a word, since a new player does not know signs.
+- **Icons:** own SVG paths in `ui/icons.ts`, 24×24, filled, no thin lines: star, drop (acid), triangle (danger), check mark (done), loudspeaker on and off. Everything else is a word, since a new player does not know signs.
 
 ## 4. Pages
 Common to all pages: `role="dialog"`, name from its heading, focus never leaves the page. Test ids are those of today unless marked **new**.
@@ -152,7 +152,7 @@ Full `soil`. 24 dots; `floor(24 × share of the files)` are amber, never fewer t
      Mute                       Off   ( ▯)
      Back
 ```
-Order, ids and ranges as today: `set-autoCamera`, `set-sensitivity`, `set-invertY`, `set-reducedMotion`, `volume`, `music`, `muted`, `sound-unavailable`, `settings-back`. Rows are 44 high, sliders 140 wide, so all fits into the text column and at 1280×720 without scrolling. Changes count at once. `Tab` leads from row to row, arrows too except on sliders. Switch and slider are native inputs; "On" and "Off" are written out; filled part `root`, focus an amber outline of 3. Picture quality is not shown while it changes nothing.
+Order, ids and ranges as today: `set-autoCamera`, `set-sensitivity`, `set-invertY`, `set-reducedMotion`, `volume`, `music`, `muted`, `sound-unavailable`, `settings-back`. Rows are 44 high and 440 wide, sliders 140, so all fits into the text column and at 1280×720 without scrolling. Changes count at once. `Tab` leads from row to row, arrows too except on sliders. Switch and slider are native inputs; "On" and "Off" are written out; filled part `root`, focus an amber outline of 3. Picture quality is not shown while it changes nothing.
 
 ### 4.6 Pause (`page-start`, state `paused`)
 ```
@@ -276,7 +276,8 @@ Something of a lower rank waits and comes afterwards (messages) or comes back wh
 - **Danger** (`warning`): triangle, 26, `coral`, plate: "A tick is on you. Sprint to shake it off", then the advice in the fight, then "You smell a tick in the grass above you". The red edge of the picture stays, at most 55% dark, so that texts at the edge stay readable.
 - **Boss** (F-07: `ui/boss.ts`, `game/advice.ts`, texts `BOSS`; ids, texts and conditions stay). Bar `boss`, `role="meter"`: name and health, 420 wide, top centre, a notch at 400 of 600, from where it leaps.
   **Alert** (`message`, 38, over everything in the upper place): "It lifts its legs. Run!", "It will jump. Move!" in `coral` with the triangle; "It is held! Bite!" in `moss`, under it a bar that runs out in the 5 s of the hold.
-  **Advice** (`warning`): such as "They let go. R calls them back to its legs". While an alert stands it is hidden, today both stand there. "Stay behind it until they hold its legs" is what is said most of the time: it is no danger, has the rank and look of a guide (`root`, no triangle), and so has "Something large is breathing". The words on the march ("Twelve march with you …") are messages of the game; "Acid in its eyes! …" is a short word, "Hold E to bite" a prompt.
+  **Advice** (`warning`): such as "They let go. R calls them back to its legs". While an alert stands it is hidden, today both stand there. "Stay behind it until they hold its legs" is what is said most of the time: it is no danger, has the rank and look of a guide (`root`, no triangle), and so has "Something large is breathing". The others are warnings: "You are leaving the fight. Go back, or it is lost", "You cannot win alone. …", "Too few are left to hold it. …".
+  **After a bite that did next to nothing** the same advice has other words (`BOSS.hard`), such as "Its hide is too hard now. Bite when they hold its legs": with the look of the advice it stands for. The words on the march ("Twelve march with you …") are messages of the game; so are the ends of the fight ("The fight is lost. …", "Longshadow is dead"). "Acid in its eyes! …" and "They run back to its legs" are short words, "Hold E to bite" a prompt.
 - **Talk box** (`talk`, `talk-name`, `talk-line`): 760 wide, at most 88% of the window, 7% above the lower edge, always as high as two lines so that it does not jump. Name in `straw` 600, line in 26 `root`, at the right `[E]` with "next", at the last line "close". Text stands there at once. **Call-out** (`call`): name in `straw`, line in `root`, 20, 4 s.
 
 ### 5.5 Map
@@ -300,9 +301,9 @@ All other texts of `texts.ts` stay. Spoken lines stay as in the story file.
 | Path | New or changed |
 |---|---|
 | `src/ui/tokens.css` | **New.** Colours, sizes, scale, font. The only place with a colour or a size for the screens |
-| `src/ui/ui.css`; `src/ui/fonts/` | Uses tokens only, split into `pages.css` and `hud.css`; **new:** `commissioner.woff2` and `OFL.txt`, preloaded by `index.html` |
+| `src/ui/ui.css`; `src/ui/fonts/` | Use tokens only: `pages.css` and `hud.css` (**new**) for pages and read-out, `ui.css` for what both share; **new:** `commissioner.woff2` and `OFL.txt`, preloaded by `index.html` |
 | `src/ui/trail.ts`, `icons.ts`, `parts.ts` | **New.** Trail; icon paths; plate, key cap, bar, text with keys in braces |
-| `src/ui/menu.ts` | Frame of a page, focus and keys; `src/ui/pages.ts` (**new**) builds the pages of §4 |
+| `src/ui/menu.ts` | Frame of a page, focus and keys; `src/ui/keys.ts` (**new**) which keys count as fresh; `src/ui/pages.ts` (**new**) builds the pages of §4 |
 | `src/ui/hud.ts`, `boss.ts`, `talk.ts`, `messages.ts`, `notices.ts`, `texts.ts` | New look; `hud.ts` draws what `Readout` says |
 | `src/game/readout.ts`, `title-scene.ts` | **New, pure.** What is shown when; extras of §4.3 |
 | `src/game/minimap.ts`, `src/render/minimap.ts` | `names`; tokens, sizes, order of drawing |
@@ -331,8 +332,8 @@ All other texts of `texts.ts` stay. Spoken lines stay as in the story file.
 | U12 | Failures: no WebGPU, one file blocked, lost graphics (also in the 3 s of U13), broken save with and without copy, blocked storage (hints too), no Web Audio, font blocked | E2E `screens.spec.ts`, `save.spec.ts` |
 | U13 | Died out. In the 3 s and on the page: mouse lost, window and tab changed, `Esc`, Space and Enter held since before, reload: the save is there each time, and after a reload Continue. Fresh `Enter`, fresh Space, click: deleted. `removeItem` that throws, and one that does nothing: note, menu without Continue, New colony plays | E2E `save.spec.ts`; `clear()` in unit `save.test.ts` |
 | U14 | Cost of read-out and menu, as below | `e2e/screens.bench.ts` |
-| U15 | Only `tokens.css` holds colours, among the style sheets | unit, reads the files |
-| U16 | Loading: share 0, 0.5, 0.4, 1 gives 0, 12, 12, 24 dots; the name of the game stands at the same place (±1 px) before and after the change to the menu; then no `loading` is left | dots: pure function `dots(share, before)`, unit; the page: E2E `screens.spec.ts` |
+| U15 | Only `tokens.css` holds colours, among the style sheets | unit `style.test.ts`, reads the files |
+| U16 | Loading: share 0, 0.5, 0.4, 1 gives 0, 12, 12, 24 dots; the name of the game stands at the same place (±1 px) before and after the change to the menu; then no `loading` is left | dots: pure function `reached(share, before)`, unit `trail.test.ts`; the page: E2E `screens.spec.ts` |
 | U17 | Pictures per second over 5 s without the limit of the screen: at most 61 behind the main menu, 31 behind pause; above 61 again in the first second of play | `e2e/screens.bench.ts` |
 | U18 | Forced colours (`emulateMedia`): on every page the choice with the focus has a visible outline, no other has | E2E `screens.spec.ts` |
 | U19 | Quest line of M4 in each state: open, too few ants, call them, march, fight, ready; same words in `quest`, `start-quest` and pause | unit `texts.test.ts`, E2E `screens.spec.ts` |
@@ -375,9 +376,27 @@ Taken without waiting (`CLAUDE.md`); the owner can change each later.
 | 7 | The forest, not the nest, behind the menu | Light, depth and grass sell the game; the nest is dark. The view is there already and its cost known |
 | 8 | No entry for racing until it exists; the other choices stay in today's order, Keys last | A dead entry promises something; nobody has to learn anew |
 | 9 | Died out becomes a page after 3 s; only its button deletes | Today losing the mouse deletes the save. `Esc` means "back" everywhere, so it must not delete |
-| 10 | One font file, Commissioner | Free to deliver, two voices in one file. Checked on 2026-12-24: licence and axes in the Google Fonts list. If `OFL.txt` reserves the name, the reduced file gets another one |
+| 10 | One font file, Commissioner | Free to deliver, two voices in one file. Checked on 2026-12-24: licence and axes in the Google Fonts list. `OFL.txt` reserves no name, so the reduced file keeps it |
 
-**To be found out while building:** size of the reduced font (over 80 KB: leave out `VOLM`); whether 10 extras stay within 14 ms; whether the energy bar is there too often from 75 down; how the uneven edge looks at scale 1.
+**To be found out while building:** whether 10 extras stay within 14 ms; whether the energy bar is there too often from 75 down.
+
+## 10. As built
+### Slices 1 and 2: ground and pages
+| What | How it is, or differs from the text above | Why |
+|---|---|---|
+| Font | 56.7 KB with `FLAR` and `VOLM`. `tools/assets/font.sh` makes it again; copyright and licence also stay inside the file | Under the limit of 80 KB |
+| Trail | Single circles, not a dashed line; laid one after the other in 180 ms | A dash is always the same: it looked like the border of a web page. The uneven dots are fixed, so the trail is the same every time |
+| Plate and cap | Ground of the cap: `root` at 13%. Their colours stand once more inside the small pictures in `tokens.css` | A picture inside a style sheet cannot take a colour from outside. Who changes `--soil` changes `--plate` too |
+| Check mark | Own icon `check` | The font has no ✓ |
+| Hidden for the ear | A finished quest in the pause is read out with "(done)" | The check mark alone says nothing there |
+| Double click | A `click` with `detail` above 1 counts nowhere on a page, and its press moves no focus | Works also when the second page has another choice at the same place |
+| `Esc` | The 0.25 s end as soon as another page is opened | Whoever goes on to Settings quickly gets back quickly |
+| Dying out | `Shell.darken` counts 90 steps of the rules (test id `dusk`), then `Menu.end`. `Shell.bury` is the only place that calls `SaveBook.clear` | One place to look at when a save is lost |
+| Lost graphics | The open page is closed before the fault is shown | Otherwise its keys would still be heard behind it |
+| Tab changed (U13) | Loss of the window's focus is real in the test; the hidden tab is played | Playwright cannot make Chrome hide a page |
+| Contrast of a cap | `root` on a cap over white: 5.7 on a page, 7.3 on a plate | Worked out, not measured in the picture (U7, slice 6) |
+
+**In between, until slices 4 and 5:** every text in play already stands on a plate, in the new font and scale, and nothing uses amber for words. Places and rules of what is shown are the old ones, moved a little so that nothing overlaps. Boss bar and warning still have no triangle, prompts name their key without a cap (`keyed` in `parts.ts` makes one from `{E}`), the sound message stands bottom right without its loudspeaker, `live-sound` is missing. The map has its old colours and font. The chapter page already has the new frame. The large ant still stands in the middle of the main menu, partly under the shade, until slice 3.
 
 ## Review log
 | Phase | Round | Reviewer | Blockers / should / nits | Result | Link |
