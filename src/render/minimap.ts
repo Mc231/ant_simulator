@@ -1,5 +1,5 @@
 import { FOOD_NAMES, starAt, starOf, wayOf } from '../game/goals';
-import { dangerAt, level, MapView, marksOf, names, RANGE, RIM, ROOMS, toRim, type Dangers, type Place, type Rank } from '../game/minimap';
+import { dangerAt, level, MapView, marksOf, names, placeName, RANGE, RIM, ROOMS, toRim, type Dangers, type Place, type Rank } from '../game/minimap';
 import type { Session } from '../game/session';
 import { HALF, LAYOUT, NEST_RADIUS, type FoodKind, type Vec2 } from '../sim/config';
 import { NODE_IDS, type Nest, type NodeId } from '../sim/nest';
@@ -18,7 +18,7 @@ const LETTERS = 14;
 /** How a place is drawn: its colour, and whether there is anything left. */
 interface Spot extends Place { colour: string; full?: boolean }
 
-/** The round map in the corner, drawn on a small canvas of its own over the game, and under it how far the dotted way is. */
+/** The round map in the corner, drawn on a small canvas of its own over the game, and under it where the player is in the nest and how far the dotted way is. */
 export function createMinimap(game: () => Session, nest: Nest, parent: HTMLElement): { update(dt: number, ahead: Vec3, up: Vec3): void } {
   const canvas = h('canvas', { testid: 'minimap', role: 'img' }), caption = h('p', { class: 'plate', 'aria-hidden': 'true', testid: 'map-caption' }), g = canvas.getContext('2d')!, view = new MapView();
   parent.append(h('div', { class: 'map' }, canvas, caption));
@@ -129,8 +129,8 @@ export function createMinimap(game: () => Session, nest: Nest, parent: HTMLEleme
     // Ticks are small red crosses, over everything else; one on the player's back needs no mark.
     for (const { x, y } of dangers.ticks) { g.beginPath(); for (const s of [-1, 1]) { g.moveTo(x - 4, y - 4 * s); g.lineTo(x + 4, y + 4 * s); } g.lineWidth = 5; g.strokeStyle = soil; g.stroke(); g.lineWidth = 2.5; g.strokeStyle = '#ff5a43'; g.stroke(); }
     g.restore();
-    const words = `${way.label} ${Math.round(way.distance)} cm`, all = `Map. ${words}.${goal}`;
-    if (caption.textContent !== words) caption.textContent = words;
+    const words = `${way.label} ${Math.round(way.distance)} cm`, place = inside ? placeName(nest, p) : '', all = `Map. ${place && `${place}. `}${words}.${goal}`, both = `${place} ${words}`;
+    if (caption.dataset.text !== both) { caption.dataset.text = both; caption.replaceChildren(...(place ? [h('span', { class: 'place' }, place), ' '] : []), h('span', {}, words)); }
     if (canvas.getAttribute('aria-label') !== all) canvas.setAttribute('aria-label', all);
   };
 

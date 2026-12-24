@@ -15,7 +15,8 @@
     "e2e": "playwright test",
     "bench:sound": "BENCH=1 playwright test --workers=1 sound.bench",
     "bench:screens": "BENCH=1 playwright test --workers=1 screens.bench",
-    "bench:chapter": "BENCH=1 playwright test --workers=1 chapter-perf.bench"
+    "bench:chapter": "BENCH=1 playwright test --workers=1 chapter-perf.bench",
+    "bench:nest": "BENCH=1 playwright test --workers=1 nest-way.bench"
   },
   "dependencies": {
     "meshoptimizer": "^1.3.0",

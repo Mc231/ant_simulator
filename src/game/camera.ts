@@ -18,6 +18,8 @@ const NEUTRAL: Record<ViewMode, number> = { first: 0.08, third: 0.36 };
 const TURN_WALK = 2.7, TURN_SPRINT = 2.1, ANSWER = 0.07, TILT = 0.3;
 /** How far it looks for walls and slopes, and how long it leaves the tilt to the mouse. */
 const WALL_AHEAD = 2.4, SLOPE_AHEAD = 1.3, HANDS_OFF = 1.5, WIDER = 7;
+/** A mouse that is only touched does not take the view from whoever is led: it has to move so many pixels within so many seconds. */
+const TOUCH = 12, TOUCH_TIME = 0.25;
 /** In a tunnel: how eagerly it follows the bends, and its fastest turn; and behind an ant that follows the line, also with reduced motion. */
 const FOLLOW = 4, FOLLOW_MOST = 2.4, LEAD_MOST = 3, LEAD_CALM = 1.5;
 
@@ -39,6 +41,8 @@ export class FollowCamera {
   private turning = 0;
   private sinceMouse = HANDS_OFF;
   private sinceHand = HANDS_OFF;
+  /** What the mouse has moved just now, and how long ago. */
+  private moves: { dx: number; dy: number; age: number }[] = [];
   private wide = 0;
   private shown = 3.5;
   private lift = 0;
@@ -47,12 +51,15 @@ export class FollowCamera {
   look(dx: number, dy: number, sensitivity: number, invertY: boolean): void {
     const k = RADIANS_PER_PIXEL * sensitivity;
     if (dy) this.sinceMouse = 0;
-    if (dx || dy) this.sinceHand = 0;
+    if (dx || dy) {
+      this.moves.push({ dx, dy, age: 0 });
+      if (Math.hypot(this.moves.reduce((n, m) => n + m.dx, 0), this.moves.reduce((n, m) => n + m.dy, 0)) >= TOUCH) this.sinceHand = 0;
+    }
     this.forward = norm(rotate(this.forward, this.up, -dx * k));
     this.pitch = Math.min(HIGH, Math.max(this.mode === 'first' ? -1.2 : LOW, this.pitch + dy * k * (invertY ? -1 : 1)));
   }
 
-  /** Neither mouse nor steering keys have turned the view for a while. */
+  /** Neither mouse nor steering keys have really turned the view for a while. */
   get untouched(): boolean { return this.sinceHand >= HANDS_OFF; }
 
   switchTo(mode: ViewMode): void {
@@ -71,6 +78,7 @@ export class FollowCamera {
    */
   drive(dt: number, steer: number, sprinting: boolean, at: Vec3, antUp: Vec3, world: World, calm = false, tunnel: Vec3 | null = null, lead: Vec3 | null = null): void {
     this.sinceHand = steer ? 0 : this.sinceHand + dt;
+    this.moves = this.moves.filter((m) => (m.age += dt) < TOUCH_TIME);
     this.wide += ((this.auto && sprinting && !calm ? WIDER : 0) - this.wide) * (1 - Math.exp(-dt / 0.35));
     if (!this.auto) { this.turning = 0; return; }
     let want = steer * (sprinting ? TURN_SPRINT : TURN_WALK);

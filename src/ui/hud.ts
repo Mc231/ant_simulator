@@ -149,6 +149,7 @@ export class Hud {
       nettle: { errand: nettle.errand, hurt: nettle.health < HERS, waits: nettle.waiting, fights: nettle.foe !== null || run.battle === 'on' }, told: this.called,
       alert: this.boss.alert, advice: this.boss.advice, ridden: run.enemy.attached !== null && !run.dying, lurks: senses.lurks, message: this.messages.has, guides: this.guides(run, over !== undefined, senses),
       talks, notice: run.notice !== null, prompt: prompt !== null, walked: senses.walked, carriesFood: loaded !== null && loaded !== 'soil', dots: run.playerDeposits, mouse: senses.mouse,
+      leads: run.inside && run.quests.state.M1 !== 'open', chose: run.destination.choice !== null,
     };
     const s = this.shows = this.readout.step(dt, snapshot), { upper } = s;
     this.called = false;

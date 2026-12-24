@@ -7,7 +7,7 @@ import { standing } from '../sim/walkway';
 import { starOf, wayOf } from './goals';
 import { repair } from './save';
 import { NO_INPUT, Session } from './session';
-import { guideLine, LINE_POINTS, LINE_STEP, postsOf, signsNear } from './signs';
+import { guideLine, LineLight, LINE_POINTS, LINE_STEP, postsOf, signsNear } from './signs';
 
 const nest = new Nest(0), at = (n: NodeId, dx = 0.3) => add(nest.floor(n, dx, 0), vec(0, 0.155, 0));
 const game = (quests: object, p: Vec3, more: object = {}) => { const body = new FlatBody(), run = new Session({ seed: 1, body, nest, from: repair({ nestmates: 12, quests, ...more })! }); body.position = p; run.tick(NO_INPUT); return run; };
@@ -48,4 +48,11 @@ describe('the line', () => {
   it('is not there above ground, nor without a nest', () => { expect(guideLine(game({ M1: 'open' }, vec(12, 0, 0)))).toEqual([]); const r = new Session({ seed: 1, body: new FlatBody() }); r.inside = true; expect(guideLine(r)).toEqual([]); });
   it('leads out without a star, and to the store with food', () => { const all = { M1: 'done', M2: 'done', M3: 'done', M4: 'done', S1: 'done', S2: 'done' }, run = game(all, at('D')); expect(starOf(run)).toBeNull(); expect(guideLine(run)).toHaveLength(LINE_POINTS); run.mandibles.carrying = 'seed'; expect(wayOf(run, null).goal).toBe('S'); run.body.position = at('S', 1.5); const line = guideLine(run); expect(len(sub(line[line.length - 1], nest.floor('S', 0, 0)))).toBeLessThan(1.6); });
   it('ends at the top of the shaft', () => { const run = game({ M1: 'active' }, add(nest.at('J1'), vec(0, -0.6, 0))), line = guideLine(run); expect(line.length).toBeLessThan(LINE_POINTS); expect(line[line.length - 1].y).toBeGreaterThan(-1); });
+});
+
+describe('how strongly the line shows (nest-way §2.1)', () => {
+  const steps = (l: LineLight, n: number, on: boolean, smells = 0, still = false) => { let v = 0; for (let i = 0; i < n; i++) v = l.step(0.05, on, smells, still); return v; };
+  it('is 0.6 without the key and all with it', () => { const l = new LineLight(); expect(steps(l, 20, true)).toBeCloseTo(0.6); expect(steps(l, 1, true, 0.5)).toBeCloseTo(0.8); expect(steps(l, 1, true, 1)).toBeCloseTo(1); });
+  it('comes and goes in half a second, and stands still with the game', () => { const l = new LineLight(); expect(steps(l, 5, true)).toBeCloseTo(0.3); expect(steps(l, 5, true)).toBeCloseTo(0.6); expect(l.step(0, false, 0, false)).toBeCloseTo(0.6); expect(steps(l, 5, false)).toBeCloseTo(0.3); expect(steps(l, 6, false)).toBe(0); expect(steps(l, 1, false, 1)).toBe(0); });
+  it('is there or not at once with reduced motion', () => { const l = new LineLight(); expect(l.step(0.01, true, 0, true)).toBeCloseTo(0.6); expect(l.step(0.01, false, 1, true)).toBe(0); });
 });

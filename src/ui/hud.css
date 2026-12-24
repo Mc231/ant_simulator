@@ -88,6 +88,10 @@
 .hud .map { position: absolute; right: var(--edge); top: var(--edge); display: flex; flex-direction: column; align-items: center; gap: calc(4 * var(--play)); }
 .hud .map { --wide: clamp(200px, 27vh, 380px); }
 .hud .map canvas { width: var(--wide); height: var(--wide); }
+/* In the nest it has two lines: where the player is, then the way. */
+.hud .map .plate { text-align: center; }
+.hud .map .plate span { display: block; }
+.hud .map .place { font-weight: 600; }
 
 .hud .edge { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, var(--bruise) 82%, var(--bruise-most) 100%); }
 .hud .dot { position: absolute; left: 50%; top: 50%; width: calc(6 * var(--play)); height: calc(6 * var(--play)); margin: calc(-3 * var(--play)) 0 0 calc(-3 * var(--play)); border-radius: 50%; background: var(--root); box-shadow: 0 0 3px var(--night); opacity: .55; }

@@ -143,7 +143,7 @@ A fault stands alone: everything behind it is `inert`, and of several faults the
    Settings
    Camera and mouse
      Automatic camera            On   (▮ )
-       It follows the ant. A and D steer
+       Follows you and the nest trail. A and D steer
      Mouse sensitivity          1.0   ──●────
      Invert mouse up and down   Off   ( ▯)
    Comfort
@@ -177,7 +177,7 @@ The list moves off the main menu to a page of its own; id `keys` stays on the li
 ```
 | Group | Keys |
 |---|---|
-| Move | W S Walk · A D Turn · Shift Run · Mouse Look, after a click · C Climb grass, let go · V View from behind · T Automatic camera |
+| Move | W S Walk · A D Turn · Shift Run · Mouse Look, after a click · C Climb grass, let go · V View from behind · T Automatic camera · B Choose where the trail leads |
 | Work | E Talk, bite, take food, dig, eat · Q Put down · Space Lay a scent trail · F Smell trails, and the way in the nest |
 | Together | R Call for help, also to dig · G Nettle waits, or comes · X or Right mouse Spray acid |
 | Game | Tab Next quest · M Sound on or off · Esc Pause |
@@ -277,7 +277,8 @@ Something of a lower rank waits and comes afterwards (messages) or comes back wh
 | 1 | "Click to look with the mouse" (no longer a message) | play goes on by key or click and the mouse was refused | mouse taken, or 10 s; anew each time |
 | 2 | "W and S walk, A and D turn" | play begins, hint `move` not done | the ant has walked 5: done |
 | 3 | "Hold Space on the way home. Your sisters follow the trail" | first food in the jaws, `scent` not done | 10 dots laid: done. Gone while the jaws are empty |
-| 4 | "Esc menu and keys" | first play of a visit, once nothing above applies | 10 s; once per visit |
+| 4 | "B chooses where the trail leads" ([nest-way.md](nest-way.md) §2.5) | in the nest after the first talk with Orsa, `goal` not done | 10 s, or a goal was chosen: done |
+| 5 | "Esc menu and keys" | first play of a visit, once nothing above applies | 10 s; once per visit |
 
   2 and 3 come from `Hints` in `game/hints.ts`, which nothing uses yet; `berry` and `deliver` have no text, since prompt and star say it. Done ones stay done, also for a new colony: `ant.hints` is written as the union with what is stored, as `hinted()` in `play.ts` does, since `saved` and `tick` stand there too; whoever comes back with an undone one sees it again. With blocked storage they stay done for the visit.
 
@@ -295,14 +296,14 @@ Size as today (27% of the height, now up to 380).
 - **Danger is never hidden.** Longshadow is drawn over the names, ticks over everything. Both are drawn whole: near the rim they are moved inwards (`dangerAt`). A tick out of the range of the map is not on it; Longshadow always is.
 - **The star has a name now:** the label it already has for screen readers (`Goal.label`: "Orsa", "Tall blade", "Dig here").
 - **Which names:** in the order star, nest or exit, queen, nursery, store, others. One that would touch a name already placed, the player or Longshadow is left out; its mark stays. So is a name that would stand nearer to the legs of Longshadow than to the edge of its own mark, or it would seem to be its name. If a tick lies where a name would stand, the name goes to the other side, or to the nearest free place round its mark; if there is none it is left out. Only the star's name is certain: with no free place it stands as far from the ticks as it can. If the star stands on a place with a mark (marks nearer than 8 units of the map's canvas of 250), the star covers it and only the star's name is written; the caption still says "Nest 28 cm".
-- Which names stand where is a pure function in `game/minimap.ts` (`names`); it is given the width of each word, measured by the canvas. The caption stands on a plate in 20 `root`; star, dotted way and its arrow in `--amber`; ground of the map 86% `soil`; ticks stay red crosses.
+- Which names stand where is a pure function in `game/minimap.ts` (`names`); it is given the width of each word, measured by the canvas. The caption stands on a plate in 20 `root`, in the nest with the place in 600 on a line of its own above the way; star, dotted way and its arrow in `--amber`; ground of the map 86% `soil`; ticks stay red crosses.
 
 ### 5.6 Wording that changes
 | Now | New |
 |---|---|
 | "Longshadow: 0 / 1 spider" | "Longshadow: ask Old Bark for a march"; with fewer than 12 nestmates "Longshadow: too few ants to march"; on the march "Longshadow: lead them to the hollow"; in the fight "Longshadow: bite when they hold its legs" |
 | "Food in the nest 13" (seen) | "Food 13" |
-| "The line leads to the star. Green arrows: out. Amber: store. White: nursery. Violet: queen" | Same words in two lines, each colour with a dot of it before the word |
+| "The line leads to your goal. Green arrows: out. Amber: store. White: nursery. Violet: queen" | Same words in two lines, each colour with a dot of it before the word |
 | "Esc: This menu" | "Esc: Pause" |
 
 All other texts of `texts.ts` stay. Spoken lines stay as in the story file.

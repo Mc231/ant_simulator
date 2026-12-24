@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Slice 1 built (§3.1), slice 2 open. Asked for by the owner while playing, 2026-12-25: "it is very complicated to navigate inside of hive" |
+| Status | Both slices built (§3.1, §3.2). W6 to W8, which need the real picture, are still to be run. Asked for by the owner while playing, 2026-12-25: "it is very complicated to navigate inside of hive" |
 | Workflow phase | implementation (see ~/.claude/skills/feature) |
 | Platform | Desktop Chrome; the rules in `src/game` hold for every platform |
 | Roadmap | F-14, first in line |
@@ -73,9 +73,8 @@ Not part of this: other shapes or light for the rooms, and a map in several leve
 
 ### 3.1 As built (slice 1)
 - `Follower.step` is called before every tick and gives the walking direction or null; `render/play.ts` passes it as `move`, and `Follower.lead` to `FollowCamera.drive`. The test player `game/nest-way.fixtures.ts` is joined the same way.
-- `Trail` in `signs.ts` works the line out once per 0.35 of way, for another goal or a larger nest: 1.1 ms each time in Node on the development machine. `render/guide.ts` still works out its own while `F` is held; slice 2 gives it this one (`follower.trail`).
+- `Trail` in `signs.ts` works the line out once per 0.35 of way, for another goal or a larger nest: 1.1 ms each time in Node on the development machine. Since slice 2 `render/guide.ts` draws this one (`follower.trail`).
 - `aimOf` in `goals.ts` is the chosen goal or the star; `wayOf` asks it, so no caller has to know of the choice.
-- For slice 2: `placeName` is not drawn yet. The hint `goal` is ready, but nobody sets `leads` and `chose` in the `Snapshot`, so it never shows.
 
 W3, measured 2026-12-25, W alone, every ordered pair of rooms, room D at stages 0 and 3:
 
@@ -92,6 +91,17 @@ W3, measured 2026-12-25, W alone, every ordered pair of rooms, room D at stages 
 
 Besides, once and not kept as tests: 513 ways from random places on walls and ceilings of all rooms and tunnels all arrive (2 of them over 1.5 times, worst 1.80; 5 to 6% upside down, since many begin so), and 180 ways in third person and with reduced motion all arrive within 1.16 times.
 
+### 3.2 As built (slice 2)
+- **Line.** `Follower.keep` after every tick, and for another colony, keeps `follower.trail` up to date also while the player leads; not in a fall, in death or above ground, where it keeps its last shape. Pressing `W` works it out anew from where the ant stands, so W3 gives the same numbers as in slice 1. `LineLight` in `signs.ts` gives the strength: 0.6 without `F`, full with it, coming and going in 0.5 s of play, at once with reduced motion. Behind a page the line is hidden at once and is back at once.
+- **Shader.** `smell.ts` has a strength each for the grey picture and the trails above ground, `guide.ts` for line and signs. While all are 0, above ground without `F`, only one comparison is left. The loop of the line runs only for points of the picture inside the box round the line, that of the signs only with `F`; the grain of the scent is looked up only where there is light.
+- **Mouse.** The 12 pixels within 0.25 s are the way from where the mouse was, not the sum of its ways: a hand that trembles is no steering. The tilt of the view still leaves itself to every pixel up or down.
+- **§2.7.** Talk, digging, biting and a tick on the ant switch following off as they do `B` (`busy` in `heading.ts`).
+- **Hint.** `leads`: in the nest and M1 no longer open. `chose`: a goal is chosen.
+- **Words.** `SETTINGS.follows` is "Follows you and the nest trail. A and D steer": the column of the settings is 422 wide at 1280×720 and a second line would make the page scroll. It is 393 wide, worked out from the font, not seen in the browser. On the page Keys `B` stands in the group Move.
+- **For tests.** `?noline` leaves the line out; on the dev server `__ant.smell.lineless` does it during play, and `__ant.smell.shown` tells what shines. W7: `npm run bench:nest`.
+- The shader was built to WGSL with three.js in Node and read; it has not run on a graphics card yet.
+- The pictures of `chapter-visual.spec.ts` taken in the nest (Orsa, Tilly, the new room) now have the line in them and must be looked at and made anew.
+
 ## 4. Test plan
 | Id | What | Test |
 |---|---|---|
@@ -100,8 +110,8 @@ Besides, once and not kept as tests: 513 ways from random places on walls and ce
 | W3 | `W` alone, `airWorld`, real `Locomotion` and `FollowCamera`, walking and sprinting, all ordered pairs of E, S, Q, N, G, D, `digStage` 0 and 3. Starts: on the floor within 60° of the line; on the floor facing away; facing Orsa after a talk; from the shaft 1.5 below the entrance. Targets of §1, nobody hangs over 2 s | unit `nest-way-walk.long.test.ts`, `nest-way-sprint.long.test.ts` |
 | W4 | Line, map and caption always name the same goal | unit `goals.test.ts` |
 | W5 | Place for every room, tunnel, junction; hint once | unit `minimap.test.ts`, `hints.test.ts` |
-| W6 | Real keys: new colony, down to Orsa with `W` alone, line visible without `F`; `B` moves the caption to "Exit" and `W` leads out; reduced motion | E2E `nest-way.spec.ts` |
-| W7 | Cost with `?gpu`, before and after, in nursery, queen's room and junction J2 | bench, noted here |
+| W6 | Real keys: new colony, down to Orsa with `W` alone, line visible without `F`; `B` moves the caption to "Exit" and `W` leads out; reduced motion | E2E `nest-way.spec.ts`; not run yet |
+| W7 | Cost with `?gpu`, before and after, in nursery, queen's room and junction J2 | `npm run bench:nest`; not run yet, result noted here |
 | W8 | Pictures: junction, room, wall, with and without `F` | reviewed independently, saved in `docs/pictures/f-14-nest-way.jpg` |
 
 ## 5. Definition of Done

@@ -63,14 +63,27 @@ describe('following (W2)', () => {
   const on = (w: ReturnType<typeof ready>) => w.follower.lead !== null;
   it('is on while only the key ahead is held', () => { const w = ready(); expect(on(w)).toBe(false); w.tick({ ahead: 1 }); expect(on(w)).toBe(true); w.tick({ ahead: 1, right: 1 }); expect(on(w)).toBe(false); w.tick({ ahead: -1 }); expect(on(w)).toBe(false); w.tick(); expect(on(w)).toBe(false); });
   it('waits 1.5 s after a steering key or the mouse, sideways alone too', () => {
-    for (const k of [{ right: 1 }, { right: -1 }, { mouse: 3 }]) { const w = ready(); w.tick({ ahead: 1, ...k }); let n = 0; do { w.tick({ ahead: 1 }); n++; } while (!on(w) && n < 99); expect(n / 30).toBeGreaterThan(1.4); expect(n / 30).toBeLessThan(1.6); }
-    const w = ready(); w.view.look(0, 5, 1, false); w.tick({ ahead: 1 }); expect(on(w)).toBe(false);
+    for (const k of [{ right: 1 }, { right: -1 }, { mouse: 12 }]) { const w = ready(); w.tick({ ahead: 1, ...k }); let n = 0; do { w.tick({ ahead: 1 }); n++; } while (!on(w) && n < 99); expect(n / 30).toBeGreaterThan(1.4); expect(n / 30).toBeLessThan(1.6); }
+    const w = ready(); w.view.look(0, 12, 1, false); w.tick({ ahead: 1 }); expect(on(w)).toBe(false);
+    const touched = ready(); touched.tick({ ahead: 1, mouse: 11 }); touched.tick({ ahead: 1 }); expect(on(touched)).toBe(true);
   });
   it('needs the automatic camera, in either view, and an ant that lives and does not fall', () => {
     const w = ready(); w.view.auto = false; w.tick({ ahead: 1 }); expect(on(w)).toBe(false); w.view.auto = true; w.view.switchTo('third'); w.tick({ ahead: 1 }); expect(on(w)).toBe(true);
     w.walk.falling = true; w.tick({ ahead: 1 }); expect(on(w)).toBe(false); const d = ready(); d.run.health.value = 0; d.tick(); d.tick({ ahead: 1 }); expect(on(d)).toBe(false);
   });
-  it('goes on in a talk, while biting and with a tick on the back', () => { const w = ready(); w.run.dialogue.box = { person: w.run.dialogue.people[0], line: 'm1.start.1' }; expect(w.follower.step(w.run, w.view, { right: 0, ahead: 1 })).not.toBeNull(); w.run.dialogue.close(); w.run.mandibles.prompt = 'biting'; Object.defineProperty(w.run.enemy, 'attached', { value: {} }); expect(w.follower.step(w.run, w.view, { right: 0, ahead: 1 })).not.toBeNull(); });
+  it('is off in a talk, while digging or biting and with a tick on the back, and goes on afterwards (§2.7)', () => {
+    const leads = (set: (w: ReturnType<typeof ready>) => void) => { const w = ready(); w.tick({ ahead: 1 }); expect(on(w)).toBe(true); set(w); return w.follower.step(w.run, w.view, { right: 0, ahead: 1 }) !== null; }, talk = ({ run }: ReturnType<typeof ready>) => { run.dialogue.box = { person: run.dialogue.people[0], line: 'm1.start.1' }; };
+    expect(leads(() => undefined)).toBe(true); expect(leads(talk)).toBe(false); expect(leads((w) => { talk(w); w.run.dialogue.close(); })).toBe(true);
+    for (const prompt of ['digging', 'biting'] as const) expect(leads(({ run }) => { run.mandibles.prompt = prompt; })).toBe(false); expect(leads(({ run }) => { run.mandibles.prompt = 'dig'; })).toBe(true);
+    expect(leads(({ run }) => { Object.defineProperty(run.combat, 'biting', { value: true }); })).toBe(false); expect(leads(({ run }) => { Object.defineProperty(run.enemy, 'attached', { value: {} }); })).toBe(false);
+  });
+  it('keeps the line up to date while the player leads, but not in a fall, in death or above ground (§2.1)', () => {
+    const w = ready(), { trail } = w.follower, begins = () => len(sub(trail.points[0], w.walk.position)); expect(trail.points.length).toBeGreaterThan(3);
+    w.view.auto = false; for (let i = 0; i < 20; i++) { w.tick({ ahead: 1 }); expect(on(w)).toBe(false); expect(begins()).toBeLessThan(0.7); }
+    w.tick(); const was = trail.points; w.tick({ choose: true }); expect(trail.points).not.toBe(was);
+    for (const stop of [() => { w.walk.falling = true; }, () => { w.walk.falling = false; w.run.dying = 1; }, () => { w.run.dying = 0; w.run.inside = false; }]) { const last = trail.points; w.walk.place(placeIn(w.nest, 'S', 1), vec(1, 0, 0)); stop(); w.follower.keep(w.run); expect(trail.points).toBe(last); }
+    w.run.inside = true; w.follower.keep(w.run); expect(begins()).toBeLessThan(0.7);
+  });
   it('is not there above ground, nor without a nest', () => {
     const w = ready(); w.walk.place(vec(9, w.world.terrain(9, 0) + STANCE, 0), vec(1, 0, 0)); w.tick({ ahead: 1 }); w.tick({ ahead: 1 }); expect(on(w)).toBe(false);
     const run = new Session({ seed: 1, body: new FlatBody() }); run.tick(NO_INPUT); run.inside = true; expect(w.follower.step(run, w.view, { right: 0, ahead: 1 })).toBeNull();
@@ -92,7 +105,7 @@ describe('following (W2)', () => {
   });
   it('leaves whoever has taken the other tunnel at J2 alone there', () => {
     const w = walker(), { nest, run } = w; w.put(add(nest.floor('J2', 0, 0), vec(0, STANCE, 0)), vec(1, 0, 0)); w.tick({ choose: true }); expect(run.destination.choice).toBe('S');
-    const mouth = nest.tunnels.find((t) => t.from === 'J2' && t.to === 'J3')!.points[5]; w.put(w.walk.position, sub(mouth, w.walk.position)); w.tick({ mouse: 1 });
+    const mouth = nest.tunnels.find((t) => t.from === 'J2' && t.to === 'J3')!.points[5]; w.put(w.walk.position, sub(mouth, w.walk.position)); w.tick({ mouse: 12 });
     let free = 0; for (let i = 0; i < 120 && !nest.inRoom('J3', w.walk.position); i++) { w.tick({ ahead: 1 }); if (w.view.untouched && nest.along(w.walk.position)) free++; expect(on(w)).toBe(false); }
     expect(nest.inRoom('J3', w.walk.position)).toBe(true); expect(free).toBeGreaterThan(2);
     // Let go in the middle of the tunnel and pressed again: whoever looks away from the line walks away.

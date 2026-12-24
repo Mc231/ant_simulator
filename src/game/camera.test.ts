@@ -57,7 +57,16 @@ describe('automatic camera', () => {
     expect(go(42) - go(30)).toBeCloseTo(0.6, 1); expect(go(42, true) - go(30, true)).toBeCloseTo(0.3, 1); expect(go(240)).toBeGreaterThan(3); const c = first(); for (let i = 0; i < 20; i++) c.drive(1 / 60, 1, false, AT, UP, new Boxes([FLOOR]), false, null, vec(-1, 0, 0)); expect(c.forward.x).toBeGreaterThan(0.3);
   });
   it('knows for 1.5 s that mouse or keys were used, sideways too, also when it does not turn by itself (W2)', () => {
-    for (const use of [(c: FollowCamera) => { c.look(1, 0, 1, false); }, (c: FollowCamera) => { c.look(0, 1, 1, false); }, (c: FollowCamera) => { drive(c, 1, -1); }]) for (const auto of [true, false]) { const c = first(); c.auto = auto; expect(c.untouched).toBe(true); use(c); expect(c.untouched).toBe(false); drive(c, 88); expect(c.untouched).toBe(false); drive(c, 4); expect(c.untouched).toBe(true); c.look(0, 0, 1, false); expect(c.untouched).toBe(true); }
+    for (const use of [(c: FollowCamera) => { c.look(12, 0, 1, false); }, (c: FollowCamera) => { c.look(0, -12, 1, false); }, (c: FollowCamera) => { drive(c, 1, -1); }]) for (const auto of [true, false]) { const c = first(); c.auto = auto; expect(c.untouched).toBe(true); use(c); expect(c.untouched).toBe(false); drive(c, 88); expect(c.untouched).toBe(false); drive(c, 4); expect(c.untouched).toBe(true); c.look(0, 0, 1, false); expect(c.untouched).toBe(true); }
+  });
+  it('does not count a mouse that is only touched: 12 pixels within 0.25 s, but the view turns with each of them (W2)', () => {
+    const moved = (all: [number, number][], pictures = 1) => { const c = first(); for (const [dx, dy] of all) { c.look(dx, dy, 1, false); drive(c, pictures); } return c; };
+    const touched = moved([[11, 0]]); expect(touched.untouched).toBe(true); expect(touched.forward.x).toBeGreaterThan(0.02); expect(moved([[0, 11]]).pitch).toBeGreaterThan(0.1);
+    expect(moved([[12, 0]]).untouched).toBe(false); expect(moved([[8, 9]]).untouched).toBe(false); expect(moved([[4, 0], [4, 0], [4, 0]], 5).untouched).toBe(false);
+    // Slower than that, or to and fro in one place.
+    expect(moved([[4, 0], [4, 0], [4, 0], [4, 0]], 8).untouched).toBe(true); expect(moved([[6, 0], [-6, 0], [6, 0], [-6, 0]]).untouched).toBe(true); expect(moved([[11, 0], [1, 0]], 16).untouched).toBe(true);
+    // Without the automatic camera too.
+    const c = first(); c.auto = false; c.look(11, 0, 1, false); drive(c, 16); c.look(11, 0, 1, false); expect(c.untouched).toBe(true);
   });
   it('smooths small bumps more than turns onto a wall', () => {
     const turn = (up: ReturnType<typeof vec>, auto: boolean) => { const c = first(); c.auto = auto; c.update(1 / 60, AT, up, new Boxes([])); return Math.hypot(c.up.x, c.up.z); }, bump = vec(0, 0.995, 0.0999), wall = vec(0, 0, 1);

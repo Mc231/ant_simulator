@@ -4,6 +4,9 @@ import { inReach } from './people';
 import type { Session } from './session';
 import { goalKey, Trail } from './signs';
 
+/** A talk, digging, biting or a tick on its back leaves the ant no time for the way (nest-way §2.7). */
+const busy = ({ dialogue, mandibles: { prompt }, combat, enemy }: Session): boolean => dialogue.box !== null || prompt === 'digging' || prompt === 'biting' || combat.biting || enemy.attached !== null;
+
 /** Where the player wants to be led in the nest (nest-way §2.3): to the star, or to a goal chosen by key. */
 export class Destination {
   /** Null while the star counts. */
@@ -12,10 +15,10 @@ export class Destination {
   piece: Vec3 | null = null;
   private before: string | null = null;
 
-  /** The key was pressed: the next goal that leads anywhere else, and after the last the star again. Without effect above ground and while the ant's mandibles or a tick keep it busy. */
+  /** The key was pressed: the next goal that leads anywhere else, and after the last the star again. Without effect above ground and while the ant is busy. */
   next(run: Session): void {
-    const { nest, mandibles: { prompt }, body: { position: p } } = run, was = this.choice;
-    if (!nest || !run.inside || run.dialogue.box || prompt === 'digging' || prompt === 'biting' || run.combat.biting || run.enemy.attached) return;
+    const { nest, body: { position: p } } = run, was = this.choice;
+    if (!nest || !run.inside || busy(run)) return;
     this.choice = null;
     const star = wayOf(run, starOf(run)).goal, from = was ? CHOICES.indexOf(was) + 1 : 0;
     this.choice = CHOICES.slice(from).find((n) => n !== star && !nest.inRoom(n, p)) ?? null;
@@ -82,12 +85,17 @@ export class Follower {
     return this.lead;
   }
 
+  /** Once after every tick, and for another colony: the line can also be seen while the player leads. In a fall, in death and above ground it keeps its last shape. */
+  keep(run: Session): void { if (run.nest && run.inside && !run.dying && !run.body.falling) this.trail.update(run); }
+
   private find(run: Session, view: Looking, wish: { right: number; ahead: number }): Vec3 | null {
     const { body, nest } = run, { position: p, up = { x: 0, y: 1, z: 0 } } = body;
     if (!nest || !run.inside || wish.ahead <= 0) { this.goal = null; return null; }
     const key = goalKey(run);
+    // Whoever sets off does so from where they stand, and not from where the line was last worked out.
+    if (this.goal === null) this.trail.forget();
     this.goal ??= key;
-    if (key !== this.goal || wish.right || !view.auto || !view.untouched || run.dying || body.falling) return null;
+    if (key !== this.goal || wish.right || !view.auto || !view.untouched || run.dying || body.falling || busy(run)) return null;
     const line = this.trail.update(run, key);
     if (line.length < 2) return null;
     const { to, left } = along(line, p, AHEAD), looks = norm(flatten(view.forward, up));

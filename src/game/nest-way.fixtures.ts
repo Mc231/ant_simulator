@@ -39,6 +39,7 @@ export function walker(o: { stage?: number; mode?: ViewMode; quests?: object; ca
     if (k.mouse) view.look(k.mouse, 0, 1, false);
     run.energy.value = 100;
     run.tick({ ...NO_INPUT, move: follower.step(run, view, { right, ahead }) ?? view.direction(view.auto ? 0 : right, ahead, walk.up), sprint: !!k.sprint, choose: !!k.choose, ...more });
+    follower.keep(run);
     for (const a of [0.5, 1]) {
       const at = lerp(last.position, walk.position, a), up = norm(lerp(last.up, walk.up, a));
       view.drive(1 / 60, view.auto ? right : 0, run.sprints, at, up, world, !!o.calm, view.auto && ahead > 0 ? nest.along(at) : null, follower.lead);

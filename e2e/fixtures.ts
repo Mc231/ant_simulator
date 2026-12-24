@@ -14,6 +14,7 @@ interface Hook {
   walk: { place(p: object, heading: object): void };
   view: { auto: boolean; pitch: number; forward: object; up: object };
   shell: { state: string; hud: { read(...x: unknown[]): void; draw(...x: unknown[]): void; tick(...x: unknown[]): void } };
+  smell: { shown: { grey: number; line: number; signs: number; trails: number }; lineless: boolean }; follower: { lead: object | null; trail: { points: { x: number; y: number; z: number }[] } };
   map: { update(...x: unknown[]): void }; timer: { getDelta(): number; getElapsed(): number };
   menu: { cast: { state: string; x: number; z: number }[] };
   stage: { camera: { position: { x: number; y: number; z: number } }; renderer: { onDeviceLost(info: object): void } };

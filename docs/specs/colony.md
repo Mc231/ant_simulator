@@ -107,6 +107,7 @@ Everything else stays in force.
 - Below ground there is no sunlight except a shaft from the entrance that fades out within 6 of it.
 - The player sees by a dim warm light around the head, reach 4, brightest within 1.5. Exposure moves to its new value over 1.5 s
   when `inside` changes.
+- **Since 2026-12-25 [nest-way.md](nest-way.md) counts where it differs:** the line shows without `F`, the ant follows it while `W` is held, `B` chooses another goal, and the words under the map name the place. `F` adds the signs, the grey picture and the full strength of the line.
 - **Scent signs:** while `F` is held, the walls within 2 of a tunnel's mouth at a junction carry the sign of what lies that way:
 
 | Leads to | Colour | Pattern |

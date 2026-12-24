@@ -71,6 +71,20 @@ export function goalKey(run: Session): string {
   return aim && aim.room === goal ? `${goal} ${aim.label} ${aim.at.x.toFixed(1)} ${aim.at.z.toFixed(1)}` : goal;
 }
 
+/** Without the key for smelling the line shows at this share of its full strength, and it comes and goes in so many seconds. */
+const QUIET = 0.6, FADES = 0.5;
+/** How strongly the line shows (nest-way §2.1). */
+export class LineLight {
+  private share = 0;
+
+  /** Once per picture. @param on there is a line now @param smells how strongly the player smells, 0 to 1 @param still it neither comes nor goes slowly @returns its strength, 0 to 1 */
+  step(dt: number, on: boolean, smells: number, still: boolean): number {
+    const by = still ? 1 : dt / FADES;
+    this.share = Math.max(0, Math.min(1, this.share + (on ? by : -by)));
+    return this.share * (QUIET + (1 - QUIET) * smells);
+  }
+}
+
 /** The line is worked out anew after so much way. */
 const MOVED = 0.35;
 /** The line of `guideLine`, worked out only when the player has moved, the goal has changed or the nest has grown. */
@@ -79,6 +93,9 @@ export class Trail {
   private from: Vec3 | null = null;
   private seen = '';
   private run: Session | null = null;
+
+  /** The next look works it out anew. */
+  forget(): void { this.from = null; }
 
   /** @param key of the goal now */
   update(run: Session, key = goalKey(run)): readonly Vec3[] {

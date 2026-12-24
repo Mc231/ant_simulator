@@ -9,6 +9,7 @@ import { SaveBook, type SaveData } from '../game/save';
 import { Nose } from '../game/senses';
 import { Save } from '../game/storage';
 import { Session } from '../game/session';
+import { LineLight } from '../game/signs';
 import { extras, POSED, troupe } from '../game/title-scene';
 import { Controls } from '../input/controls';
 import { DT, HALF } from '../sim/config';
@@ -43,7 +44,7 @@ const START = vec(0, 0, -6), LOOKS = norm(vec(18, 0, -18));
 /** Pictures a second that are enough behind the main menu, and behind every other page. */
 const CALM = 60, STILL = 30;
 
-/** The game: the whole forest floor with the rules running in it. With `?play` it begins at once and touches no saved colony; with `&laying` the queen lays without quest M1. */
+/** The game: the whole forest floor with the rules running in it. With `?play` it begins at once and touches no saved colony; with `&laying` the queen lays without quest M1. `?noline` leaves out the line in the nest, to measure what it costs. */
 export async function startGame(params: URLSearchParams, done: () => void): Promise<void> {
   // Lighter settings than the look test, which draws stills.
   if (!params.has('scale')) params.set('scale', '0.8');
@@ -51,7 +52,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
   const scene = new THREE.Scene(), world = await createWorld();
   scene.add(world.group, world.below);
   scene.updateMatrixWorld(true);
-  const ground = createClimbWorld(world.terrain, world.solids, HALF + 2, mound, world.stems, world.nest), smell = createSmell(ground.terrain, world.nest, () => run), litter = litterOn(ground);
+  const ground = createClimbWorld(world.terrain, world.solids, HALF + 2, mound, world.stems, world.nest), smell = createSmell(ground.terrain, world.nest, () => run, () => follower.trail.points), litter = litterOn(ground);
   let gone = false, /** What a lost graphics card means so far: at first only that there is nothing to be seen. */ onLost = () => { gone = true; showFailure('graphics'); };
   const [stage, ant] = await Promise.all([createStage(params, scene, FOV.first, undefined, smell, () => { onLost(); }), createAnt(world.terrain)]);
   const feelers = dressFeelers(ant.root), wide = thick(meshes(ant.root));
@@ -75,6 +76,8 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     return s;
   };
   let run = colony(reading.kind === 'colony' ? reading.data : undefined);
+  follower.keep(run);
+  smell.lineless = params.has('noline');
   world.showFood(run.food.sources);
   world.update(START.x, START.z, true);
 
@@ -99,16 +102,17 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
   stage.chamber(chamber.at);
 
   const hinted = () => new TickHint(save.hintsDone, (seen) => { save.hintsDone = [...new Set([...save.hintsDone, ...seen])]; });
-  let hint = hinted(), senses = new Nose(), dark = 0, nose = 0, /** Another colony is there, of which the read-out knows nothing yet. */ stale = true;
+  let hint = hinted(), senses = new Nose(), dark = 0, nose = 0, line = new LineLight(), /** Another colony is there, of which the read-out knows nothing yet. */ stale = true;
   /** Another colony takes the place of the present one. */
   const begin = (from?: SaveData): Session => {
     run = colony(from);
+    follower.keep(run);
     last = next = now();
     clock.clear(); ticks.clear(); boss.clear(); holds();
     // Twice, so that nobody is drawn on the way from where they were.
     for (let i = 0; i < 2; i++) people.tick();
     sisters.settle();
-    hint = hinted(); senses = new Nose(); nose = 0; stale = true;
+    hint = hinted(); senses = new Nose(); nose = 0; line = new LineLight(); stale = true;
     hearing.begin();
     return run;
   };
@@ -160,6 +164,7 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
       const i = controls.read();
       last = next;
       run.tick({ move: follower.step(run, view, i) ?? view.direction(steers ? 0 : i.right, i.ahead, walk.up), sprint: i.sprint, bite: i.bite, drop: i.drop, scent: i.scent, climb: i.climb, acid: i.acid, alarm: i.alarm, track: i.track, wait: i.wait, choose: i.choose, aim: aim(), eye: view.position });
+      follower.keep(run);
       next = now();
       steps++; walked += Math.min(0.5, len(sub(next.position, last.position)));
       sisters.tick();
@@ -214,14 +219,16 @@ export async function startGame(params: URLSearchParams, done: () => void): Prom
     world.update(at.x, at.z, title !== wasTitle);
     wasTitle = title;
     world.look(from.position);
-    smell.update(passed, nose, run.scent.cells, still, inside);
+    // Behind a page there is no line. Its time stands still with the game, so that it is back at once.
+    const shines = line.step(dt, run.inside && !run.dying && !run.ended, nose, still);
+    smell.update(passed, nose, playing ? shines : 0, run.scent.cells, still, inside);
     stage.camera.position.copy(from.position as THREE.Vector3);
     stage.camera.up.copy(from.up as THREE.Vector3);
     stage.camera.lookAt(from.target.x, from.target.y, from.target.z);
     if (Math.abs(stage.camera.fov - from.fov) > 0.01) { stage.camera.fov = from.fov; stage.camera.updateProjectionMatrix(); }
     shelter.end();
     stage.render(subject.copy((title ? from.target : frame.position) as THREE.Vector3), first && !title, boss.sharp());
-    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__ant = { stage, get run() { return run; }, walk, view, gait, world, ground, people, shell, hearing, boss, menu, map, timer, go: (x: number, z: number, y?: number) => { walk.place(vec(x, (y ?? ground.terrain(x, z)) + STANCE, z), walk.heading); last = next = now(); world.update(x, z, true); } };
+    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__ant = { stage, get run() { return run; }, walk, view, gait, world, ground, people, shell, hearing, boss, menu, map, timer, smell, follower, go: (x: number, z: number, y?: number) => { walk.place(vec(x, (y ?? ground.terrain(x, z)) + STANCE, z), walk.heading); last = next = now(); world.update(x, z, true); } };
     document.documentElement.dataset.frames = String(++frames);
     if (frames === 4) { warmed(); people.warmed(); chapter.warmed(); boss.warmed(); void stage.drawn().then(begun, begun); }
   }, () => (shell.playing || shell.state === 'loading' ? 0 : shell.state === 'title' ? CALM : STILL),

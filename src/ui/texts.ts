@@ -15,7 +15,7 @@ export const ASK = {
   other: { title: 'Start a new colony?', text: (ants: number) => (ants ? `This replaces your colony of ${antsOf(ants)} and the one that another window has saved` : 'This replaces the colony that another window has saved'), yes: 'Replace', no: 'Cancel' },
   lose: { title: 'Start a new colony?', text: () => 'The old save cannot be kept. Start anyway?', yes: 'Start anyway', no: 'Cancel' },
 };
-export const SETTINGS = { title: 'Settings', camera: 'Camera and mouse', comfort: 'Comfort', sound: 'Sound', on: 'On', off: 'Off', follows: 'It follows the ant. A and D steer', autoCamera: 'Automatic camera', sensitivity: 'Mouse sensitivity', invertY: 'Invert mouse up and down', reducedMotion: 'Reduced motion', volume: 'Volume', music: 'Music', muted: 'Mute', back: 'Back' };
+export const SETTINGS = { title: 'Settings', camera: 'Camera and mouse', comfort: 'Comfort', sound: 'Sound', on: 'On', off: 'Off', follows: 'Follows you and the nest trail. A and D steer', autoCamera: 'Automatic camera', sensitivity: 'Mouse sensitivity', invertY: 'Invert mouse up and down', reducedMotion: 'Reduced motion', volume: 'Volume', music: 'Music', muted: 'Mute', back: 'Back' };
 export const SOUND = { on: 'Sound on', off: 'Sound off', none: 'Sound is not available in this browser' };
 export const NOTE = {
   broken: 'The saved colony could not be read. A copy was kept',
@@ -39,7 +39,7 @@ export const LOADING = 'Loading the forest';
 export const KEYS = {
   title: 'Keys', back: 'Back',
   groups: [
-    [['Move', [['{W} {S}', 'Walk'], ['{A} {D}', 'Turn'], ['{Shift}', 'Run'], ['{Mouse}', 'Look, after a click'], ['{C}', 'Climb grass, let go'], ['{V}', 'View from behind'], ['{T}', 'Automatic camera']]],
+    [['Move', [['{W} {S}', 'Walk'], ['{A} {D}', 'Turn'], ['{Shift}', 'Run'], ['{Mouse}', 'Look, after a click'], ['{C}', 'Climb grass, let go'], ['{V}', 'View from behind'], ['{T}', 'Automatic camera'], ['{B}', 'Choose where the trail leads']]],
       ['Work', [['{E}', 'Talk, bite, take food, dig, eat'], ['{Q}', 'Put down'], ['{Space}', 'Lay a scent trail'], ['{F}', 'Smell trails, and the way in the nest']]]],
     [['Together', [['{R}', 'Call for help, also to dig'], ['{G}', 'Nettle waits, or comes'], ['{X} or {Right mouse}', 'Spray acid']]],
       ['Game', [['{Tab}', 'Next quest'], ['{M}', 'Sound on or off'], ['{Esc}', 'Pause']]]],
@@ -56,11 +56,11 @@ export const STATE = { health: 'Health', energy: 'Energy', acid: 'Acid', low: 'l
 /** Until the first talk of a new colony. */
 export const GUIDE = 'Your queen wants to speak to you. Follow the star';
 export const GUIDE_DOOR = 'Your queen waits below. Walk down into the nest';
-export const GUIDE_INSIDE = 'Hold {F} to smell the way to your queen. It goes up walls too';
+export const GUIDE_INSIDE = 'Hold {W} and follow the glowing trail to your queen';
 /** While the ways of the nest are smelled. */
-export const SIGNPOSTS = { line: 'The line leads to the star.', ways: { out: 'Green arrows: out.', /** The second line begins here. */ store: 'Amber: store.', nursery: 'White: nursery.', queen: 'Violet: queen' } };
+export const SIGNPOSTS = { line: 'The line leads to your goal.', ways: { out: 'Green arrows: out.', /** The second line begins here. */ store: 'Amber: store.', nursery: 'White: nursery.', queen: 'Violet: queen' } };
 /** In quest M2: on the way to room D, and in it. */
-export const WAY_TO_DIG = 'The new room lies behind the guard room. Hold {F} to smell the way';
+export const WAY_TO_DIG = 'The new room lies behind the guard room';
 export const HELPERS = '{R} calls others to dig with you';
 /** For whoever has come in along the ceiling and cannot find the queen or the nurse. */
 export const BELOW = (name: string) => `${name} is on the floor of this room. Walk down a wall`;
