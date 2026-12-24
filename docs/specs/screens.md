@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft, not reviewed yet. Approved in advance by the owner once an independent review has passed |
+| Status | Draft, reviewed once and revised. Approved in advance by the owner once an independent review has passed |
 | Workflow phase | spec (see ~/.claude/skills/feature) |
 | Platform | Desktop Chrome, 1280×720 to 2560×1440; texts, sizes and display rules are chosen so that phones can follow |
 | Roadmap | F-08 with idea I-07, built after F-07 |
@@ -10,7 +10,6 @@
 
 ## 1. Why
 The screens are plain: they were built so that the game could be played. They hide part of the forest, are hard to read against the sky, and tell a new player little about what to do next.
-
 | Metric | Source | Target |
 |---|---|---|
 | Contrast of every text | test U7, worst 5% of the ground behind it | at least 4.5:1 (today 1.0 to 2.2 against the sky) |
@@ -22,7 +21,6 @@ The screens are plain: they were built so that the game could be played. They hi
 
 ## 2. What is wrong now
 Seen in own pictures of 2026-12-24 at 1280×720 and 2560×1440. Contrast is the text colour against the picture right beside it, middle value and brightest 5%; the soft shadow round the letters is not counted.
-
 | Where | Fault | Measured |
 |---|---|---|
 | Status line, messages, map caption | White and amber text straight on sky and bright leaves | status 2.2 and 1.0 at 720p, 3.4 and 2.1 at 1440p; message 1.6 and 1.1; caption 1.1 |
@@ -36,14 +34,11 @@ Seen in own pictures of 2026-12-24 at 1280×720 and 2560×1440. Contrast is the 
 | Fonts | Avenir Next and Iowan Old Style belong to macOS; other computers show something else, and they may not be delivered with the game | |
 | Texts | "Longshadow: 0 / 1 spider". The first thing a new player reads is a list of keys | |
 
-What is good and stays: the picture itself, short sentences, one star that leads, keyboard alone is enough, everything comes from `texts.ts`.
-
 ## 3. The look: a scent trail through dark soil
 **Idea.** An ant finds its way by scent. The game already draws its way as a dotted amber line, on the map and on the walls of the nest. The screens use the same sign and only it: **a dotted amber line always means "this way"**. In the menu it runs from the name of the game to the choice that has the focus; while loading it grows; in play it stands on the map; the quest line carries its star. Everything else is quiet: dark soil, light letters, no frames.
 
 ### 3.1 Colours
 In play every text stands on a **plate**: `soil` at 86%. Pages darken the picture instead (§4). So the contrast is known, whatever the forest shows.
-
 | Token | Value | Used for | Contrast on a plate over white / over black |
 |---|---|---|---|
 | `--soil` | `#17120c` | plates; full ground of loading and failure pages | |
@@ -53,12 +48,11 @@ In play every text stands on a **plate**: `soil` at 86%. Pages darken the pictur
 | `--moss` | `#9fc46a` | done, saved, "It is held" | 6.3 / 9.6 |
 | `--coral` | `#ff8f73` | danger, low values | 5.6 / 8.6 |
 
-The food colours of the map (`#e5443b`, `#d9a45a`, `#f0d9a8`) stay. `minimap.ts` takes amber, root and soil from the tokens. No meaning is carried by colour alone: danger also has a triangle, low values also a word, the way also a star or dots.
+The food colours of the map (`#e5443b`, `#d9a45a`, `#f0d9a8`) stay for marks only, never for letters: berry red has 3.1 on a plate over white. `minimap.ts` takes amber, root and soil from the tokens. No meaning is carried by colour alone: danger also has a triangle, low values also a word, the way also a star or dots.
 
 ### 3.2 Type
 One family: **Commissioner** (Kostas Bartsocas; SIL Open Font License 1.1; variable, with the axes `wght`, `FLAR`, `VOLM`, `slnt`). With `FLAR` and `VOLM` at 0 it is a clear sans for small text on a moving picture; at 100 the strokes widen towards their ends like blades of grass, which gives the headings a voice of their own from the same file. It has Latin and Cyrillic, if the game is ever translated.
 Delivered as one WOFF2 with the game, reduced to Latin and the axes `wght` 500 to 700, `FLAR`, `VOLM`; at most 80 KB. Fallback: `system-ui, sans-serif`.
-
 | Use | Size at 1280×720 | Weight, `FLAR`/`VOLM` |
 |---|---|---|
 | Name of the game | 84 / line 0.95 | 600, 100 / 100 |
@@ -74,13 +68,23 @@ Nothing is smaller than 20 except the names on the map. No capitals for whole wo
 - **One scale:** `html { font-size: calc(16 * var(--u)) }` with `--u: clamp(1px, min(100vw / 1280, 100vh / 720), 1.6px)`; every size in `rem`. 1.0 at 1280×720, 1.5 at 1920×1080, 1.6 at 2560×1440. The `zoom` rule goes. Below 1280×720 the scale stays 1 and pages scroll.
 - **Spacing:** steps of 4, 8, 12, 20, 32, 56. Read-outs keep 24 from the edges of the window. Words of pages begin at 7% of the width.
 - **Plate:** no frame, no shadow, no bar at the side. Its edge is slightly uneven like cut soil: one small SVG as `border-image` with `fill`, corners about 6, padding 8 by 14. Three uses only: read-outs, talk box, key caps. Pages have no plate: they darken the picture.
-- **Menu choice:** plain words, no box. With the focus: amber trail up to it, the word in `root`; the others in `straw`. The mouse over a choice gives it the focus. In forced colours the browser's own outline shows. Clickable height at least 44.
+- **Menu choice:** plain words, no box. With the focus: amber trail up to it, the word in `root`; the others in `straw`. The mouse over a choice gives it the focus, but only once it has moved on this page. In forced colours the trail is hidden and the choice has an outline of 3 in `Highlight`. Clickable height at least 44.
 - **Trail** (`ui/trail.ts`): an SVG path in the 48 left of the words, `stroke-dasharray: 0 12`, round ends, width 5, slightly curved, with a drop at its end. When the focus moves it is laid anew in 180 ms.
 - **Movement:** plates fade in 120 ms and out 250 ms and do not slide. Only danger may pulse, twice, then stand. With reduced motion: no fades, trail at once, no pulse.
 - **Icons:** own SVG paths in `ui/icons.ts`, 24×24, filled, no thin lines: star, drop (acid), triangle (danger), loudspeaker on and off. Everything else is a word, since a new player does not know signs.
 
 ## 4. Pages
-Common to all pages: `role="dialog"`, name from its heading, focus never leaves the page; `Tab`, `Shift+Tab`, `↑`, `↓` go round; `Enter` chooses, `Space` too; `Esc` = back; `M` = sound. Test ids are those of today unless marked **new**. Shade: `soil`, 88% at the left edge, 78% at 40% of the width, 0 at 62%, so that the right side shows the picture bare. Pages with a second column (pause, Keys, chapter page) and the question: 78% everywhere. At 78% `root` has 8.0 and `straw` 5.3 over white; `coral` is not used on pages. No `backdrop-filter`: it costs a pass over the whole window.
+Common to all pages: `role="dialog"`, name from its heading, focus never leaves the page. Test ids are those of today unless marked **new**.
+| Key | On a page |
+|---|---|
+| `Tab`, `Shift+Tab` | next, previous; go round |
+| Arrows | on a slider with the focus all four change its value and never move the focus (sound §5); elsewhere `↑` `↓` go round |
+| `Enter`, `Space` | choose; on a switch both turn it; on a slider nothing |
+| `PageUp`, `PageDown` | scroll a page that does not fit |
+| `Esc` | back, or on to the game; never deletes or replaces anything |
+| `M` | sound |
+- **Only fresh presses count.** A page ignores every key that was already down when it opened, its repeats and its release, until it is pressed anew: in play Space lays scent and the arrows walk. The second click of a double click counts nowhere, so that a double click on New colony cannot also hit Replace. For 0.25 s after any page has opened over play, `Esc` does nothing (today only in the pause).
+- **Shade:** `soil`, 88% at the left edge, 78% at 40% of the width, 0 at 62%, so that the right side shows the picture bare. Pages with a second column (pause, Keys, chapter page), the question and the end: 78% everywhere. At 78% `root` has 8.0 and `straw` 5.3 over white; `coral` is not used on pages. No `backdrop-filter`: it costs a pass over the whole window.
 
 ### 4.1 Loading (`loading`)
 ```
@@ -88,7 +92,7 @@ Common to all pages: `role="dialog"`, name from its heading, focus never leaves 
    Loading the forest
    ● ● ● ● ● ● ● · · · · ·
 ```
-Full `soil`. 24 dots; as many are amber as the share of the files, never fewer than before; the others are `straw` at 30%. `role="progressbar"` stays. When the first pictures are drawn it fades out in 250 ms into the main menu, whose words stand at the same place.
+Full `soil`. 24 dots; `floor(24 × share of the files)` are amber, never fewer than before; the others are `straw` at 30%. `role="progressbar"` stays. When the first pictures are drawn it fades out in 250 ms into the main menu, whose words stand at the same place.
 
 ### 4.2 Main menu (`page-start`)
 ```
@@ -109,18 +113,16 @@ Full `soil`. 24 dots; as many are amber as the share of the files, never fewer t
 | New colony | `start-new` | always; has the focus without a save |
 | Settings; Keys | `start-settings`; `start-keys` **new** | always |
 | Note | `start-note` | texts of `NOTE`, `role="status"` |
-
-- **Racing** later stands between New colony and Settings. Until it exists nothing is shown: no grey entry, no "coming soon".
-- `Esc` does nothing here, as today.
+- **Racing** later stands between New colony and Settings. Until it exists nothing is shown: no grey entry, no "coming soon". `Esc` does nothing here, as today.
 
 ### 4.3 The living picture behind the main menu
 **What it shows.** Late afternoon light, low over the ground at the foot of the mound, as today: one nestmate stands large in the picture, now at 60 to 68% of the width instead of the middle, her antennae moving. **New:** behind her, others walk along a trail: out with empty jaws, home with a piece of berry. The eye swings slowly round her as today (`overNest`).
-- **How many:** 4 without a colony; with one, a quarter of its ants, at least 4, at most 10. So a grown colony is seen at once.
-- **Extras, not the colony.** `game/title-scene.ts` (new, pure): `extras(time, ants, list)` writes places, headings, `searching` or `returning` and `carrying` into a list of its own that is as long as `colony.ants`; the rest is `unborn`. `createSisters` already asks a function for its ants: in state `title` it gets this list, otherwise the colony. The session is neither ticked nor written to.
-- **Where:** two lanes 0.5 apart, 1.2 to 2.5 behind the standing one as seen from the eye. They begin and end outside the picture, keep 1.0 from her and 0.5 from stones and litter, and follow each other with gaps of 1.5 to 4, at 3 units/s. The points are a small table in that file, fixed while looking at the picture.
+- **How many** walk: 4 without a colony; with one `round(ants / 4)`, halves upwards, at least 4, at most 10; `ants` counts the player as everywhere. The large one in front is not among them. So a grown colony is seen at once.
+- **Extras, not the colony.** `game/title-scene.ts` (new, pure): `extras(time, ants, list)` writes places, headings, `searching` or `returning` and `carrying` into a list of its own that is as long as `colony.ants`. Place 0 is the large one: `searching`, standing at `SISTER` of `standing.ts` (the point moves to this file), looking as today. Then come the walkers; the rest is `unborn`. `createSisters` already asks a function for its ants: in state `title` it gets this list, otherwise the colony. The session is neither ticked nor written to; a clock of 30 steps a second of its own moves the list and calls `sisters.tick`, and `sisters.draw` gets the passed time instead of 0.
+- **Where:** two lanes 0.5 apart, 1.2 to 2.5 behind the standing one as seen from the eye. They begin and end outside the picture, keep 1.0 from her and 0.5 from stones, litter and Old Bark, and follow each other with gaps of 1.5 to 4, at 3 units/s. The points are a small table in that file, fixed while looking at the picture.
 - **Leaving:** when play begins, the views take over the real ants as `begin` does (`tick` twice), also for Continue from the save, so that nobody slides across the picture.
 - **Cost:** no new mesh, material, light or pass. Today the menu makes about 79 pictures a second at 2560×1440 without the limit of the screen (short look, other work running). Limit: median 14 ms with `?gpu`. If it is missed: fewer extras first, then `scale` 0.7 behind this page.
-- **Not faster than needed:** at most 60 pictures a second behind the main menu, 30 behind every other page. This is a limit in `stage.loop`, taken off in play and with `?gpu`.
+- **Not faster than needed:** at most 60 pictures a second behind the main menu, 30 behind every other page. This is a limit in `stage.loop`, taken off within one picture when play begins, and with `?gpu`.
 - **Reduced motion:** eye still; extras stand where they are at second 12; antennae still. Settings, Keys and question opened from here keep the picture.
 
 ### 4.4 New colony with its question (`page-replace`)
@@ -148,7 +150,7 @@ Full `soil`. 24 dots; as many are amber as the share of the files, never fewer t
      Mute                       Off   ( ▯)
      Back
 ```
-Order, ids and ranges as today: `set-autoCamera`, `set-sensitivity`, `set-invertY`, `set-reducedMotion`, `volume`, `music`, `muted`, `sound-unavailable`, `settings-back`. Rows are 44 high, so all fits at 1280×720 without scrolling. Changes count at once. Switch and slider are native inputs; "On" and "Off" are written out; filled part `root`, focus an amber outline of 3. Picture quality is not shown while it changes nothing.
+Order, ids and ranges as today: `set-autoCamera`, `set-sensitivity`, `set-invertY`, `set-reducedMotion`, `volume`, `music`, `muted`, `sound-unavailable`, `settings-back`. Rows are 44 high, so all fits at 1280×720 without scrolling. Changes count at once. `Tab` leads from row to row, arrows too except on sliders. Switch and slider are native inputs; "On" and "Off" are written out; filled part `root`, focus an amber outline of 3. Picture quality is not shown while it changes nothing.
 
 ### 4.6 Pause (`page-start`, state `paused`)
 ```
@@ -159,11 +161,10 @@ Order, ids and ranges as today: `set-autoCamera`, `set-sensitivity`, `set-invert
      Keys                                    ✓ A Hungry Queen
    The colony is saved                       25 minutes played
 ```
-Heading "Paused" instead of the name of the game; "Continue" without small print. On the right the colony (`pause-colony` **new**): figures, then the tracked quest with its star (`start-quest`), the other open ones, the finished ones. It cannot be focused and only shows. It scrolls if it does not fit. Behind it stands what the player saw. `Esc` goes on, with the wait of 0.25 s of today. In a fight the note says "In a fight the colony is not saved".
+Heading "Paused" instead of the name of the game; "Continue" without small print. On the right the colony (`pause-colony` **new**): figures, then the tracked quest with its star (`start-quest`), the other open ones, the finished ones. It is a group with the name "Your colony", without focus and without scrolling of its own: with all six quests it fits at 1280×720. In a smaller window the whole page scrolls, by `PageDown`, wheel, and to whatever gets the focus. Behind it stands what the player saw. `Esc` goes on, with the wait of 0.25 s of today. In a fight the note says "In a fight the colony is not saved".
 
 ### 4.7 Keys (`page-keys` **new**)
 The list moves off the main menu to a page of its own; id `keys` stays on the list, `keys-back` **new** has the focus. Two columns with four groups, each key as a cap; both columns fit at 1280×720.
-
 ```
    Keys
    Move    [W][S] Walk  …              Together  [R] Call for help …
@@ -179,15 +180,15 @@ The list moves off the main menu to a page of its own; id `keys` stays on the li
 
 ### 4.8 Chapter complete (`chapter-page`)
 ```
-   Chapter 1 complete                        Playing time   27 minutes
-   The Hungry Queen has daughters again      Ants           24
-                                             Born           19
-  ·● Keep playing                            Died            7
-     Start screen                            Food brought in 61
-                                             Ticks killed    4
-   Chapter 2 is not made yet                 Side quests     2 of 2
+   Chapter 1 complete                        Playing time       27 min
+  ·● Keep playing                            Ants               24
+     Start screen                            Born               19
+                                             Died                7
+   Chapter 2 is not made yet                 Food brought in    61
+                                             Ticks killed        4
+                                             Side quests done    2
 ```
-Figures as in chapter-1 §8, those of `end` where it holds them. `chapter-keep` (focus; `Esc` does the same), `chapter-start`. Behind it the game as it stands, shaded as in pause. Once per colony (`chapterSeen`).
+F-07 builds it in plain form; texts (`CHAPTER`), figures (`chapter-figures`) and behaviour stay: it opens when the last line of `m4.done.3` is closed, once per colony. `chapter-keep` (focus; `Esc` does the same), `chapter-start`, which saves and leads to the page Paused. `seeChapter` comes with the choice, so a reload before it shows the page again. New is the look, shaded as in pause.
 
 ### 4.9 Colony died out (`page-ended` **new**)
 ```
@@ -196,20 +197,25 @@ Figures as in chapter-1 §8, those of `end` where it holds them. `chapter-keep` 
    31 minutes, 42 food brought in            Check your connection and try again.
   ·● Start again                            ·● Retry
 ```
-Today one long line at the bottom, and only `Enter`. New: for 3 s the picture darkens to 60% and nothing else is shown (the sound of the end lasts as long); then a page: "The colony has died out", "31 minutes, 42 food brought in", one button **Start again** (`ended-start` **new**, focus). `Enter`, click or `Esc` do what `Enter` does today: the save is deleted and the main menu comes, without Continue. Closing the tab instead deletes nothing.
+Today a line at the bottom; `Enter` deletes the save, and so does every loss of the mouse, since `onLeave` calls `over()`. New:
+- **At `ended`:** `Controls.active` goes off, which lets go of the mouse and forgets held keys; `onLeave` does nothing while `run.ended`. For 3 s the picture darkens to 60%, the whole read-out is hidden, and no key but `M` does anything. The state stays `play`, so that the sound of the end is heard; a hidden tab stops the 3 s.
+- **Then the page,** with **Start again** (`ended-start` **new**, focus). **Only a fresh `Enter`, `Space` or click on it deletes the save**; then comes the main menu, without Continue. `Esc` does nothing here.
+- **Everything else deletes nothing:** losing the mouse, changing window or tab, closing, reloading, lost graphics, before or on this page. After a reload the colony stands in the menu again as it was last saved.
+- **If it cannot be deleted:** `SaveBook.clear()` gives false when the text can still be read afterwards. The main menu comes all the same, with the note "The old colony could not be deleted. It will be back when the page is opened again" (`start-note`). New colony works; its first save, if it can be written, replaces the old one.
+
+**The only ways a save is lost:** this button, and the first save of a new colony after Replace or Start anyway. Until that first save (30 s, `Esc`, hidden or closed page) the old one is still there.
 
 ### 4.10 Failures
-Full `soil`, words at the left as everywhere, no picture, no trail except to the button. `role="alert"`.
+Full `soil`, words at the left as everywhere, no picture, no trail except to the button. `role="alert"`. They must stand without the font, too.
 | Case | Text | Button, test id |
 |---|---|---|
 | No WebGPU | "This game needs WebGPU" / "Please use a current desktop version of Chrome." | none; `failed-gpu` |
 | Files | "Could not load the game files" / "Check your connection and try again." | Retry `failed-reload`; `failed-files` |
 | Graphics lost | "Graphics were reset" / "The graphics card stopped answering. Your colony goes on from its last save." | Reload `failed-reload`; `failed-graphics` |
 | Broken save | Main menu with `start-note`: "The saved colony could not be read. A copy was kept", or that no copy could be made | |
+| Save cannot be deleted | §4.9 | |
 | Storage blocked | Once per visit "Saving does not work in this browser": as `message` in play, as `start-note` on a page | |
 | No sound | Settings, below the group Sound: "Sound is not available in this browser" (`sound-unavailable`) | |
-
-The font may be missing on every one of these pages; they must stand with the fallback.
 
 ## 5. Read-out in play
 ### 5.1 Places
@@ -219,16 +225,15 @@ The font may be missing on every one of these pages; they must stand with the fa
                                                                       Nest 28 cm
                                              ·
                                     [ short word: Hit! ]
-                                    [ prompt: E  to talk to Orsa ]
- Nettle ▬▬▬▬ 34
- Health ▬▬▬  64                     [ talk box                        ]
- Energy ▬▬   41   Acid ●●○          [                                 ]
+                                    [ call-out ]
+ Nettle ▬▬▬▬ 34                     [ prompt: E  to talk to Orsa ]
+ Health ▬▬▬  64                     [ talk box, otherwise the hint    ]
+ Energy ▬▬   41   Acid ●●○          [                                 ]   Sound off
 ```
 Quest and colony top left, map top right, body and companion bottom left, words in the middle column. The middle of the picture, between 25% and 62% of the height, stays free except for the dot to aim with.
 
 ### 5.2 What is shown when
-"Shown for 4 s" starts again with each change. **Holding `F` shows everything**: an ant that smells takes stock. In the first 60 s of a new colony the body is shown too, so that the player learns where it stands.
-
+"Shown for 4 s" starts again with each change. **Holding `F` shows all of this table**, but not the sound: an ant that smells takes stock. In the first 60 s of a new colony the body is shown too, so that the player learns where it stands.
 | What | Shown | Test id |
 |---|---|---|
 | Quest with star | always, if one is tracked; 4 s in full strength after a change, then the plate at 86% stays and the text turns `straw` | `quest` |
@@ -238,37 +243,51 @@ Quest and colony top left, map top right, body and companion bottom left, words 
 | Acid: three drops | below the full number, or an enemy within 6 | `status` |
 | Nettle: name, bar, number | when she is hurt, waits, is down, or fights; 4 s after `G` | `companion` |
 | Map; dot to aim with | always; as today | `minimap` |
-| "Esc: menu and keys" | 10 s after play begins, after the first hint | `hint` |
+| Sound: loudspeaker and "Sound off" or "Sound on" | 2 s after `M`, bottom right, on every page too; above all else but failures, and in nobody's way, so it has no rank | `sound-message` |
 
-`status` stays one element that always holds its full text ("Health 100", "Food in the nest 6"); parts that are not shown are hidden for the eye only. Tests and screen readers find the same words as today. The words "in the nest" are hidden for the eye.
+`status` stays one element that always holds its full text ("Health 100", "Food in the nest 6"); parts that are not shown are hidden for the eye only. Tests and screen readers find the same words as today. The words "in the nest" are hidden for the eye. Hidden for the eye means the class `sr`, not `display: none`; while a page is open the whole read-out is `display: none`, except live regions and `sound-message`.
 
 ### 5.3 The middle column: one word at a time
 | Place | What may stand there, first that applies | Test ids |
 |---|---|---|
 | Boss | bar with name, while the fight is on | `boss` |
-| Upper word | 1. danger; 2. guide; 3. message of the game; 4. message of the page | `warning`, `guide`, `message` |
+| Upper word | 1. alert of the fight; 2. danger; 3. message of the game, then of the page; 4. guide: the hint about ticks, with `F` in the nest the signs, somebody is on the floor below, the queen waits, digging | `message`; `warning`; `message`; `warning` for the hint about ticks, `guide` |
 | Short word | "Hit!", "Help is coming", … 0.7 s | `blow` |
 | Lower word | 1. dying (picture dark, text as today); 2. answer to a key that could not do anything (`notice`); 3. prompt | `prompt` |
-| Call-out | in the place of the short word, which waits | `call` |
-| Talk box | while it is open: no lower word, no guide, no message, no body; only danger may stand above | `talk` |
+| Call-out | between short word and prompt; may stand together with both | `call` |
+| Hint | at the lower edge, one of the list below | `hint` |
+| Talk box | while it is open: no short word, call-out or lower word, no hint, no guide, no message, no body; only danger may stand above | `talk` |
 
-Something of a lower rank waits and comes afterwards (messages) or comes back while it still holds (guide). Messages keep the rules of `messages.ts`. No plate in the middle column is wider than 60% of the window; longer texts break into two lines, so nothing reaches quest or map.
+Something of a lower rank waits and comes afterwards (messages) or comes back while it still holds (danger, guide). A guide can stand for minutes, so a message takes its place for its 3 s; otherwise it would never be seen. Messages keep the rules of `messages.ts`. No plate in the middle column is wider than 60% of the window; longer texts break into two lines, so nothing reaches quest or map.
 - **Prompts** show the key as a cap: `[E] to talk to Orsa`, `Hold [E] to dig`. In `texts.ts` a key stands in braces (`'{E} to talk to …'`); the text content stays "E to talk to Orsa".
-- **First steps** (`hint`, from `Hints` in `game/hints.ts`, which nothing uses yet): "W and S walk, A and D turn" until the ant has walked 5; when the first food is in the jaws: "Hold Space on the way home. Your sisters follow the trail" until 10 dots are laid. The hints `berry` and `deliver` have no text: prompt and star say it already. Each once per browser (`ant.hints`). "Click to look with the mouse" stands here too, until the mouse is taken or 10 s are over.
+- **Hints** (`hint`): one at a time, the first that applies. Time counts only while the hint can be seen: in a pause, behind a talk box, in a hidden tab and while dying it stands still and goes on afterwards. The queen's guide has its own place above and may stand there together with a hint.
+| Rank | Text | From | Until |
+|---|---|---|---|
+| 1 | "Click to look with the mouse" (no longer a message) | play goes on by key or click and the mouse was refused | mouse taken, or 10 s; anew each time |
+| 2 | "W and S walk, A and D turn" | play begins, hint `move` not done | the ant has walked 5: done |
+| 3 | "Hold Space on the way home. Your sisters follow the trail" | first food in the jaws, `scent` not done | 10 dots laid: done. Gone while the jaws are empty |
+| 4 | "Esc: menu and keys" | first play of a visit, once nothing above applies | 10 s; once per visit |
+
+  2 and 3 come from `Hints` in `game/hints.ts`, which nothing uses yet; `berry` and `deliver` have no text, since prompt and star say it. Done ones stay done (`ant.hints`), also for a new colony; whoever comes back with an undone one sees it again. With blocked storage they stay done for the visit.
 
 ### 5.4 Danger, boss, talk
-- **Danger** (`warning`): triangle, 26, `coral`, plate. Order: Longshadow's signs, "A tick is on you. Sprint to shake it off", "You smell a tick in the grass above you", the hint about ticks. The red edge of the picture stays, at most 55% dark, so that texts at the edge stay readable.
-- **Boss** (`boss`): "Longshadow" and a bar, 420 wide, at the top centre; a notch at 400 of 600, from where it leaps. `role="progressbar"` with its health in percent. Its messages count as danger, with their ids from F-07: "It lifts its legs. Run!", "It will jump. Move!" in `coral` with the triangle; "It is held! Bite!" in `moss` with a full bar under the words that runs out in the 5 s of the hold. "Something large is breathing" is a guide, not danger.
-- **Talk box** (`talk`, `talk-name`, `talk-line`): 760 wide, at most 88% of the window, 7% above the lower edge, always as high as two lines so that it does not jump. Name in `straw` 600, line in 26 `root`, at the right `[E]` with "next", at the last line "close". Text stands there at once.
-- **Call-out** (`call`): name in `straw`, line in `root`, 20, 4 s.
+- **Danger** (`warning`): triangle, 26, `coral`, plate: "A tick is on you. Sprint to shake it off", then the advice in the fight, then "You smell a tick in the grass above you". The red edge of the picture stays, at most 55% dark, so that texts at the edge stay readable.
+- **Boss** (F-07: `ui/boss.ts`, `game/advice.ts`, texts `BOSS`; ids, texts and conditions stay). Bar `boss`, `role="meter"`: name and health, 420 wide, top centre, a notch at 400 of 600, from where it leaps.
+  **Alert** (`message`, 38, over everything in the upper place): "It lifts its legs. Run!", "It will jump. Move!" in `coral` with the triangle; "It is held! Bite!" in `moss`, under it a bar that runs out in the 5 s of the hold.
+  **Advice** (`warning`): such as "They let go. R calls them back to its legs". While an alert stands it is hidden, today both stand there. "Stay behind it until they hold its legs" is what is said most of the time: it is no danger, has the rank and look of a guide (`root`, no triangle), and so has "Something large is breathing". The words on the march ("Twelve march with you …") are messages of the game; "Acid in its eyes! …" is a short word, "Hold E to bite" a prompt.
+- **Talk box** (`talk`, `talk-name`, `talk-line`): 760 wide, at most 88% of the window, 7% above the lower edge, always as high as two lines so that it does not jump. Name in `straw` 600, line in 26 `root`, at the right `[E]` with "next", at the last line "close". Text stands there at once. **Call-out** (`call`): name in `straw`, line in `root`, 20, 4 s.
 
 ### 5.5 Map
-Size as today (27% of the height, now up to 380). What changes: names 14 at 1280×720 and growing with `--u`; names are placed in the order star, nest or exit, queen, nursery, store, then the others, and a name that would touch one already there is left out, its dot stays; the caption ("Nest 28 cm") stands on a plate in 20 `root`; star, dotted way and arrow of the way in `--amber`; the ground of the map 86% `soil`. Ticks stay red crosses. The logic stays in `game/minimap.ts`; which names are left out is a pure function there (`fits`).
+Size as today (27% of the height, now up to 380).
+- **Names and marks are two things.** Marks (dots, arrows at the rim, crosses, star, player) are always drawn, those of star and of nest or exit last. Names are 14 and grow with `--u`, in `root`, the one of the star in `--amber`, each on a small ground of 86% `soil` drawn over all marks but star and player: at least 10.7:1, amber 7.1:1.
+- **The star has a name now:** the label it already has for screen readers (`Goal.label`: "Orsa", "Tall blade", "Dig here").
+- **Which names:** in the order star, nest or exit, queen, nursery, store, others. One that would touch a name already placed, or the player, is left out; its mark stays. Only the star's name is certain. If the star stands on a place with a mark (nearer than 8), the star covers it and only the star's name is written; the caption still says "Nest 28 cm".
+- Which names stand where is a pure function in `game/minimap.ts` (`names`). The caption stands on a plate in 20 `root`; star, dotted way and its arrow in `--amber`; ground of the map 86% `soil`; ticks stay red crosses.
 
 ### 5.6 Wording that changes
 | Now | New |
 |---|---|
-| "Longshadow: 0 / 1 spider" | "Longshadow: call the others at Old Bark"; with fewer than 12 nestmates "Longshadow: too few ants to march"; on the march "Longshadow: lead them to the hollow"; in the fight "Longshadow: bite while they hold it" |
+| "Longshadow: 0 / 1 spider" | "Longshadow: ask Old Bark for a march"; with fewer than 12 nestmates "Longshadow: too few ants to march"; on the march "Longshadow: lead them to the hollow"; in the fight "Longshadow: bite when they hold its legs" |
 | "Food in the nest 13" (seen) | "Food 13" |
 | "The line leads to the star. Green arrows: out. Amber: store. White: nursery. Violet: queen" | Same words in two lines, each colour with a dot of it before the word |
 | "Esc: This menu" | "Esc: Pause" |
@@ -279,57 +298,70 @@ All other texts of `texts.ts` stay. Spoken lines stay as in the story file.
 | Path | New or changed |
 |---|---|
 | `src/ui/tokens.css` | **New.** Colours, sizes, scale, font. The only place with a colour or a size for the screens |
-| `src/ui/ui.css` | Uses tokens only; split into `pages.css` and `hud.css` |
-| `src/ui/fonts/` | **New.** `commissioner.woff2` and `OFL.txt`; `index.html` preloads the font |
+| `src/ui/ui.css`; `src/ui/fonts/` | Uses tokens only, split into `pages.css` and `hud.css`; **new:** `commissioner.woff2` and `OFL.txt`, preloaded by `index.html` |
 | `src/ui/trail.ts`, `icons.ts`, `parts.ts` | **New.** Trail; icon paths; plate, key cap, bar, text with keys in braces |
 | `src/ui/menu.ts` | Frame of a page, focus and keys; `src/ui/pages.ts` (**new**) builds the pages of §4 |
-| `src/ui/hud.ts`, `talk.ts`, `messages.ts`, `notices.ts`, `texts.ts` | New look; `hud.ts` draws what `Readout` says |
-| `src/game/readout.ts` | **New, pure.** What is shown when |
-| `src/game/title-scene.ts` | **New, pure.** Extras of §4.3 |
-| `src/game/minimap.ts`, `src/render/minimap.ts` | `fits`; tokens, sizes, order of names |
+| `src/ui/hud.ts`, `boss.ts`, `talk.ts`, `messages.ts`, `notices.ts`, `texts.ts` | New look; `hud.ts` draws what `Readout` says |
+| `src/game/readout.ts`, `title-scene.ts` | **New, pure.** What is shown when; extras of §4.3 |
+| `src/game/minimap.ts`, `src/render/minimap.ts` | `names`; tokens, sizes, order of drawing |
 | `src/render/play.ts`, `standing.ts`, `stage.ts` | Which ants are drawn; place of the eye; limit of pictures behind pages |
-| `src/ui/shell.ts` | Page `ended`, page `keys`; states stay as they are; `page-ended` stands in `paused` |
-
-- **Screens decide no rules.** `Readout.step(dt, snapshot)` gets plain values (health, energy, sprays, ants, young, food, distance of the nearest enemy, inside, smells, boss, dialogue open, warnings, prompt) and gives `{ body, colony, companion, quest, upper, lower, short }`: names of texts and yes or no, never texts, colours or pixels. The order of prompts, today one long expression in `hud.ts`, moves there. The screens never write to the session; they call only what `Shell` calls today.
+| `src/ui/shell.ts` | Page `ended`, page `keys`; states stay as they are; `page-ended` stands in `paused`; `onLeave` never ends a colony |
+| `src/game/save.ts` | `clear()` tells whether it worked |
+- **Screens decide no rules.** `Readout.step(dt, snapshot)` gets plain values (health, energy, sprays, ants, young, food, distance of the nearest enemy, inside, smells, boss, dialogue open, warnings, prompt, way walked, dots laid, mouse held) and gives `{ body, colony, companion, quest, upper, lower, short, hint }`: names of texts and yes or no, never texts, colours or pixels. The order of prompts, today one long expression in `hud.ts`, moves there. The screens never write to the session; they call only what `Shell` calls today.
 - **Canvas and tokens:** the map reads the tokens once with `getComputedStyle`, and again when the size of the window changes.
+- **Live regions,** polite: `live` for messages, danger, talk and call-outs as today; `live-sound` **new** for the sound alone, so that `M` never swallows a spoken line.
 - **For a phone** stay: `readout.ts`, `messages.ts`, `texts.ts`, tokens, pages. New there: `--u` from the short side, places of §5.1, buttons in place of prompts with keys, no `Keys` page. Choices are already 44 high.
 - **No new package.** Playwright compares pictures by itself. The font is made smaller once with `fonttools` on the developer's computer; script and command go into `tools/assets/`, source and checksum into `lock.json`, the result into the repository.
 
 ## 7. Test plan
 | Id | Criterion | Test |
 |---|---|---|
-| U1 | `Readout`: every row of §5.2 and §5.3 with its limits (health 99/100, energy 75/76, 29/30, 4 s, 6 away), `F`, first 60 s, order in each place, what waits and what comes back | unit `readout.test.ts` |
-| U2 | Extras: 4, a quarter, 10; same time gives same places; distances of §4.3; list as long as the colony; the session's numbers are the same before and after 60 s of menu | unit `title-scene.test.ts` |
-| U3 | Names on the map: none touch, star and nest always there | unit `minimap.test.ts` |
-| U4, U5 | Real keys (U4) and the mouse, where hover gives focus and click chooses (U5): every page of §4 opened, gone round with `Tab`, `Shift+Tab` and arrows in the order written there, left with `Esc`, focus where it belongs afterwards; `M` on every page | E2E `screens.spec.ts` |
-| U6 | Live region: message, danger, talk, call-out are written there once each; numbers never | E2E `screens.spec.ts` |
-| U7 | Contrast at least 4.5:1 for each text of each page and read-out over a white, a black and the brightest real ground (mound, looking to the sky). Measured: letters made transparent, picture taken, worst 5% of the pixels behind each text against its colour. Focus sign at least 3:1 | E2E `screens-look.spec.ts` |
-| U8 | No two read-outs overlap and none leaves the window, with everything shown at once and with the longest texts; quiet play covers at most 4%; at 1280×720, 1366×768, 1920×1080, 2560×1440. No page scrolls, except pause with many quests | E2E `screens-look.spec.ts` |
+| U1 | `Readout`: every row of §5.2 and §5.3 with its limits (health 99/100, energy 75/76, 29/30, 4 s, 6 away), `F`, first 60 s, order in each place (an alert over an advice, a message over a standing guide), what waits and comes back. Hints: first run with all four one after the other, each limit, pause and talk in the middle, coming back with none, one and all done, new colony in the same visit | unit `readout.test.ts` |
+| U2 | Extras: 4 walkers without a colony and with 1, 17; 5 with 18; 10 with 40 and 60; place 0 stands and is not counted; same time gives same places; distances of §4.3; list as long as the colony; the session's numbers are the same before and after 60 s of menu | unit `title-scene.test.ts` |
+| U3 | Names on the map: none touch; star's name always; star on the nest, on Orsa, at the rim, none at all; marks of star and nest always | unit `minimap.test.ts` |
+| U4, U5 | Real keys (U4) and the mouse, where hover gives focus and click chooses (U5): every page of §4 opened, gone round with `Tab`, `Shift+Tab` and arrows in the order written there; on each slider all four arrows change the value and keep the focus, `Tab` leaves it; left with `Esc`, focus where it belongs afterwards; `M` on every page; no entry for racing. Space, Enter and `↑` held in play while the page opens choose and move nothing until pressed anew; a double click on New colony does not replace; a mouse that lies still takes no focus. Pause at 1280×560 with six quests: `PageDown` leads to the last one | E2E `screens.spec.ts` |
+| U6 | Live regions: message, danger, talk, call-out once each in `live`, numbers never; `M` during a talk, in danger, in Settings: `sound-message` seen for 2 s bottom right, covering nothing, word in `live-sound`, spoken line still in `live` | E2E `screens.spec.ts`, `audio.spec.ts` |
+| U7 | Contrast at least 4.5:1 for each text of each page and read-out over a white, a black and the brightest real ground (mound, looking to the sky). Measured: letters made transparent, picture taken, worst 5% of the pixels behind each text against its colour. The map too: canvas drawn once without letters, once with, all names of `names` in forest and nest, among them Berry over a stone. Focus sign at least 3:1 | E2E `screens-look.spec.ts` |
+| U8 | No two read-outs overlap and none leaves the window, with everything shown at once and with the longest texts; quiet play covers at most 4%; at 1280×720, 1366×768, 1920×1080, 2560×1440. No page scrolls, pause with six quests included | E2E `screens-look.spec.ts` |
 | U9 | Reduced motion: no animation or transition runs (`getAnimations()` is empty), eye and extras stand still; also when it is switched on in Settings | E2E `screens.spec.ts` |
 | U10 | Pictures (Q16): each page, talk box, boss bar and full read-out over a flat ground, `toHaveScreenshot`, at most 0.5% other pixels, 1280×720 and 2560×1440 | E2E `screens-look.spec.ts` |
 | U11 | Pictures with the forest (Q14, Q16): main menu with and without colony, dialogue, fight, chapter page. Not compared by pixels, since the picture lives: taken by the test, looked at by an independent reviewer, kept in `docs/pictures/f-08-screens.jpg` | E2E, by eye |
-| U12 | Failures: no WebGPU, one file blocked, lost graphics, broken save with and without copy, blocked storage, no Web Audio, font blocked | E2E `screens.spec.ts`, `save.spec.ts` |
-| U13 | Died out: 3 s nothing, then the page; `Enter`, click and `Esc`; save deleted only then | E2E `save.spec.ts` |
-| U14 | Cost, 2560×1440, High, Chrome without the limit of the screen, nothing else running, two runs: main menu with 10 extras; play on the mound with everything shown, and with the read-out hidden | `e2e/screens.bench.ts` |
+| U12 | Failures: no WebGPU, one file blocked, lost graphics (also in the 3 s of U13), broken save with and without copy, blocked storage (hints too), no Web Audio, font blocked | E2E `screens.spec.ts`, `save.spec.ts` |
+| U13 | Died out. In the 3 s and on the page: mouse lost, window and tab changed, `Esc`, Space and Enter held since before, reload: the save is there each time, and after a reload Continue. Fresh `Enter`, fresh Space, click: deleted. `removeItem` that throws, and one that does nothing: note, menu without Continue, New colony plays | E2E `save.spec.ts`; `clear()` in unit `save.test.ts` |
+| U14 | Cost of read-out and menu, as below | `e2e/screens.bench.ts` |
 | U15 | Only `tokens.css` holds colours, among the style sheets | unit, reads the files |
+| U16 | Loading: share 0, 0.5, 0.4, 1 gives 0, 12, 12, 24 dots; the name of the game stands at the same place (±1 px) before and after the change to the menu; then no `loading` is left | unit `notices.test.ts`, E2E `screens.spec.ts` |
+| U17 | Pictures per second over 5 s without the limit of the screen: at most 61 behind the main menu, 31 behind pause; above 61 again in the first second of play | `e2e/screens.bench.ts` |
+| U18 | Forced colours (`emulateMedia`): on every page the choice with the focus has a visible outline, no other has | E2E `screens.spec.ts` |
+| U19 | Quest line of M4 in each state: open, too few ants, call them, march, fight, ready; same words in `quest`, `start-quest` and pause | unit `texts.test.ts`, E2E `screens.spec.ts` |
+| U20, U21 | What is really seen (U20): for quiet play, first 60 s, hurt, hungry, `F`, nest, talk, fight, dying: listed parts are visible, all others not; `status` holds its full text in the accessibility tree each time, and nothing of the read-out while a page is open. Every hint at its place (U21): new colony by keyboard, refused mouse, return with done ones, blocked storage | E2E `screens.spec.ts` |
+| U22 | Chapter page: opens after the last line, texts and figures, `Esc`, both buttons, held keys, reload before the choice and after it | E2E `chapter.spec.ts` |
 
-The tests of today stay green. Changed on purpose: the first hint, `keys` on its own page, one more choice when going round, ants and time in `pause-colony` instead of `start-continue` in the pause, the end of the colony on a page. New E2E tests run twice.
+**U14, exactly.** Window 2560×1440, the game's own settings (`scale` 0.8, `taps` 14; the stored quality changes nothing), Chrome with `--disable-frame-rate-limit --disable-gpu-vsync --mute-audio`, nothing else running. Read-out: `?play`, on the mound at (3, −6), 30 ants out as in `sound.bench.ts`, `F` not held, one tick near, health 60, energy 50, Nettle hurt, a message every 4 s; view turns once round. 5 s warm-up, 20 s measured, in the order shown, hidden, hidden, shown; mean of the two of each kind. *Hidden* = `.hud` is `display: none` and its code and the map's are not called. Script = `performance.now()` round `Readout.step`, `hud.tick`, `read`, `draw` and `map.update`, summed and divided by the pictures. Menu: a saved colony of 60 ants, 5 s warm-up, then the median of 200 pictures that `?gpu` gives; twice, the worse one counts.
+
+**The end of chapter 1.** This feature closes the chapter, so what its test plan still lacks is done here. The builder of slice 6 looks first at what F-07 has brought, and adds the rest:
+| Chapter-1 §12 | Here |
+|---|---|
+| Q13, Q14 | `chapter.spec.ts`: digging, Nettle and the queen are there; to add: fight won and lost by retreat, save after it, `Esc` in the fight, chapter page (U22) |
+| Q15: 60 on average, 1% low 45, places (a), (b), (c), benchmark as written there; time to the first picture at most 1.0 s more than at commit c1799d7, the last before the chapter | `e2e/chapter-perf.bench.ts` with the read-out shown. If it fails, that is a fault of its own in the roadmap, and F-08 is not done |
+| Q16, world: Orsa, Tilly with brood, Old Bark, Nettle, room D before and after, boss lifting and held | `e2e/chapter-visual.spec.ts`: fixed place and tick, simulation stopped, reduced motion, 1280×720. An independent reviewer approves the first pictures; then `toHaveScreenshot`, at most 2% other pixels |
+| Q16, screens | U7, U9, U10, U11 |
+
+The tests of today stay green. Changed on purpose: the first hint, `keys` on its own page, one more choice when going round, ants and time in `pause-colony` instead of `start-continue` in the pause, the end of the colony on a page, `live-sound`. New E2E tests run twice.
 
 ## 8. Order of work
 Each slice is tested and committed. The main session starts slice 1 only when F-07 is committed, since both change `hud.ts`, `shell.ts` and `play.ts`.
+1. **Ground:** tokens, font, scale, plate, icons, key caps; loading and failure pages. U12, U15, U16.
+2. **Pages:** keys that count only fresh, trail, main menu, question, Settings, Keys, pause; **died out**, with `clear()`, since a save is lost there today. U4, U5, U13, U18.
+3. **Living picture:** extras, place of the eye, limit of pictures. U2, U9, U17; cost of the menu from U14.
+4. **Read-out:** `readout.ts`, places, body and colony, one word at a time, hints, sound. U1, U6, U8, U20, U21.
+5. **Talk, boss, map, chapter page.** U3, U19, U22.
+6. **Proof and end of the chapter:** U7, U10, U11, U14; the table "The end of chapter 1"; pictures for the owner; documents.
 
-1. **Ground:** tokens, font, scale, plate, icons, key caps; loading and failure pages. U12, U15.
-2. **Pages:** trail, main menu, question, Settings, Keys, pause. U4, U5.
-3. **Living picture:** extras, place of the eye, limit of pictures. U2, U9; cost of the menu from U14.
-4. **Read-out:** `readout.ts`, places, body and colony, one word at a time, first steps. U1, U6, U8.
-5. **Talk, boss, map, chapter page, died out.** U3, U13.
-6. **Proof:** U7, U10, U11, U14; pictures for the owner; documents.
-
-**Done** when U1 to U15 pass, the targets of §1 that can be measured are met, `npm run typecheck`, `lint`, `test:coverage`, `e2e` and `build` pass, the main session has looked at every page at both sizes, and in the same commits are changed: chapter-1 §9.1 and §9.4 and sound §5 (see §9), `docs/architecture.md` (Screens, Known gaps), `ASSETS.md` (font), `docs/roadmap.md` (F-08 to Done, row under "For the owner to test" with the three questions of §1).
+**Done** when U1 to U22 and Q13 to Q16 pass, the targets of §1 that can be measured are met, `npm run typecheck`, `lint`, `test:coverage`, `e2e` and `build` pass, the main session has looked at every page at both sizes, and in the same commits are changed: chapter-1 §9.1 and §9.4 and sound §5 (see §9), `docs/architecture.md` (Screens, Known gaps), `ASSETS.md` (font), `docs/roadmap.md` (F-08 to Done, row under "For the owner to test" with the three questions of §1).
 
 ## 9. Decisions
 Taken without waiting (`CLAUDE.md`); the owner can change each later.
-
 | # | Decision | Why |
 |---|---|---|
 | 1 | The scent trail is the one sign of the screens; amber means only "this way" | It comes from the game itself, and the player learns one sign for menu, map and nest |
@@ -340,7 +372,7 @@ Taken without waiting (`CLAUDE.md`); the owner can change each later.
 | 6 | Extras instead of the running simulation behind the menu | The saved colony must not change while nobody plays |
 | 7 | The forest, not the nest, behind the menu | Light, depth and grass sell the game; the nest is dark. The view is there already and its cost known |
 | 8 | No entry for racing until it exists; the other choices stay in today's order, Keys last | A dead entry promises something; nobody has to learn anew |
-| 9 | Died out becomes a page after 3 s | One cannot press it away by accident, and the mouse works |
+| 9 | Died out becomes a page after 3 s; only its button deletes | Today losing the mouse deletes the save. `Esc` means "back" everywhere, so it must not delete |
 | 10 | One font file, Commissioner | Free to deliver, two voices in one file. Checked on 2026-12-24: licence and axes in the Google Fonts list. If `OFL.txt` reserves the name, the reduced file gets another one |
 
 **To be found out while building:** size of the reduced font (over 80 KB: leave out `VOLM`); whether 10 extras stay within 14 ms; whether the energy bar is there too often from 75 down; how the uneven edge looks at scale 1.
@@ -348,3 +380,4 @@ Taken without waiting (`CLAUDE.md`); the owner can change each later.
 ## Review log
 | Phase | Round | Reviewer | Blockers / should / nits | Result | Link |
 |---|---|---|---|---|---|
+| spec | 1 | codex | 7 / 5 / 0 | blocked, all answered | [r1](reviews/screens/spec-r1.md) |
