@@ -59,7 +59,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | B-02 | Files are 185 MB; goal 120 MB | medium, needed for F-11 |
 | B-04 | View rolls a lot when walking over stones with the automatic camera | small |
 | B-07 | One frame in twenty takes 16 to 17 ms in the queen's room and the nursery (goal 16.6); it was so before the characters came in, cause unknown | small |
-| B-05 | Code of the nest has had no independent review yet (fighting: done) | medium, in F-08 at the latest |
+| B-11 | Five smaller faults from [code review 2](specs/reviews/code/r2-nest-digging.md): 61 ants after loading, guiding line in the new room, a weak test, two nits | **right after F-06** |
 
 ## Done
 
@@ -79,6 +79,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | F-04 Talking, quests "A Hungry Queen" and "The High View", Old Bark; B-08 trails glow with F | 2026-12-24 |
 | F-05 Digging, quest "Room to Grow", second nursery; B-03 signs and guiding line in the nest | 2026-12-24 |
 | B-10 Six faults of the first code review, 9 loads instead of 12, nobody walks through Old Bark (B-09), messages wait for each other | 2026-12-24 |
+| B-05 Independent review of the nest and the fighting | 2026-12-24 |
 
 ## How to use it
 
