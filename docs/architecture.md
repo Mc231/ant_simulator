@@ -129,6 +129,20 @@ Everything is made by code from noise and tones; there are no sound files. See [
 - Never give an attribute `DynamicDrawUsage`: three.js then sends it again in every pass.
 - Measure with `?gpu`, and with Chrome's `--disable-frame-rate-limit --disable-gpu-vsync`; otherwise the screen's own rate is measured.
 
+## The Unreal test scene (`unreal/`, F-15)
+
+Spec: [specs/unreal-scene.md](specs/unreal-scene.md). Decisions 21 to 23.
+
+| Part | What it is |
+|---|---|
+| `tools/unreal-export/` | Writes `unreal/Data/` from the web version: ground, walls, thatch, rig of the ant, recorded walks. `npm run unreal:export`, about 10 s, headless Chrome, needs `public/assets` |
+| `unreal/Data/` | The exported files, committed; formats in its [README](../unreal/Data/README.md). Units of the game, y up |
+| `unreal/Source/AntCore/` | The rules this scene needs, in plain C++20 without Unreal. A shell calls `Scene::step` 30 times a second (`Clock`), `Scene::draw` for every picture, and `Walker` for legs and antennae |
+| `unreal/Tests/`, `unreal/tools/test-core.sh` | Their tests, against the recorded walks: `npm run unreal:test`, about 10 s. Fails when a file of `AntCore` includes anything but its neighbours and standard C++ |
+
+- `AntCore` follows the files of the same name in `src/sim`; `Plant` and `Ground` come from `render/surface.ts`, `View` from `game/camera.ts`, `AntPose` from `render/ant.ts`. Where it differs on purpose, a comment says "Beyond the web version".
+- `tools/unreal-export/plant.ts` and `pose.ts` are copies of code closed inside `src/render`; the export compares them with the running game each time.
+
 ## Known gaps
 
 These are in the shell today but belong to the core. Each is moved when the code next to it is changed, not in one big rebuild.

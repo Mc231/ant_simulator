@@ -73,6 +73,7 @@ Everything here and below that concerns the web version rests since 2026-12-25 (
 | B-16 | To check by hand: can one get lost at the ceiling of the queen's room? A test script hung there for up to 27 s, probably because of its own steering | small |
 | B-20 | On 2026-12-24 at 11:23 the display service of the Mac (WindowServer) hung for 40 s during `npm run e2e`, and macOS ended the login session. Two test windows of Chrome used the most processor time then; that they caused it is likely, not proven. The owner allowed test windows again on 2026-12-24, **one at a time**: `--workers=1`, never two browsers or two agents with a browser at once, and stop at the first sign that the display hangs | **first** |
 | B-21 | The note "The saved colony could not be read. A copy was kept" breaks badly over two lines | small |
+| B-24 | Running with sharp turns in the nest pushes the body into the soil: more than 0.02 in 25% of the steps of a wild run in J1 to J3, at worst 0.70; hardly ever when walking. Found by the tests of F-15 | web: rests. Unreal: being fixed in `AntCore` |
 | B-18 | Somebody with news has an amber mark in the world, but not on the map as chapter-1 §5 says | small |
 | B-12 | In a pause the eggs and young in sight are still sent to the graphics card in every picture (`render/brood.ts`) | small |
 

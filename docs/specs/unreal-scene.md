@@ -180,6 +180,14 @@ If slice 3 or 4 misses its number after the listed remedies, the work goes on an
 | Python's `unreal.log` | Not on the output of the program, but in `~/Library/Logs/Unreal Engine/ProbeEditor` (named after the project) |
 | iPhone | Not tried yet |
 
+### As built, slice 1
+
+- X1, X2, X2b, X3, X5 and the test of X8 pass with wide margins (`npm run unreal:test`). `exact.bin` against the web version: median 0.0014, 99th percentile 0.018, at worst 0.15.
+- **Beyond the web version:** feet feel back over an edge (decision 22; X3 is recorded with this rule, so there is no outside reference for that part), the eye keeps clear of walls on every side (decision 23).
+- X3, tripod order: near the entrance all six feet may be in the air for up to 3 pictures at 144 a second, because stretched feet take an extra step, as in the web version. On open ground the test forbids it.
+- X2's walks were chosen where the web version keeps out of the soil. With wild running it does not (B-24).
+- `ground.bin`: the fine part is a square of ±14.72, then a ring at 0.08; 1.4 million triangles. The data are 11.5 MB in all.
+
 ## 11. Open
 
 - **iOS part of Unreal** is not installed; it is added in the launcher (needs the unlocked Mac). Its size is looked at first; 25 GB of disk stay free. Needed from slice 4.

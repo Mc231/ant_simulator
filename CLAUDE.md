@@ -63,6 +63,8 @@ Racing is a separate mode for later. Desktop Chrome first, mobile or another eng
 | Check before every commit | `npm run typecheck`, `npm run lint`, `npm run test:coverage` |
 | Real keys in Chrome, about a minute, opens windows | `npm run e2e` |
 | Build | `npm run build` |
+| Unreal: rules in C++, 10 s | `npm run unreal:test` |
+| Unreal: export ground, nest and walks anew | `npm run unreal:export` |
 
 Units: 1 unit = 1 cm. Work is committed step by step; nothing is pushed or published without the owner's go-ahead.
 

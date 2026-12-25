@@ -7,3 +7,10 @@ playwright-report/
 .env*
 public/assets/
 __pycache__/
+
+# Unreal: made anew by its tools (docs/specs/unreal-scene.md §5)
+unreal/**/Binaries/
+unreal/**/Intermediate/
+unreal/**/Saved/
+unreal/**/DerivedDataCache/
+unreal/Content/
