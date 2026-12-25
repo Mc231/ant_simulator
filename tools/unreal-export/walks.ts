@@ -18,11 +18,15 @@ interface Input { right: number; ahead: number; run: boolean; turn: number; tilt
 /** The body after a step. */
 interface State { position: Vec3; up: Vec3; heading: Vec3; going: Vec3; speed: number; falling: boolean; inside: boolean }
 export interface PoseCase { time: number; frame: Frame; feet: Record<Leg, Vec3>; eyes?: Eyes }
-interface Walk { name: string; inputs: Input[]; states: State[]; eyes: Eyes[] }
+interface Walk { name: string; inputs: Input[]; states: State[]; eyes: Eyes[]; least: number; leastWay: number }
 
 const RADIANS_PER_PIXEL = 0.0025, START = { x: 0, z: -6 }, LOOKS = vec(0, 0, 1);
 /** The web version knows no edge, so the recorded walks keep away from it. */
 const EDGE = 13.5;
+/** Room that the body's centre keeps on a recorded walk after a step, and on the way there. */
+const NEAR = 0.07, CORNER = 0.05;
+/** While the body turns faster than this with the ground, in a step, the player waits, or does not run. */
+const WAITS = 0.2, RUNS = 0.05;
 const r6 = (v: number): number => Math.round(v * 1e6) / 1e6, v6 = ({ x, y, z }: Vec3): Vec3 => vec(r6(x), r6(y), r6(z)), list = (...v: Vec3[]): number[] => v.flatMap(({ x, y, z }) => [r6(x), r6(y), r6(z)]);
 const clamp = (v: number, most: number) => Math.min(most, Math.max(-most, v));
 
@@ -32,6 +36,9 @@ class Player {
   readonly inputs: Input[] = []; readonly states: State[] = []; readonly eyes: Eyes[] = [];
   readonly walk: Locomotion;
   private readonly body: PlayerBody;
+  least = Infinity; leastWay = Infinity;
+  /** Most that the player turns in a step on the way to a place. */
+  sharpest = 0.2;
   private inside = false;
 
   constructor(private readonly world: AirWorld, private readonly nest: Nest) {
@@ -41,23 +48,33 @@ class Player {
   }
 
   step(wish: Partial<Input>): void {
-    const { view, walk, body, world } = this, i: Input = { right: 0, ahead: 0, run: false, view: false, ...wish, turn: r6(wish.turn ?? 0), tilt: r6(wish.tilt ?? 0) };
+    const { view, walk, body, world } = this, from = walk.position, i: Input = { right: 0, ahead: 0, run: false, view: false, ...wish, turn: r6(wish.turn ?? 0), tilt: r6(wish.tilt ?? 0) };
     if (i.view) view.switchTo(view.mode === 'first' ? 'third' : 'first');
     view.look(i.turn / RADIANS_PER_PIXEL, i.tilt / RADIANS_PER_PIXEL, 1, false);
     body.step(view.direction(i.right, i.ahead, walk.up), i.run ? SPRINT : WALK);
     view.update(DT, walk.position, walk.up, world);
     const { position: p } = walk; this.inside = isInside(world.terrain(p.x, p.z) - p.y, this.inside);
     if (!this.inside && Math.hypot(p.x, p.z) > EDGE) throw new Error('A recorded walk comes too near to the edge');
-    if (world.depth(p) > 0.02) throw new Error('A recorded walk goes through soil');
+    this.keepsRoom(from, p);
     this.inputs.push(i);
     this.states.push({ position: v6(p), up: v6(walk.up), heading: v6(walk.heading), going: v6(walk.going), speed: r6(walk.speed), falling: walk.falling, inside: this.inside });
     this.eyes.push({ position: v6(view.position), target: v6(view.target), up: v6(view.up), forward: v6(view.forward), kept: v6(view.kept) });
   }
 
-  /** Turns towards a place and walks there when it is ahead. */
+  /** The web version sinks into the soil at sharp bends (B-24). AntCore does not, and goes another way there; so no recorded walk may come so near. The same limits as `Locomotion::clear`. */
+  private keepsRoom(from: Vec3, to: Vec3): void {
+    const end = this.room(to) / Math.max(1, len(this.slope(to))), way = Math.min(...[0.25, 0.5, 0.75].map((k) => this.room(lerp(from, to, k))));
+    if (end < NEAR || way < CORNER) throw new Error(`A recorded walk comes too near to the soil: ${end.toFixed(3)}, on the way ${way.toFixed(3)}, step ${this.states.length}`);
+    this.least = Math.min(this.least, end); this.leastWay = Math.min(this.leastWay, way);
+  }
+  private room(p: Vec3): number { const above = p.y - this.world.terrain(p.x, p.z); return above > 1 || Math.abs(p.x) > 18 || Math.abs(p.z) > 18 ? above : Math.max(above, -this.nest.distance(p)); }
+  private slope(p: Vec3): Vec3 { const along = (e: Vec3) => (this.room(add(p, e, 0.05)) - this.room(add(p, e, -0.05))) / 0.1; return vec(along(vec(1, 0, 0)), along(vec(0, 1, 0)), along(vec(0, 0, 1))); }
+
+  /** Turns towards a place and walks there when it is ahead. At a sharp bend it waits until the ant has come round, and it does not run into one. */
   towards(p: Vec3, wish: Partial<Input> = {}): void {
     const { view, walk } = this, want = flatten(sub(p, walk.position), view.up), off = len(want) > 0.05 ? angleTo(view.forward, want, view.up) : 0;
-    this.step({ ahead: Math.abs(off) < 1 ? 1 : 0, turn: -clamp(off, 0.2), ...wish });
+    const { up } = walk, before = this.states.at(-2)?.up ?? up, bend = len(sub(up, before));
+    this.step({ ahead: Math.abs(off) < 1 && bend < WAITS ? 1 : 0, turn: -clamp(off, this.sharpest), ...wish, run: !!wish.run && bend < RUNS });
   }
   goes(p: Vec3, near: number, wish: Partial<Input> = {}): void { for (let n = 0; len(sub(p, this.walk.position)) > near; n++) { if (n > 400) throw new Error(`Never came to ${JSON.stringify(p)}`); this.towards(p, wish); } }
   /** On the ground, by its height. */
@@ -81,7 +98,7 @@ class Player {
   }
   /** Out of the entrance, once it is near. */
   climbsOut(): void { for (let n = 0; this.walk.up.y < 0.6 || this.walk.position.y < this.nest.y0; n++) { if (n > 200) throw new Error('Never came out'); this.towards(add(this.walk.position, vec(0, 1, 0))); } }
-  done(name: string): Walk { return { name, inputs: this.inputs, states: this.states, eyes: this.eyes }; }
+  done(name: string): Walk { return { name, inputs: this.inputs, states: this.states, eyes: this.eyes, least: this.least, leastWay: this.leastWay }; }
 }
 
 /** The recorded walks and points for the tests of `AntCore` (§8), one row of numbers each. */
@@ -94,18 +111,20 @@ export function record(soft: HeightTable, exact: HeightTable, nest: Nest, rig: R
   tour.through('J1', 'E'); tour.climbsOut();
   tour.out(-3.5, -3.5); tour.out(-9, 2, { run: true }); tour.out(-5, 9, { run: true });
   // Down once more, running.
-  tour.out(0, -1.6, { run: true }); tour.through('E', 'J1', { run: true }); tour.ceiling('J1'); tour.through('J1', 'E', { run: true }); tour.climbsOut(); tour.out(-4, 3);
+  tour.out(0, -1.6, { run: true }); tour.through('E', 'J1', { run: true }); tour.ceiling('J1'); tour.through('J1', 'E', { run: true }); tour.climbsOut();
+  // Calmer on the open ground: at 6 radians a second on the spot the gait of the web version now and then lifts all six feet at once, and X3 looks at the tripods here.
+  tour.sharpest = 0.1; tour.out(-4, 3);
   for (let k = 0; tour.inputs.length < 1800; k++) { const a = 2.1 + k * 0.45; tour.out(9.5 * Math.cos(a), 9.5 * Math.sin(a), { run: k % 3 > 0 }); }
   tour.inputs.length = tour.states.length = tour.eyes.length = 1800;
-  const free = new Player(world, nest), r = new Rng(5);
+  const free = new Player(world, nest), r = new Rng(15);
   for (let k = 0; k < 20; k++) {
     const right = r.next() < 0.4 ? (r.next() < 0.5 ? -1 : 1) : 0, ahead = r.next() < 0.75 ? 1 : r.next() < 0.5 ? -1 : 0, run = r.next() < 0.4, turn = (r.next() - 0.5) * 0.12, tilt = (r.next() - 0.5) * 0.04, away = () => Math.hypot(free.walk.position.x, free.walk.position.z);
     if (k % 7 === 6) free.step({ view: true });
     if (away() > 9) free.out(3, -4, { run }); else for (let n = 0; n < 28 && away() < 12; n++) free.step({ right, ahead, run, turn, tilt });
   }
-  const deep = new Player(world, nest); deep.out(0, -1.6, { run: true }); deep.through('E', 'J2', { run: true }); deep.through('J2', 'S'); deep.stays(20); deep.through('S', 'Q'); deep.stays(60, () => ({ ahead: 1, turn: 0.05 }));
+  const deep = new Player(world, nest); deep.out(0, -1.6); deep.through('E', 'J1'); deep.stays(10); deep.through('J1', 'J2', { run: true }); deep.stays(2); deep.through('J2', 'S', { run: true }); deep.stays(20); deep.through('S', 'Q'); deep.stays(60, () => ({ ahead: 1, turn: 0.05 }));
   const walks = [tour.done('tour'), free.done('free'), deep.done('deep')];
-  for (const w of walks) report.push(`walk ${w.name}: ${w.states.length} steps, ${w.states.filter((s) => s.inside).length} inside, ${w.states.filter((s) => s.up.y < -0.7).length} on a ceiling, ${w.states.filter((s) => s.speed > 6).length} running, ${w.states.filter((s) => s.falling).length} falling`);
+  for (const w of walks) report.push(`walk ${w.name}: ${w.states.length} steps, ${w.states.filter((s) => s.inside).length} inside, ${w.states.filter((s) => s.up.y < -0.7).length} on a ceiling, ${w.states.filter((s) => s.speed > 6).length} running, ${w.states.filter((s) => s.falling).length} falling; room at least ${w.least.toFixed(3)}, on the way ${w.leastWay.toFixed(3)}`);
 
   // --- X1: a third all over the ground and beyond the tables, a third in and round the nest, a third near its walls.
   const at = new Rng(11), between = (a: number, b: number) => a + (b - a) * at.next(), points: number[][] = [];

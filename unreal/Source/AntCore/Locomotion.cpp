@@ -18,8 +18,8 @@ constexpr double kStepDown = 0.35;
 constexpr double kFootprint = 0.28;
 /** Most by which the body rises or sinks in one step to keep its height. */
 constexpr double kSettle = 0.12;
-/** Room the body's centre keeps at least at the end of a stride, and on the way there; as much as the sound parts of the recorded walks allow. */
-constexpr double kNear = 0.028, kCorner = 0.015;
+/** Room the body's centre keeps at least at the end of a stride, and on the way there. On careful ways, such as the recorded walks, the web version keeps as much, and there every step is the same as its. */
+constexpr double kNear = 0.07, kCorner = 0.05;
 /** Nearer to a surface than this nobody falls. */
 constexpr double kReach = 0.5;
 /** Length of the small steps, and way in which the body turns with the ground on them. */

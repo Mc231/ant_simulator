@@ -72,7 +72,7 @@ void play(Scene& scene, Player& player, const Start& from, bool run, bool third,
     if (falls && !fell) f.falls++;
     const double room = world.room(q) / std::max(1.0, len(world.slope(q))), way = scene.body().speed() * kStep;
     f.room = std::min(f.room, room);
-    if (room < 0.05) f.low++;
+    if (room < 0.08) f.low++;
     for (const double k : {0.25, 0.5, 0.75}) f.between = std::min(f.between, world.room(lerp(p, q, k)));
     if (!falls && !fell) f.jump = std::max(f.jump, len(move) - 1.5 * way);
     f.way += len(move);
@@ -114,7 +114,7 @@ void test::wild(const Data& data) {
     for (const char* place : kPlaces) {
       Found f;
       for (int n = 0; n < 8; n++) play(scene, player, player.start(scene, place), run, n % 2 == 1, f);
-      std::printf("  %s %-5s nearest %.3f, between steps %.3f, below 0.05: %d of %d; way %.0f%%, stuck %d, to and fro %d, eye %.3f at most %.1f a second\n",
+      std::printf("  %s %-5s nearest %.3f, between steps %.3f, below 0.08: %d of %d; way %.0f%%, stuck %d, to and fro %d, eye %.3f at most %.1f a second\n",
                   run ? "run " : "walk", place, f.room, f.between, f.low, f.steps, 100 * f.way / f.asked, f.stuck, f.shaking, f.eye, f.eyeSpeed);
       atLeast(f.way / f.asked, 0.6, std::string("share of the way that is left in ") + place);
       all.room = std::min(all.room, f.room);
@@ -129,9 +129,9 @@ void test::wild(const Data& data) {
       all.shaking += f.shaking;
     }
     const std::string name = run ? "running: " : "walking: ";
-    atLeast(all.room, 0.028, name + "room of the body's centre in a step");
-    atLeast(all.between, 0.01, name + "and between steps");
-    atMost(static_cast<double>(all.low) / all.steps, 0.05, name + "share of steps with less room than 0.05");
+    atLeast(all.room, 0.07, name + "room of the body's centre in a step");
+    atLeast(all.between, 0.045, name + "and between steps");
+    atMost(static_cast<double>(all.low) / all.steps, 0.05, name + "share of steps with less room than 0.08");
     atMost(all.jump, 0.1201, name + "way of a step beyond 1.5 times its speed");
     atLeast(all.eye, 0.05, name + "eye from the walls");
     atMost(all.eyeSpeed, 25, name + "fastest eye");

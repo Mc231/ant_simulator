@@ -81,4 +81,4 @@ Names: `J1` for a room, `E-J1:E` for the half of the tunnel E–J1 on the side o
 - `poses`: time, speed, place, up, heading, feet, whether there are eyes, eyes (place, target, up, forward, kept), then the pose: root (place, y, z), head (place, y, z), antennae (left, right: base, elbow, tip), knees.
 - `plants`: place and up of the body, where a foot wants to stand, where it stands.
 
-The walks keep to within 13.5 of the entrance, because the web version knows no edge. Feet follow the web version but for one thing: over an edge, where its feet hang in the air, they feel back for the face under the body.
+The walks keep to within 13.5 of the entrance, because the web version knows no edge. The body's centre keeps at least 0.07 from the ground after each step and 0.05 on the way there: nearer than that AntCore takes smaller steps than the web version, which sinks into the soil at sharp bends; the recorder refuses such walks. Feet follow the web version but for one thing: over an edge, where its feet hang in the air, they feel back for the face under the body.
