@@ -82,14 +82,11 @@ void View::eyes(const Vec3& at, const World& world) {
 
 Vec3 View::clearOf(const World& world, Vec3 p) {
   // In a corner it takes a few tries.
-  constexpr double kNear = 0.05;
   constexpr int kTries = 6;
   for (int i = 0; i < kTries; i++) {
     const double room = world.room(p);
     if (room > 2 * kEyeMargin) break;
-    // The slope of the room tells which way is out, and how much nearer a slope is than its height below.
-    const auto along = [&](const Vec3& e) { return (world.room(add(p, e, kNear)) - world.room(add(p, e, -kNear))) / (2 * kNear); };
-    const Vec3 out{along({1, 0, 0}), along({0, 1, 0}), along({0, 0, 1})};
+    const Vec3 out = world.slope(p);
     const double steep = std::max(1.0, len(out)), missing = kEyeMargin - room / steep;
     if (missing <= 1e-4) break;
     p = add(p, norm(out), missing);

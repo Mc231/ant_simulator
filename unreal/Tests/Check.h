@@ -23,6 +23,7 @@ void atLeast(double value, double limit, const std::string& what);
 void points(const Data& data);
 void walks(const Data& data);
 void edge(const Data& data);
+void wild(const Data& data);
 void gait(const Data& data);
 void steps(const Data& data);
 void parts(const Data& data);

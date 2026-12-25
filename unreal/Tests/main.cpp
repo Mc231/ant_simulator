@@ -42,7 +42,7 @@ int main(int count, char** given) {
   const test::Data data{{*soft, *exact}, test::Json::read(fileAt(folder + "/rig.json")), test::Json::read(fileAt(folder + "/walks.json"))};
 
   const std::pair<const char*, void (*)(const test::Data&)> all[] = {
-    {"X1 points", test::points}, {"X2 walks, X8 eye", test::walks}, {"X2b edge", test::edge}, {"X3 legs", test::gait}, {"X5 steps", test::steps}, {"parts", test::parts},
+    {"X1 points", test::points}, {"X2 walks, X8 eye", test::walks}, {"X2b edge", test::edge}, {"wild runs", test::wild}, {"X3 legs", test::gait}, {"X5 steps", test::steps}, {"parts", test::parts},
   };
   for (const auto& [name, run] : all) { std::printf("%s\n", name); run(data); }
   std::printf("%d looked at, %d wrong\n", test::looked, test::faults);

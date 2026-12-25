@@ -23,6 +23,12 @@ public:
   virtual double room(const Vec3& p) const = 0;
   /** How deep a point is in the ground; 0 in the air. */
   double depth(const Vec3& p) const { return std::max(0.0, -room(p)); }
+  /** The way out of the ground at a place: how the room grows there, per unit. Longer than 1 where a slope is nearer than its height below. */
+  Vec3 slope(const Vec3& p) const {
+    constexpr double kNear = 0.05;
+    const auto along = [&](const Vec3& e) { return (room(add(p, e, kNear)) - room(add(p, e, -kNear))) / (2 * kNear); };
+    return {along({1, 0, 0}), along({0, 1, 0}), along({0, 0, 1})};
+  }
 };
 
 }  // namespace ant

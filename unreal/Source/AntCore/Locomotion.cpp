@@ -18,6 +18,12 @@ constexpr double kStepDown = 0.35;
 constexpr double kFootprint = 0.28;
 /** Most by which the body rises or sinks in one step to keep its height. */
 constexpr double kSettle = 0.12;
+/** Room the body's centre keeps at least at the end of a stride, and on the way there; as much as the sound parts of the recorded walks allow. */
+constexpr double kNear = 0.028, kCorner = 0.015;
+/** Nearer to a surface than this nobody falls. */
+constexpr double kReach = 0.5;
+/** Length of the small steps, and way in which the body turns with the ground on them. */
+constexpr double kPiece = 0.05, kBend = 0.3;
 /** So far below the soil a place belongs to the nest, which reaches out beyond the edge. */
 constexpr double kBelow = 1;
 
@@ -62,7 +68,54 @@ Vec3 Locomotion::withinEdge(const Vec3& p) const {
   return {p.x * k, p.y, p.z * k};
 }
 
+/**
+ * One step along the surface.
+ * Beyond the web version: its stride is straight along the ant's own up, which follows the ground 0.1 s late. In the bends of the nest a running ant is
+ * as much as 60 degrees behind, its stride ends deep in the soil, and the body rises too little to come out again. Such a step is taken in small ones.
+ */
 void Locomotion::walk(double d) {
+  const Vec3 position = position_, up = up_, heading = heading_, going = going_;
+  stride(d);
+  if (falling_ ? std::abs(world_.room(position)) > kReach : clear(position, position_)) return;
+  falling_ = false;
+  position_ = position;
+  up_ = up;
+  heading_ = heading;
+  going_ = going;
+  follow(d);
+}
+
+bool Locomotion::clear(const Vec3& from, const Vec3& to) const {
+  for (const double k : {0.25, 0.5, 0.75}) if (world_.room(lerp(from, to, k)) < kCorner) return false;
+  const double room = world_.room(to);
+  return room > 3 * kStance || room >= kNear * std::max(1.0, len(world_.slope(to)));
+}
+
+/** The place at the height of the body over the nearest surface. */
+Vec3 Locomotion::settled(Vec3 p) const {
+  for (int i = 0; i < 3; i++) {
+    const Vec3 out = world_.slope(p);
+    p = add(p, norm(out), clamp(kStance - world_.room(p) / std::max(1.0, len(out)), -kSettle, kSettle));
+  }
+  return p;
+}
+
+/** Keeps to the surface in small steps, and turns with it by the way it goes, not by time. */
+void Locomotion::follow(double d) {
+  const int n = std::max(1, static_cast<int>(std::ceil(d / kPiece)));
+  const Vec3 from = position_;
+  for (int i = 0; i < n; i++) {
+    const Vec3 p = withinEdge(towards(from, settled(withinEdge(add(position_, going_, d / n))), d + kSettle));
+    // The body is drawn on the straight way from step to step: not through a corner.
+    if (i > 0 && !clear(from, p)) break;
+    position_ = p;
+    tilt(norm(world_.slope(p)), std::max(kSmooth / n, 1 - std::exp(-d / n / kBend)));
+  }
+  safe_ = {position_, up_, heading_};
+}
+
+/** The stride of the web version. */
+void Locomotion::stride(double d) {
   const Vec3 p = position_, up = up_, h = going_, down = scale(up, -1);
   const auto wall = d > 0 ? world_.ray(p, h, 0.5) : std::nullopt;
   if (wall && dot(wall->normal, up) < kWall && !beyond(wall->point)) { moveOnto(*wall, d); return; }
@@ -102,14 +155,14 @@ void Locomotion::moveOnto(const Hit& hit, double d) { attach(towards(position_, 
 
 void Locomotion::attach(const Vec3& position, const Vec3& normal) {
   position_ = withinEdge(position);
-  tilt(normal);
+  tilt(normal, kSmooth);
   safe_ = {position_, up_, heading_};
 }
 
 /** Turns the ant's own up towards a normal and takes the heading along. */
-void Locomotion::tilt(const Vec3& normal) {
+void Locomotion::tilt(const Vec3& normal, double share) {
   // Exactly opposite directions have no shortest way: go round over the head.
-  const Vec3 target = dot(up_, normal) < -0.999 ? lerp(normal, heading_, 0.1) : normal, up = norm(lerp(up_, target, kSmooth));
+  const Vec3 target = dot(up_, normal) < -0.999 ? lerp(normal, heading_, 0.1) : normal, up = norm(lerp(up_, target, share));
   heading_ = norm(flatten(carry(heading_, up_, up), up));
   going_ = norm(flatten(carry(going_, up_, up), up));
   up_ = up;
@@ -126,7 +179,7 @@ void Locomotion::drop() {
     return;
   }
   position_ = add(position_, down, d);
-  tilt(kUp);
+  tilt(kUp, kSmooth);
   if (fallSteps_ < kFallSteps && world_.depth(position_) <= 0.3) return;
   // Nothing below: back to the last hold.
   position_ = safe_.position;

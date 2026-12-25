@@ -186,6 +186,7 @@ If slice 3 or 4 misses its number after the listed remedies, the work goes on an
 - **Beyond the web version:** feet feel back over an edge (decision 22; X3 is recorded with this rule, so there is no outside reference for that part), the eye keeps clear of walls on every side (decision 23).
 - X3, tripod order: near the entrance all six feet may be in the air for up to 3 pictures at 144 a second, because stretched feet take an extra step, as in the web version. On open ground the test forbids it.
 - X2's walks were chosen where the web version keeps out of the soil. With wild running it does not (B-24).
+- **B-24 is fixed in `AntCore`** (decision 24): a stride that would leave the body's centre too little room is walked again in short pieces along the real slope. In seeded wild runs (walking, running, both views, whole nest, rim, edge) the centre never comes into soil and nobody falls. X2 is compared as far as the recording itself keeps that room.
 - `ground.bin`: the fine part is a square of ±14.72, then a ring at 0.08; 1.4 million triangles. The data are 11.5 MB in all.
 
 ## 11. Open

@@ -34,10 +34,15 @@ public:
 private:
   void ramp(double goal);
   void walk(double d);
+  void stride(double d);
+  void follow(double d);
+  /** Whether the straight way between two places, and its end, keep away from the ground. */
+  bool clear(const Vec3& from, const Vec3& to) const;
+  Vec3 settled(Vec3 p) const;
   void drop();
   void moveOnto(const Hit& hit, double d);
   void attach(const Vec3& position, const Vec3& normal);
-  void tilt(const Vec3& normal);
+  void tilt(const Vec3& normal, double share);
   /** Whether a place is above ground and beyond the edge. */
   bool beyond(const Vec3& p) const;
   /** The nearest place within the edge, at the same height. */
