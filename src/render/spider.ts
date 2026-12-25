@@ -42,6 +42,12 @@ const CHEST = [0, 0.5, 0.32], STALK = [0, 0.53, -0.16], JAW = [0.128, 0.575, 0.9
 const HIP = [[0.29, 0.40, 0.76], [0.36, 0.37, 0.55], [0.36, 0.37, 0.33], [0.29, 0.40, 0.12]];
 /** Where the hips point at rest, in degrees from the front, and how far the plane of each leg leans outwards. */
 const FAN = [30, 66, 108, 146], LEAN = [0.10, 0, 0.12, 0.50];
+/**
+ * How whoever holds a leg pulls it, for each pair, beginning in front. `far`: the foot from the middle, as a share of the place where it stands. `turn`: by how many
+ * degrees it is dragged from the front towards the side; the front legs would otherwise end beside the eyes of whoever stands before it, out of the picture.
+ * `lean`: how far the arch of the leg is pressed over, in radians, 0 upright; the knee goes `bow` degrees from the front, away from the next leg.
+ */
+const PULLED = { far: [1.25, 1.34, 1.38, 1.30], turn: [14, 5, 11, 0], lean: [1.22, 0.69, 0.32, 0.50], bow: [90, 180, 90, 90] };
 /** Length of the hip joint and of the three parts of a palp. */
 const COXA = 0.26, PALPS = [0.36, 0.37, 0.32];
 const BREATH = 4.6, FULL = 600;
@@ -74,6 +80,8 @@ export async function createSpider(plant: Plant, soil: (x: number, z: number) =>
   /** Feet that are not on the ground: how much, and where in the axes of the standing body. */
   const free = new Float32Array(8), freeWant = new Float32Array(8), air = Array.from({ length: 8 }, () => new THREE.Vector3(0, 0.3, 1)), airWant = air.map((a) => a.clone());
   const feet = Array.from({ length: 8 }, () => new THREE.Vector3());
+  /** How far each leg is pulled down by whoever holds it. */
+  const down = new Float32Array(8), downWant = new Float32Array(8);
   let clock = 0, blind = 0, started = false, flying = false, rise = 0, lastHeight = 0, ground = 0, slopeX = 0, slopeZ = 0;
   // Knocks: springs that a blow or a landing sets swinging. Sideways, up and down, forwards.
   const knock = new THREE.Vector3(), knocked = new THREE.Vector3(), before = new THREE.Vector3();
@@ -115,7 +123,11 @@ export async function createSpider(plant: Plant, soil: (x: number, z: number) =>
     if (stretch > 0.985) { D.multiplyScalar(0.985 / stretch); foot.copy(c1).add(D); }
     D.normalize();
     const lean = LEAN[row];
-    const pole = base.copy(upBody).multiplyScalar(cos(lean)).addScaledVector(right, side * sin(lean)), folded = now.curl;
+    const pole = base.copy(upBody).multiplyScalar(cos(lean)).addScaledVector(right, side * sin(lean)), folded = now.curl, pulled = down[i];
+    if (pulled > 0.001) {
+      const over = PULLED.lean[row], bow = (PULLED.bow[row] * PI) / 180, k = pulled * sin(over);
+      pole.multiplyScalar(1 - pulled).addScaledVector(upBody, pulled * cos(over)).addScaledVector(right, side * k * sin(bow)).addScaledVector(ahead, k * cos(bow)).normalize();
+    }
     // A dead leg folds sideways round the body, and its end rolls in instead of lying flat.
     if (folded > 0.001) pole.multiplyScalar(1 - 1.35 * folded).addScaledVector(right, side * sin(a) * folded).addScaledVector(ahead, cos(a) * folded).normalize();
     P.copy(pole).addScaledVector(D, -pole.dot(D)).normalize();
@@ -161,7 +173,7 @@ export async function createSpider(plant: Plant, soil: (x: number, z: number) =>
 
   /** What the present state wants of the body. Returns how quickly the body follows, in seconds. */
   const pose = (p: SpiderPose, t: number): number => {
-    Object.assign(want, REST); freeWant.fill(0);
+    Object.assign(want, REST); freeWant.fill(0); downWant.fill(0);
     const weak = 1 - clamp(p.health / FULL), low = clamp(p.speed / 4);
     want.lift -= 0.07 * weak * weak;
     const lift = (i: number, share: number, x: number, y: number, z: number) => { freeWant[i] = share; airWant[i].set(x * (i & 1 ? 1 : -1), y, -z); };
@@ -187,8 +199,10 @@ export async function createSpider(plant: Plant, soil: (x: number, z: number) =>
         for (let i = 0; i < 8; i++) {
           const r = steps.home(i), row = i >> 1, tug = max(0, sin(t * 4.3 + i * 2.4)) ** 6 * fit;
           // A held leg lies out straight and low and is torn at without coming free; one that nobody holds claws at the air.
-          if (p.grips?.[i & 1 ? row : 7 - row] ?? true) lift(i, 1, abs(r.x) * (1.30 - 0.14 * tug), 0.03 + 0.10 * tug, r.z * (1.30 - 0.14 * tug));
-          else lift(i, 0.9, abs(r.x) * 1.05, 0.95 + 0.35 * sin(t * 7 + i * 1.7), r.z * 1.05);
+          if (p.grips?.[i & 1 ? row : 7 - row] ?? true) {
+            const far = PULLED.far[row] - 0.14 * tug, a = (PULLED.turn[row] * PI) / 180, x = abs(r.x), c = cos(a) * far, s = sin(a) * far;
+            lift(i, 1, x * c + r.z * s, 0.03 + 0.10 * tug, r.z * c - x * s); downWant[i] = 1;
+          } else lift(i, 0.9, abs(r.x) * 1.05, 0.95 + 0.35 * sin(t * 7 + i * 1.7), r.z * 1.05);
         }
         return 0.045;
       }
@@ -256,7 +270,7 @@ export async function createSpider(plant: Plant, soil: (x: number, z: number) =>
     const tau = pose(p, p.time), follow = jump ? 1 : 1 - exp(-dt / tau);
     if (blind > 0.01) { want.pitch -= 0.13 * blind; want.yaw += 0.10 * blind * jitter(clock * 0.8, 9); want.push -= 0.10 * blind; }
     for (const k of KEYS) now[k] += (want[k] - now[k]) * follow;
-    for (let i = 0; i < 8; i++) { free[i] += (freeWant[i] - free[i]) * follow; air[i].lerp(airWant[i], free[i] < 0.02 ? 1 : follow); }
+    for (let i = 0; i < 8; i++) { free[i] += (freeWant[i] - free[i]) * follow; air[i].lerp(airWant[i], free[i] < 0.02 ? 1 : follow); down[i] += (downWant[i] - down[i]) * follow; }
 
     // Springs, in small steps so that a slow frame does not make them overshoot.
     for (let left = min(dt, 0.1); left > 0; left -= 0.01) { const h = min(left, 0.01); knocked.addScaledVector(knock, -330 * h).multiplyScalar(exp(-17 * h)); knock.addScaledVector(knocked, h); }
