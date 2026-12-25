@@ -6,7 +6,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 
 | Id | What | State | Spec |
 |---|---|---|---|
-| F-15 | **Test scene in Unreal Engine 5.9**: nest entrance, one tunnel, one walking ant in first person, made by code and scripts as far as possible; compared with the web version on the Mac and on a phone. Then the owner decides about moving the game | Unreal is being installed; the spec comes next | – |
+| F-15 | **Test scene in Unreal Engine 5.9**: nest entrance, one tunnel, one walking ant in first person, made by code and scripts as far as possible; compared with the web version on the Mac and on a phone. Then the owner decides about moving the game | Unreal 5.9.0 is installed and works by script (C++, levels, pictures, Mac package). Spec reviewed (3 rounds, passed); slice 1 of 7 is being built: export and rules in C++ | [unreal-scene](specs/unreal-scene.md) |
 
 ## Next
 
