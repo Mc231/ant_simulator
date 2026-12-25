@@ -30,6 +30,14 @@ Racing is a separate mode for later. Desktop Chrome first, mobile or another eng
 - A finished feature moves to **Done** in the same commit; the next one moves up to **Now**.
 - When it is not known whether an idea is fun, build a rough version to play first, then write the spec.
 
+## Web version first, then Unreal (owner's choice, 2026-12-25)
+
+- **First finish the web version:** polish and known faults from `docs/roadmap.md`. It stays playable as the reference.
+- **Then a test scene in Unreal Engine** (F-15): nest entrance, one tunnel, one walking ant in first person, compared with the web version on the Mac and on a phone. The owner wants the best 3D graphics, and later Android, iOS, tablets and Mac. After the comparison **the owner decides** about moving the game; nothing is moved before.
+- In Unreal, as much as possible is made by code and scripts (C++, Python), without the visual editor; the owner plays and judges.
+- The owner allows Claude to use the Epic Games Launcher and Unreal Engine on this Mac. Signing in, accepting licences and paying stay with the owner.
+- Racing, chapter 2 and the phone version wait for that decision.
+
 ## Decisions without waiting (owner's rule, 2026-12-23)
 
 - The owner approves the suggestions made so far and wants all planned tasks (`docs/roadmap.md`) done one after the other, **without waiting for a decision**. The owner tests later and reports then.
