@@ -74,6 +74,7 @@ Not part of this: other shapes or light for the rooms, and a map in several leve
 ### 3.1 As built (slice 1)
 - `Follower.step` is called before every tick and gives the walking direction or null; `render/play.ts` passes it as `move`, and `Follower.lead` to `FollowCamera.drive`. The test player `game/nest-way.fixtures.ts` is joined the same way.
 - `Trail` in `signs.ts` works the line out once per 0.35 of way, for another goal or a larger nest: 1.1 ms each time in Node on the development machine. Since slice 2 `render/guide.ts` draws this one (`follower.trail`).
+- A goal that has changed under a held `W` keeps following off until `W` is let go, also if the first goal comes back meanwhile (arrival at a chosen goal, the whole round of `B`).
 - `aimOf` in `goals.ts` is the chosen goal or the star; `wayOf` asks it, so no caller has to know of the choice.
 
 W3, measured 2026-12-25, W alone, every ordered pair of rooms, room D at stages 0 and 3:
@@ -94,6 +95,7 @@ Besides, once and not kept as tests: 513 ways from random places on walls and ce
 ### 3.2 As built (slice 2)
 - **Line.** `Follower.keep` after every tick, and for another colony, keeps `follower.trail` up to date also while the player leads; not in a fall, in death or above ground, where it keeps its last shape. Pressing `W` works it out anew from where the ant stands, so W3 gives the same numbers as in slice 1. `LineLight` in `signs.ts` gives the strength: 0.6 without `F`, full with it, coming and going in 0.5 s of play, at once with reduced motion. Behind a page the line is hidden at once and is back at once.
 - **Shader.** `smell.ts` has a strength each for the grey picture and the trails above ground, `guide.ts` for line and signs. While all are 0, above ground without `F`, only one comparison is left. The loop of the line runs only for points of the picture inside the box round the line, that of the signs only with `F`; the grain of the scent is looked up only where there is light.
+- **Waves.** When the line is worked out anew, `shift` in `heading.ts` tells how far along the old line it begins, in parts of a piece too, so that the arrowheads stay where they were (§2.6).
 - **Mouse.** The 12 pixels within 0.25 s are the way from where the mouse was, not the sum of its ways: a hand that trembles is no steering. The tilt of the view still leaves itself to every pixel up or down.
 - **§2.7.** Talk, digging, biting and a tick on the ant switch following off as they do `B` (`busy` in `heading.ts`).
 - **Hint.** `leads`: in the nest and M1 no longer open. `chose`: a goal is chosen.

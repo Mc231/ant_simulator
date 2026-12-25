@@ -6,7 +6,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 
 | Id | What | State | Spec |
 |---|---|---|---|
-| F-14 | **Finding the way in the nest** (owner, while playing, 2026-12-25: "it is very complicated to navigate inside of hive") | Spec in review | [nest-way](specs/nest-way.md) |
+| F-14 | **Finding the way in the nest** (owner, while playing, 2026-12-25: "it is very complicated to navigate inside of hive") | Built; its checks in the browser (W6 to W8) are under way | [nest-way](specs/nest-way.md) |
 | B-22 | Polish left by [look review 3](specs/reviews/screens/look-r3.md) (P1 to P13, no blockers) | waits for F-14; first: soil that still reads as fibre close up (P1), the wet-looking stone on Nettle's leg (P2), Longshadow held as seen from the front (P3), web that shines through the player's antenna (P4) | [look-r3](specs/reviews/screens/look-r3.md) |
 
 ## Next
@@ -26,7 +26,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | F-03 Saving and main menu | Start the game, play, press Esc, close the page, open it again and press Continue. By hand only: click to look with the mouse, then Esc and Continue. [Pictures](pictures/f-03-menu.jpg) |
 | B-06 Meat thrown down | Climb the branch to the beetle, hold E, press Q, several times. Go home laying a trail (Space): your helpers fetch the pieces. [Pictures](pictures/b-06-growth.jpg) |
 | F-04 First quests | New colony, follow the star down to Orsa, do "A Hungry Queen"; then Old Bark on the mound and his three tall blades. Hold F over a trail. Is it always clear where to go? [Pictures](pictures/f-04-quests.jpg) |
-| F-05 Digging | After "A Hungry Queen" talk to Tilly. Dig with E, press R for helpers, drop the soil outside. Hold F in the nest: does the line always show the way? [Pictures](pictures/f-05-digging.jpg) |
+| F-05 Digging | After "A Hungry Queen" talk to Tilly. Dig with E, press R for helpers, drop the soil outside. In the nest the line now always shows, without F: does it always lead the right way? [Pictures](pictures/f-05-digging.jpg) |
 | F-06 Nettle | After "A Hungry Queen" talk to Old Bark, find Nettle at the big stone, bring her home. She then follows and fights; `G` tells her to wait or come. Then "Meat for the Young" (20 ants): is it too long? [Pictures](pictures/f-06-nettle.jpg) |
 | F-10 Sound and music | Play with sound on, or listen: [forest](sounds/f-10-forest.m4a), [nest](sounds/f-10-nest.m4a), [fight](sounds/f-10-fight.m4a); music [outside](sounds/f-10-music-calm.m4a), [in the nest](sounds/f-10-music-home.m4a), [danger and back](sounds/f-10-music-change.m4a). Nobody has listened yet. Does any sound annoy you? Are the steps too loud after some minutes? `M` mutes, sliders in Settings |
 | F-07 Longshadow and the end of the chapter | After "Meat for the Young" talk to Old Bark twice: he tells of the spider, then calls twelve ants. Lead them to the hollow (star). Bite while they hold it, keep out of its front, `R` calls them back. Then go down to Orsa. Too easy? Frightening enough, or too much? How do its sounds feel? [First sight](pictures/b-14-first-sight.jpg), [fight](pictures/f-07-fight.jpg), [body](pictures/f-07-longshadow.jpg) |
@@ -34,6 +34,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | F-08 Living menu and read-out | Watch the ants behind the main menu for a minute. Then a new colony: do you always know what to do next? Health, energy and acid show only when they matter: do you miss them, or does the energy bar come too often? [Pictures](pictures/f-08-menu-play.jpg) |
 | F-08 Talk, fight and map | Talk to everybody, read the map above ground and in the nest, fight Longshadow. Is it always clear what to do, and can you read the names on the map? [Pictures](pictures/f-08-talk-fight-map.jpg) |
 | F-08 Nest and characters | Walk through the nest: does the soil look like earth, and does it stay calm while you walk? Look at Orsa, Tilly, Old Bark, Nettle under her stone, Longshadow, and your own antennae. [Before and after](pictures/f-08-world.jpg) |
+| F-14 Finding the way in the nest | Go down into the nest and hold `W`: the ant follows the line by itself, `A` `D` steer. `B` changes the goal (exit, store, queen, nursery), `F` makes the line brighter. Can you find the queen, the store and the way out without thinking about it? |
 | Vision | Read [vision](vision.md), correct what is wrong |
 
 ## Later (wanted, no approved spec yet)

@@ -49,13 +49,19 @@ const ROUND = Math.cos(Math.PI / 9);
 /** So many pieces of the line are looked at for the one beside the ant: a later one may pass near behind a wall. */
 const BESIDE = 4;
 
-/** From a place beside the line: the point of it `reach` ahead, and how much of it is left. */
-export function along(line: readonly Vec3[], p: Vec3, reach: number): { to: Vec3; left: number } {
+/** The place on the line nearest to a point: in which piece, how far through it (0 to 1), and how far away. @param most so many pieces are looked at */
+function beside(line: readonly Vec3[], p: Vec3, most: number): { at: number; share: number; near: number } {
   let near = Infinity, at = 0, share = 0;
-  for (let i = 0; i < Math.min(BESIDE, line.length - 1); i++) {
+  for (let i = 0; i < Math.min(most, line.length - 1); i++) {
     const s = sub(line[i + 1], line[i]), k = Math.min(1, Math.max(0, dot(sub(p, line[i]), s) / (dot(s, s) || 1))), d = len(sub(p, add(line[i], s, k)));
     if (d < near) { near = d; at = i; share = k; }
   }
+  return { at, share, near };
+}
+
+/** From a place beside the line: the point of it `reach` ahead, and how much of it is left. */
+export function along(line: readonly Vec3[], p: Vec3, reach: number): { to: Vec3; left: number } {
+  const { at, share } = beside(line, p, BESIDE);
   let to = line[line.length - 1], left = 0, open = true;
   for (let i = at; i < line.length - 1; i++) {
     const s = sub(line[i + 1], line[i]), l = len(s), begin = i === at ? share : 0, rest = l * (1 - begin);
@@ -63,6 +69,14 @@ export function along(line: readonly Vec3[], p: Vec3, reach: number): { to: Vec3
     left += rest;
   }
   return { to, left };
+}
+
+/** Lines farther apart than this have nothing to do with each other. */
+const APART = 1.2;
+/** How far along the old line the new one begins, so that a pattern on it stays where it was: in pieces of the line, less than 0 if it begins before the old one, and 0 for quite another line. */
+export function shift(old: readonly Vec3[], next: readonly Vec3[]): number {
+  const on = (line: readonly Vec3[], p?: Vec3) => { const b = p && beside(line, p, line.length); return b && b.near < APART ? b.at + b.share : 0; };
+  return on(old, next[0]) || -on(next, old[0]);
 }
 
 /** What following needs to know of the view: `FollowCamera` has it. */
@@ -76,7 +90,7 @@ export class Follower {
   /** Where the ant walks by itself now, along its surface; null while the player leads. */
   lead: Vec3 | null = null;
   readonly trail = new Trail();
-  /** The goal for which the key was pressed. */
+  /** The goal for which the key was pressed; empty once it has changed, until the key is let go, also if the first goal comes back. */
   private goal: string | null = null;
 
   /** Once before every tick. @param wish the keys, as `PlayerInput` gets them @returns the walking direction, or null */
@@ -95,7 +109,8 @@ export class Follower {
     // Whoever sets off does so from where they stand, and not from where the line was last worked out.
     if (this.goal === null) this.trail.forget();
     this.goal ??= key;
-    if (key !== this.goal || wish.right || !view.auto || !view.untouched || run.dying || body.falling || busy(run)) return null;
+    if (key !== this.goal) this.goal = '';
+    if (!this.goal || wish.right || !view.auto || !view.untouched || run.dying || body.falling || busy(run)) return null;
     const line = this.trail.update(run, key);
     if (line.length < 2) return null;
     const { to, left } = along(line, p, AHEAD), looks = norm(flatten(view.forward, up));

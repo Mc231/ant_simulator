@@ -4,7 +4,7 @@ import type { NodeId } from '../sim/nest';
 import { FlatBody } from '../sim/fixtures';
 import { add, dot, len, norm, scale, sub, vec, type Vec3 } from '../sim/vec';
 import { aimOf, starOf, wayOf } from './goals';
-import { along } from './heading';
+import { along, shift } from './heading';
 import { placeIn, walker } from './nest-way.fixtures';
 import { NO_INPUT, Session } from './session';
 
@@ -57,6 +57,13 @@ describe('the point ahead', () => {
   it('is the end where the line is shorter', () => { const a = along(line, vec(2, 0, 1.8), 1); expect(a.to).toEqual(line[3]); expect(a.left).toBeCloseTo(0.2); });
 });
 
+describe('how far the new line begins along the old one (§2.6)', () => {
+  const line = [0, 0.6, 1.2, 1.8].map((x) => vec(x, 0, 0)), from = (x: number, z = 0) => line.map((p) => add(p, vec(x, 0, z)));
+  it('is the true way, not whole pieces, forwards and backwards', () => { expect(shift(line, from(0.35))).toBeCloseTo(0.35 / 0.6); expect(shift(line, from(0.75, 0.1))).toBeCloseTo(1.25); expect(shift(line, from(-0.35))).toBeCloseTo(-0.35 / 0.6); expect(shift(line, from(0))).toBeCloseTo(0); });
+  it('is nothing without an old or a new line, and for quite another one', () => { for (const [a, b] of [[[], line], [line, []], [[], []], [[line[0]], line], [line, from(0, 1.3)]] as const) expect(shift(a, b)).toBeCloseTo(0); });
+  it('bears pieces without length', () => { expect(shift([line[0], line[0], line[1]], from(0.3))).toBeCloseTo(1.5); expect(shift([line[0], line[0]], from(0))).toBeCloseTo(0); });
+});
+
 describe('following (W2)', () => {
   /** In a room, looking along the line to the store. */
   const ready = (room: 'G' | 'S' | 'Q' | 'N' = 'G', quests: object = { M1: 'open' }) => { const w = walker({ quests }); w.put(placeIn(w.nest, room, 1), vec(1, 0, 0)); w.tick(); return w; };
@@ -91,6 +98,19 @@ describe('following (W2)', () => {
   it('waits for a new press after the goal has changed', () => {
     const w = ready(); w.tick({ ahead: 1 }); w.tick({ ahead: 1, choose: true }); expect(w.run.destination.choice).toBe('E'); for (let i = 0; i < 60; i++) { w.tick({ ahead: 1 }); expect(on(w)).toBe(false); }
     w.tick(); w.tick({ ahead: 1 }); expect(on(w)).toBe(true); expect(wayOf(w.run, starOf(w.run)).goal).toBe('E');
+  });
+  const goal = (w: ReturnType<typeof ready>) => wayOf(w.run, starOf(w.run)).goal, waits = (w: ReturnType<typeof ready>) => { for (let i = 0; i < 60; i++) { w.tick({ ahead: 1 }); expect(on(w)).toBe(false); } w.tick(); w.tick({ ahead: 1 }); expect(on(w)).toBe(true); };
+  it('waits for a new press also when the choice ends on arrival and the first goal is back', () => {
+    const w = ready(); w.tick({ ahead: 1 }); expect(on(w)).toBe(true); expect(goal(w)).toBe('Q'); w.tick({ ahead: 1, choose: true }); w.tick({ ahead: 1, choose: true }); expect(goal(w)).toBe('S');
+    w.walk.place(add(w.nest.floor('S', 0.5, 0), vec(0, STANCE, 0)), vec(1, 0, 0)); w.tick({ ahead: 1 }); expect(w.run.destination.choice).toBeNull(); expect(goal(w)).toBe('Q'); waits(w);
+  });
+  it('waits for a new press after the whole round of the key, also when the player steers or falls meanwhile', () => {
+    for (const falls of [false, true]) for (const right of [0, 1]) { const w = ready(); w.tick({ ahead: 1 }); expect(on(w)).toBe(true); for (let i = 0; i < 4; i++) { w.walk.falling = falls; w.tick({ ahead: 1, right, choose: true }); } w.walk.falling = false; expect(w.run.destination.choice).toBeNull(); expect(goal(w)).toBe('Q'); waits(w); }
+  });
+  it('waits for a new press after a talk that has changed the goal', () => {
+    const w = ready('Q'), { run } = w, orsa = run.dialogue.people.find((p) => p.who === 'orsa')!.at; w.put(add(w.nest.floor('Q', 0, 1.9), vec(0, STANCE, 0)), sub(orsa, w.walk.position)); w.tick({ ahead: 1 }); expect(goal(w)).toBe('Q');
+    let n = 0; for (; n < 60 && run.quests.state.M1 === 'open'; n++) { w.tick({ ahead: 1 }, { bite: n % 2 === 0 }); expect(on(w) && !!run.dialogue.box).toBe(false); }
+    expect(run.quests.state.M1).toBe('active'); expect(run.dialogue.box).toBeNull(); expect(goal(w)).toBe('E'); waits(w);
   });
   it('turns the ant at once and the view after it, no faster than 3 a second', () => {
     const w = ready('Q', DONE), orsa = w.run.dialogue.people[0].at; w.put(add(w.nest.floor('Q', 1.2, 1.7), vec(0, STANCE, 0)), sub(orsa, w.walk.position)); w.view.forward = w.walk.heading;

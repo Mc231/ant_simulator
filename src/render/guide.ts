@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { float, fract, If, Loop, mix, smoothstep, uniform, uniformArray, vec2, vec3 } from 'three/tsl';
+import { shift } from '../game/heading';
 import type { Session } from '../game/session';
 import { LINE_POINTS, LINE_STEP, postsOf, SIGN_LENGTH, SIGNS, type Post } from '../game/signs';
 import { NODE_IDS, type Nest } from '../sim/nest';
@@ -39,9 +40,7 @@ export function createGuide(nest: Nest, game: () => Session, trail: () => readon
   const lay = (next: readonly Vec3[]) => {
     if (next === last) return;
     // The waves on the line go on where they were.
-    let same = 0, d = 1.2;
-    if (next.length) last.forEach((q, i) => { const l = len(sub(q, next[0])); if (l < d) { d = l; same = i; } });
-    begin.value = (begin.value + same * LINE_STEP) % (WAVE * 1000);
+    begin.value = (begin.value + shift(last, next) * LINE_STEP) % (WAVE * 1000);
     last = next; count.value = next.length;
     box.makeEmpty();
     next.forEach((q, i) => { points[i].set(q.x, q.y, q.z, 0); box.expandByPoint(spot.set(q.x, q.y, q.z)); });
