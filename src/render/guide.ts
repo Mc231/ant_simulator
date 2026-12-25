@@ -23,6 +23,10 @@ const POSTS = 7, FAR = 16, MOVED = 0.35, WAVE = 1.3, SPEED = 2.4;
 const ROUND = 0.75;
 /** The line gives light so far to its sides. */
 const WIDE = 0.17;
+/** Strength of the arrowheads and of the band between them; the band alone must still stand out from lit soil. */
+const HEAD = 0.45, BAND = 0.22;
+/** Right before the eye an arrowhead is large and would wash the soil out: it has this share of its strength up to the first distance, all of it from the second. */
+const CLOSE = 0.5, CLOSE_FROM = 0.4, CLOSE_TO = 1.5;
 
 /**
  * The way through the nest as an ant smells it (nest-way §2.1, colony §4.4): a line to the goal, always there, and signs at the mouths of the tunnels
@@ -77,9 +81,10 @@ export function createGuide(nest: Nest, game: () => Session, trail: () => readon
         });
       });
       const long: N = s.mul(LINE_STEP), phase: N = fract(long.add(best.mul(1.6)).add(begin).sub((flow as N).mul(SPEED)).div(WAVE));
-      const head: N = (smoothstep(0.52, 0.80, phase) as N).mul(smoothstep(1.0, 0.92, phase)).mul(smoothstep(0.135, 0.03, best)), band: N = (smoothstep(WIDE, 0.0, best) as N).pow(2).mul(0.13);
+      const head: N = (smoothstep(0.52, 0.80, phase) as N).mul(smoothstep(1.0, 0.92, phase)).mul(smoothstep(0.135, 0.03, best)), band: N = (smoothstep(WIDE, 0.0, best) as N).pow(2).mul(BAND);
       const ends: N = (smoothstep(0.25, 1.0, long) as N).mul(smoothstep(0, 1.2, (count as N).sub(1).mul(LINE_STEP).sub(long)).mul(0.7).add(0.3));
-      light.addAssign(mix(vec3(1.0, 0.34, 0.05), vec3(1.0, 0.66, 0.22), head).mul(head.mul(0.52).add(band)).mul(ends).mul(shines));
+      const close: N = (smoothstep(CLOSE_FROM, CLOSE_TO, seen.sub(eye).length()) as N).mul(1 - CLOSE).add(CLOSE);
+      light.addAssign(mix(vec3(1.0, 0.34, 0.05), vec3(1.0, 0.66, 0.22), head).mul(head.mul(HEAD).mul(close).add(band)).mul(ends).mul(shines));
     });
     // The signs: rings round the tunnel, one behind the other, each with its own pattern.
     // Signs speak to whoever stands before the mouth: from the other end of the tunnel they would say the opposite.

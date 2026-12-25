@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Hints } from './hints';
-import { promptOf, Readout, type Asked, type Shown, type Snapshot } from './readout';
+import { promptOf, queenGuides, Readout, type Asked, type Shown, type Snapshot } from './readout';
 
-const none = { ticks: false, signs: false, below: false, queen: false, helpers: false, way: false };
+const none = { ticks: false, signs: false, below: false, queen: false, trail: false, helpers: false, way: false };
 /** A grown colony, above ground, where nothing matters. */
 const calm: Snapshot = { seconds: 900, inside: false, smells: false, dying: false, health: 100, energy: 100, hungry: 75, ants: 20, sprays: 3, tank: 3, enemy: Infinity, quest: 'a', nettle: { errand: 'with', hurt: false, waits: false, fights: false }, told: false, alert: null, advice: null, ridden: false, lurks: false, message: false, guides: none, talks: false, notice: false, prompt: false, walked: 0, carriesFood: false, dots: 0, mouse: true };
 /** Long after it was seen for the first time, and with all hints done. */
@@ -34,14 +34,18 @@ describe('what is shown when (U1)', () => {
 });
 
 describe('one word at a time', () => {
-  const guides = { ticks: true, signs: true, below: true, queen: true, helpers: true, way: true };
+  const guides = { ticks: true, signs: true, below: true, queen: true, trail: true, helpers: true, way: true };
   it('above, by rank', () => {
     const s: Partial<Snapshot> = { alert: 'lifts', ridden: true, advice: 'alone', lurks: true, message: true, guides };
     const order: string[] = [], drop = [{ alert: null }, { ridden: false }, { advice: null }, { lurks: false }, { message: false }]; let now = s; for (const d of drop) { order.push(look(now).upper!); now = { ...now, ...d }; } expect(order).toEqual(['alert', 'ridden', 'warns', 'lurks', 'message']);
     expect(look({ ...now, advice: 'behind' }).upper).toBe('advises'); expect(look({ ...now, advice: 'breathes', message: true }).upper).toBe('message');
-    for (const g of ['ticks', 'signs', 'below', 'queen', 'helpers', 'way'] as const) { expect(look(now).upper).toBe(g); now = { ...now, guides: { ...now.guides!, [g]: false } }; } expect(look(now).upper).toBeNull();
+    for (const g of ['ticks', 'signs', 'below', 'queen', 'trail', 'helpers', 'way'] as const) { expect(look(now).upper).toBe(g); now = { ...now, guides: { ...now.guides!, [g]: false } }; } expect(look(now).upper).toBeNull();
   });
   it('a guide comes back after a message, and danger as long as it holds', () => { const r = make(), g = { ...calm, guides: { ...none, queen: true } }; expect(['queen', 'message', 'queen', 'lurks', 'queen']).toEqual([g, { ...g, message: true }, g, { ...g, lurks: true, message: true }, g].map((s) => r.step(1, s).upper)); });
+  it('while the queen waits: the way to her, only the trail to a chosen goal, nothing beside her', () => {
+    const said = (waits: boolean, beside: boolean, chose: boolean) => look({ guides: { ...none, ...queenGuides({ waits, beside, chose }) } }).upper;
+    expect([said(true, false, false), said(true, false, true)]).toEqual(['queen', 'trail']); expect([said(true, true, false), said(true, true, true), said(false, false, false), said(false, false, true)]).toEqual([null, null, null, null]);
+  });
   it('below: dying, notice, prompt', () => { const s = { dying: true, notice: true, prompt: true }; expect(look({ ...s, guides }).lower).toBe('dying'); expect(look({ ...s, guides }).upper).toBeNull(); expect(look({ ...s, dying: false }).lower).toBe('notice'); expect(look({ prompt: true }).lower).toBe('prompt'); });
   it('while somebody talks only alert and danger stand there', () => {
     const s: Partial<Snapshot> = { talks: true, message: true, guides, notice: true, prompt: true, health: 20, energy: 20, sprays: 0, enemy: 3, seconds: 1, smells: true, advice: 'behind' }, r = look(s);

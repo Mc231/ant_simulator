@@ -14,6 +14,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | Id | What | You get | Spec |
 |---|---|---|---|
 | – | The small things and faults below, from the top; what the owner finds while testing goes first | A calmer chapter 1 | – |
+| B-23 | Left by the picture review of F-14: the line breaks into pieces at the edge of a shaft, jumps sideways when walking starts, is greenish on bright soil and jagged on small stones; the key hint lies over the near trail; with `F` the line is amber like the store; "Guards" on the map but "Guard room" in the caption | A trail that looks right everywhere | [nest-way](specs/nest-way.md) |
 
 ## For the owner to test (no hurry; work goes on)
 
@@ -34,7 +35,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | F-08 Living menu and read-out | Watch the ants behind the main menu for a minute. Then a new colony: do you always know what to do next? Health, energy and acid show only when they matter: do you miss them, or does the energy bar come too often? [Pictures](pictures/f-08-menu-play.jpg) |
 | F-08 Talk, fight and map | Talk to everybody, read the map above ground and in the nest, fight Longshadow. Is it always clear what to do, and can you read the names on the map? [Pictures](pictures/f-08-talk-fight-map.jpg) |
 | F-08 Nest and characters | Walk through the nest: does the soil look like earth, and does it stay calm while you walk? Look at Orsa, Tilly, Old Bark, Nettle under her stone, Longshadow, and your own antennae. [Before and after](pictures/f-08-world.jpg) |
-| F-14 Finding the way in the nest | Go down into the nest and hold `W`: the ant follows the line by itself, `A` `D` steer. `B` changes the goal (exit, store, queen, nursery), `F` makes the line brighter. Can you find the queen, the store and the way out without thinking about it? |
+| F-14 Finding the way in the nest | Go down into the nest and hold `W`: the ant follows the line by itself, `A` `D` steer. `B` changes the goal (exit, store, queen, nursery), `F` makes the line brighter. Can you find the queen, the store and the way out without thinking about it? [Pictures](pictures/f-14-nest-way.jpg) |
 | Vision | Read [vision](vision.md), correct what is wrong |
 
 ## Later (wanted, no approved spec yet)

@@ -57,6 +57,8 @@ export const STATE = { health: 'Health', energy: 'Energy', acid: 'Acid', low: 'l
 export const GUIDE = 'Your queen wants to speak to you. Follow the star';
 export const GUIDE_DOOR = 'Your queen waits below. Walk down into the nest';
 export const GUIDE_INSIDE = 'Hold {W} and follow the glowing trail to your queen';
+/** The same while the trail leads to a goal that the player has chosen. */
+export const GUIDE_TRAIL = 'Hold {W} and follow the glowing trail';
 /** While the ways of the nest are smelled. */
 export const SIGNPOSTS = { line: 'The line leads to your goal.', ways: { out: 'Green arrows: out.', /** The second line begins here. */ store: 'Amber: store.', nursery: 'White: nursery.', queen: 'Violet: queen' } };
 /** In quest M2: on the way to room D, and in it. */

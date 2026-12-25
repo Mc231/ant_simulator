@@ -1,7 +1,7 @@
 import { NAMES } from '../game/lines';
 import { huntOf } from '../game/goals';
 import type { Hints } from '../game/hints';
-import { FULL, promptOf, Readout, type Guide, type Shown, type Snapshot, type Upper } from '../game/readout';
+import { FULL, promptOf, queenGuides, Readout, type Guide, type Shown, type Snapshot, type Upper } from '../game/readout';
 import { nearestEnemy } from '../game/senses';
 import type { GameEvent, Session } from '../game/session';
 import { TANK } from '../sim/combat';
@@ -18,7 +18,7 @@ import { Messages } from './messages';
 import { write } from './parts';
 import { StateHud } from './state';
 import { TalkHud } from './talk';
-import { bare, BELOW, BOSS, COMPANION, DYING, FLASH, GUIDE, GUIDE_DOOR, GUIDE_INSIDE, HELPERS, HINTS, MESSAGE, NOTICE, PROMPT, QUEST, questLine, SIGNPOSTS, SOIL, SOUND, WARNING, WAY_TO_DIG } from './texts';
+import { bare, BELOW, BOSS, COMPANION, DYING, FLASH, GUIDE, GUIDE_DOOR, GUIDE_INSIDE, GUIDE_TRAIL, HELPERS, HINTS, MESSAGE, NOTICE, PROMPT, QUEST, questLine, SIGNPOSTS, SOIL, SOUND, WARNING, WAY_TO_DIG } from './texts';
 
 const SHORT = 0.7;
 /** How long the word on the sound stays, in milliseconds. */
@@ -179,7 +179,7 @@ export class Hud {
 
   private guides(run: Session, below: boolean, { ticks, smells }: Senses): Record<Guide, boolean> {
     const digs = run.digs && run.inside && !run.mandibles.carrying && run.digging.wall > 0 && !run.colony.diggers && run.callWait === 0, there = digs && (run.nest?.inRoom('D', run.body.position) ?? false);
-    return { ticks, signs: smells && run.inside, below, queen: run.quests.state.M1 === 'open' && run.dialogue.silent, helpers: there, way: digs && !there && run.quests.tracked === 'M2' && !run.digging.dumped };
+    return { ticks, signs: smells && run.inside, below, ...queenGuides({ waits: run.quests.state.M1 === 'open' && run.dialogue.silent, beside: run.partner?.who === 'orsa', chose: run.destination.choice !== null }), helpers: there, way: digs && !there && run.quests.tracked === 'M2' && !run.digging.dumped };
   }
 
   /** One word at a time at the upper place. */
@@ -190,7 +190,7 @@ export class Hud {
     this.warning.classList.toggle('hidden', !warns); this.warning.classList.toggle('danger', danger);
     this.words.classList.toggle('hidden', upper !== 'alert' && upper !== 'message');
     this.words.classList.toggle('urgent', upper === 'alert'); this.words.classList.toggle('good', this.boss.alert === 'held');
-    if (upper === 'signs') this.signs(); else { delete this.guide.dataset.signs; write(this.guide, upper === 'below' ? BELOW(below!) : upper === 'queen' ? (inside ? GUIDE_INSIDE : door ? GUIDE_DOOR : GUIDE) : upper === 'helpers' ? HELPERS : upper === 'way' ? WAY_TO_DIG : ''); }
+    if (upper === 'signs') this.signs(); else { delete this.guide.dataset.signs; write(this.guide, upper === 'below' ? BELOW(below!) : upper === 'queen' ? (inside ? GUIDE_INSIDE : door ? GUIDE_DOOR : GUIDE) : upper === 'trail' ? GUIDE_TRAIL : upper === 'helpers' ? HELPERS : upper === 'way' ? WAY_TO_DIG : ''); }
     // Read out once whenever it changes; the usual word of the fight comes too often for that.
     const spoken = danger || (upper === 'advises' && !this.boss.usual) ? bare(warns) : '';
     if (spoken !== this.warned) { this.warned = spoken; this.live.say(spoken); }

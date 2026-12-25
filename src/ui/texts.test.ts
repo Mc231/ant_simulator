@@ -21,6 +21,6 @@ it('counts minutes', () => { expect(ENDED.text(1, 0)).toBe('1 minute, 0 food bro
 it('names keys in braces, and reads them out without', () => {
   expect(bare(texts.PROMPT.talk('Orsa'))).toBe('E to talk to Orsa'); expect(bare(texts.HINTS.move)).toBe('W and S walk, A and D turn');
   // A key that somebody forgot to mark would stand there as a bare letter.
-  const all: string[] = [], walk = (o: unknown) => { if (typeof o === 'string') all.push(o); else if (o && typeof o === 'object') Object.values(o).forEach(walk); }; walk([texts.HINTS, texts.PROMPT, texts.SOIL, texts.NOTICE, texts.WARNING, texts.BOSS, texts.COMPANION, texts.GUIDE, texts.GUIDE_DOOR, texts.GUIDE_INSIDE, texts.HELPERS, texts.WAY_TO_DIG]);
+  const all: string[] = [], walk = (o: unknown) => { if (typeof o === 'string') all.push(o); else if (o && typeof o === 'object') Object.values(o).forEach(walk); }; walk([texts.HINTS, texts.PROMPT, texts.SOIL, texts.NOTICE, texts.WARNING, texts.BOSS, texts.COMPANION, texts.GUIDE, texts.GUIDE_DOOR, texts.GUIDE_INSIDE, texts.GUIDE_TRAIL, texts.HELPERS, texts.WAY_TO_DIG]);
   for (const t of all) expect(t.replace(/\{[^}]+\}/g, '')).not.toMatch(/\b[B-HJ-Z]\b/);
 });

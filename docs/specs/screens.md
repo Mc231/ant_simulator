@@ -262,7 +262,7 @@ Quest and colony top left, map top right, body and companion bottom left, words 
 | Place | What may stand there, first that applies | Test ids |
 |---|---|---|
 | Boss | bar with name, while the fight is on | `boss` |
-| Upper word | 1. alert of the fight; 2. danger; 3. message of the game, then of the page; 4. guide: the hint about ticks, with `F` in the nest the signs, somebody is on the floor below, the queen waits, digging | `message`; `warning`; `message`; `warning` for the hint about ticks, `guide` |
+| Upper word | 1. alert of the fight; 2. danger; 3. message of the game, then of the page; 4. guide: the hint about ticks, with `F` in the nest the signs, somebody is on the floor below, the queen waits (or only the trail, see nest-way §2.5), digging | `message`; `warning`; `message`; `warning` for the hint about ticks, `guide` |
 | Short word | "Hit!", "Help is coming", … 0.7 s | `blow` |
 | Lower word | 1. dying (picture dark, text as today); 2. answer to a key that could not do anything (`notice`); 3. prompt | `prompt` |
 | Call-out | between short word and prompt; may stand together with both | `call` |

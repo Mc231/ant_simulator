@@ -45,8 +45,11 @@ export interface Snapshot {
 }
 
 /** They can stand for minutes. By rank. */
-export const GUIDES = ['ticks', 'signs', 'below', 'queen', 'helpers', 'way'] as const;
+export const GUIDES = ['ticks', 'signs', 'below', 'queen', 'trail', 'helpers', 'way'] as const;
 export type Guide = (typeof GUIDES)[number];
+/** While the queen waits for the first talk: the way to her, or only the trail when it leads to another goal; nothing beside her, where the prompt says it. */
+export const queenGuides = ({ waits, beside, chose }: { waits: boolean; beside: boolean; chose: boolean }): Record<'queen' | 'trail', boolean> =>
+  ({ queen: waits && !beside && !chose, trail: waits && !beside && chose });
 /** The one word at the upper place, and how urgent it is. */
 export type Upper = 'alert' | 'ridden' | 'lurks' | 'message' | 'warns' | 'advises' | Guide;
 /** What Longshadow makes an ant do most of the time, or long before the fight: that is no danger. */
