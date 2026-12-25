@@ -6,12 +6,15 @@ The one list of everything we build, plan or might build. Order = priority. How 
 
 | Id | What | State | Spec |
 |---|---|---|---|
-| B-22 | Polish left by [look review 3](specs/reviews/screens/look-r3.md) (P1 to P13, no blockers) | next: soil that still reads as fibre close up (P1), the wet-looking stone on Nettle's leg (P2), Longshadow held as seen from the front (P3), web that shines through the player's antenna (P4) | [look-r3](specs/reviews/screens/look-r3.md) |
+| F-15 | **Test scene in Unreal Engine 5.9**: nest entrance, one tunnel, one walking ant in first person, made by code and scripts as far as possible; compared with the web version on the Mac and on a phone. Then the owner decides about moving the game | Unreal is being installed; the spec comes next | – |
 
 ## Next
 
+Everything here and below that concerns the web version rests since 2026-12-25 (owner: "stop with old web app").
+
 | Id | What | You get | Spec |
 |---|---|---|---|
+| B-22 | Polish left by [look review 3](specs/reviews/screens/look-r3.md) (P1 to P13, no blockers) | rests; the unfinished start is on the branch `wip/b-22-polish`; first: soil that still reads as fibre close up (P1), the wet-looking stone on Nettle's leg (P2), Longshadow held as seen from the front (P3), web that shines through the player's antenna (P4) | [look-r3](specs/reviews/screens/look-r3.md) |
 | – | The small things and faults below, from the top; what the owner finds while testing goes first | A calmer chapter 1 | – |
 | B-23 | Left by the picture review of F-14: the line breaks into pieces at the edge of a shaft, jumps sideways when walking starts, is greenish on bright soil and jagged on small stones; the key hint lies over the near trail; with `F` the line is amber like the store; "Guards" on the map but "Guard room" in the caption | A trail that looks right everywhere | [nest-way](specs/nest-way.md) |
 
@@ -45,7 +48,6 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | F-11 | Phones, tablets and Mac (owner, 2026-12-25: Android, iOS, tablets, macOS): touch controls, lighter picture, smaller files, packed as apps | Being discussed with the owner; [architecture](architecture.md), "Porting" |
 | F-12 | Close the gaps between rules and graphics | [architecture](architecture.md), "Known gaps". Before F-11 |
 | F-13 | Chapter 2 | Decide after playing chapter 1 |
-| F-15 | Test scene in Unreal Engine: nest entrance, one tunnel, one walking ant, made by script as far as possible, compared with the present game on the Mac and on a phone. Then the owner decides about moving the game (owner, 2026-12-25: the best 3D graphics matter; first finish the web version) | After the web version is finished. Needs about 150 GB of free disk, and Unreal installed by the owner. F-11 depends on the result |
 
 ## Ideas (parking list: nothing here is promised)
 
