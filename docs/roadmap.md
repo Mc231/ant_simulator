@@ -6,8 +6,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 
 | Id | What | State | Spec |
 |---|---|---|---|
-| F-14 | **Finding the way in the nest** (owner, while playing, 2026-12-25: "it is very complicated to navigate inside of hive") | Built; its checks in the browser (W6 to W8) are under way | [nest-way](specs/nest-way.md) |
-| B-22 | Polish left by [look review 3](specs/reviews/screens/look-r3.md) (P1 to P13, no blockers) | waits for F-14; first: soil that still reads as fibre close up (P1), the wet-looking stone on Nettle's leg (P2), Longshadow held as seen from the front (P3), web that shines through the player's antenna (P4) | [look-r3](specs/reviews/screens/look-r3.md) |
+| B-22 | Polish left by [look review 3](specs/reviews/screens/look-r3.md) (P1 to P13, no blockers) | next: soil that still reads as fibre close up (P1), the wet-looking stone on Nettle's leg (P2), Longshadow held as seen from the front (P3), web that shines through the player's antenna (P4) | [look-r3](specs/reviews/screens/look-r3.md) |
 
 ## Next
 
@@ -43,9 +42,10 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | Id | What | Note |
 |---|---|---|
 | F-09 | Racing as a separate mode | Draft on hold: [racing](specs/racing.md) |
-| F-11 | Mobile: touch controls, lighter picture, smaller files | [architecture](architecture.md), "Porting" |
+| F-11 | Phones, tablets and Mac (owner, 2026-12-25: Android, iOS, tablets, macOS): touch controls, lighter picture, smaller files, packed as apps | Being discussed with the owner; [architecture](architecture.md), "Porting" |
 | F-12 | Close the gaps between rules and graphics | [architecture](architecture.md), "Known gaps". Before F-11 |
 | F-13 | Chapter 2 | Decide after playing chapter 1 |
+| F-15 | Test scene in Unreal Engine: nest entrance, one tunnel, one walking ant, made by script as far as possible, compared with the present game on the Mac and on a phone. Then the owner decides about moving the game (owner, 2026-12-25: the best 3D graphics matter; first finish the web version) | After the web version is finished. Needs about 150 GB of free disk, and Unreal installed by the owner. F-11 depends on the result |
 
 ## Ideas (parking list: nothing here is promised)
 
@@ -100,6 +100,7 @@ The one list of everything we build, plan or might build. Order = priority. How 
 | B-13 Seven findings of the third code review; B-14 Longshadow is seen from afar and rises when one comes near; the whole quest played in one go | 2026-12-24 |
 | B-17 The test of a window that really loses the focus takes the focus away reliably | 2026-12-24 |
 | F-08 Designed screens, living main menu, read-out, talk, fight and map; look of the nest and the characters; four code reviews, three looks at the pictures; B-19 own head no longer seen | 2026-12-24 |
+| F-14 Finding the way in the nest: a trail that always shows, `W` follows it, `B` chooses the goal, place and distance under the map | 2026-12-25 |
 | **Chapter 1, "The Hungry Queen"**: all is built and tested by machine, the owner's play-test is still to come | 2026-12-24 |
 
 ## How to use it

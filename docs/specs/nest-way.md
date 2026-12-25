@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| Status | Both slices built (§3.1, §3.2). W6 to W8, which need the real picture, are still to be run. Asked for by the owner while playing, 2026-12-25: "it is very complicated to navigate inside of hive" |
-| Workflow phase | implementation (see ~/.claude/skills/feature) |
+| Status | Built (§3.1, §3.2), W1 to W8 pass; the owner still has to play the last version. Asked for by the owner while playing, 2026-12-25: "it is very complicated to navigate inside of hive" |
+| Workflow phase | beta (see ~/.claude/skills/feature) |
 | Platform | Desktop Chrome; the rules in `src/game` hold for every platform |
-| Roadmap | F-14, first in line |
+| Roadmap | F-14, done 2026-12-25; what is left of the pictures is B-23 |
 | Builds on | [colony.md](colony.md) §4.4, [chapter-1.md](chapter-1.md) §5, [screens.md](screens.md). Where they differ, this document counts |
 
 ## 1. Why
@@ -103,7 +103,7 @@ Besides, once and not kept as tests: 513 ways from random places on walls and ce
 - **Hint.** `leads`: in the nest and M1 no longer open. `chose`: a goal is chosen.
 - **Words.** `SETTINGS.follows` is "Follows you and the nest trail. A and D steer": the column of the settings is 422 wide at 1280×720 and a second line would make the page scroll. It is 393 wide, worked out from the font, not seen in the browser. On the page Keys `B` stands in the group Move.
 - **For tests.** `?noline` leaves the line out; on the dev server `__ant.smell.lineless` does it during play, and `__ant.smell.shown` tells what shines. W7: `npm run bench:nest`.
-- The shader was built to WGSL with three.js in Node and read; it has not run on a graphics card yet.
+- The shader runs on the graphics card (Apple M4 Pro, Chrome).
 - The pictures of `chapter-visual.spec.ts` taken in the nest (Orsa, Tilly, the new room) now have the line in them and must be looked at and made anew.
 
 ## 4. Test plan
@@ -114,9 +114,9 @@ Besides, once and not kept as tests: 513 ways from random places on walls and ce
 | W3 | `W` alone, `airWorld`, real `Locomotion` and `FollowCamera`, walking and sprinting, all ordered pairs of E, S, Q, N, G, D, `digStage` 0 and 3. Starts: on the floor within 60° of the line; on the floor facing away; facing Orsa after a talk; from the shaft 1.5 below the entrance. Targets of §1, nobody hangs over 2 s | unit `nest-way-walk.long.test.ts`, `nest-way-sprint.long.test.ts` |
 | W4 | Line, map and caption always name the same goal | unit `goals.test.ts` |
 | W5 | Place for every room, tunnel, junction; hint once | unit `minimap.test.ts`, `hints.test.ts` |
-| W6 | Real keys: new colony, down to Orsa with `W` alone, line visible without `F`; `B` moves the caption to "Exit" and `W` leads out; reduced motion | E2E `nest-way.spec.ts`; not run yet |
-| W7 | Cost with `?gpu`, before and after, in nursery, queen's room and junction J2 | `npm run bench:nest`; not run yet, result noted here |
-| W8 | Pictures: junction, room, wall, with and without `F` | reviewed independently, saved in `docs/pictures/f-14-nest-way.jpg` |
+| W6 | Real keys: new colony, down to Orsa with `W` alone, line visible without `F`; `B` moves the caption to "Exit" and `W` leads out; reduced motion | E2E `nest-way.spec.ts`; passes, first twice in a row, 2026-12-25 |
+| W7 | Cost with `?gpu`, before and after, in nursery, queen's room and junction J2 | `npm run bench:nest`, 2026-12-25, more by (median / slowest 5%): nursery 0.43 / 0.33 ms, queen's room 0.27 / -0.47, J2 0.02 / 0.35. `bench:chapter` (pictures a second / slowest hundredth): mound 127 / 57, nursery 150 / 58, fight 116 / 50 |
+| W8 | Pictures: junction, room, wall, with and without `F` | [reviewed independently](reviews/nest-way/pictures-r1.md), saved in `docs/pictures/f-14-nest-way.jpg` |
 
 ## 5. Definition of Done
 W1 to W8 pass, colony §4.4 points here, `docs/architecture.md` names `heading.ts`, and the roadmap has a line for the owner to test.
